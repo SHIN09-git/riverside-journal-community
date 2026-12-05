@@ -1001,7 +1001,7 @@ export class GameUI {
       talk.waybill=!this.readingFromLog && this.readingResult.id.startsWith('white:destination:');
       if(!this.readingFromLog && this.readingResult.id==='white:bread-ask' && person?.id===white.mara)
         talk.replies.push(btn('reading-resume','继续和玛菈商量',true),btn('close','稍后再来'));
-      else talk.replies.push(this.readingFromLog ? btn('reading-back','返回旅途日志',true) : btn('close','读完了',true));
+      else talk.replies.push(this.readingFromLog ? btn('reading-back','返回《河岸行记》',true) : btn('close','读完了',true));
       if(talk.waybill) talk.replies.push(btn('menu-generation','查看新地图进度'));
       if(!this.readingFromLog && this.readingResult.id.startsWith('episode:') && this.talking)
         talk.replies.push(btn('reading-resume','继续交谈'));
@@ -1193,7 +1193,7 @@ export class GameUI {
         talk.lines.push(passage?here.text:answer.reply);
         if(answer.detail) talk.notes.push(answer.detail);
         if(passage) talk.replies.push(btn('passage:'+answer.regionId,passage.passage));
-        if(answer.goal && !answer.goal.done) talk.replies.push(btn('news-track','在行纪里记下去处'));
+        if(answer.goal && !answer.goal.done) talk.replies.push(btn('news-track','在手记里记下去处'));
         if(here?.node) talk.moreReplies.push(btn('refuse:'+answer.regionId+':'+here.node.id,'这件事我不参与'));
       }
       const key=inquiry.id+'|'+answer.hash;

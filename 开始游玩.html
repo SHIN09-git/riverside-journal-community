@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-archive="">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>开始游玩 · 河岸行记</title>
+<title>开始游玩 · 无名旅人拒绝终章</title>
 <style>
   * { box-sizing: border-box; }
   :root { color-scheme: light; font: 17px/1.65 system-ui, "Microsoft YaHei", sans-serif; color: #26392e; }
@@ -24,7 +24,7 @@
   output { font-size: .92rem; color: #4a5b4f; }
 </style>
 <main>
-  <header><h1>河岸行记</h1></header>
+  <header><h1>无名旅人拒绝终章</h1></header>
   <section>
     <p>把指令发给能操作你电脑的 Agent。收到本机链接后，打开游戏。在木桥村先找带标记的引路人伊芙，告诉她你想去哪里。</p>
     <textarea id="prompt" aria-label="游玩指令" readonly rows="4"></textarea>
@@ -52,7 +52,7 @@
     ? (source.host ? '//' + source.host : '') + decodeURIComponent(source.pathname).replace(/^\/(?=[A-Za-z]:\/)/, '')
     : source.href;
   const prompt = document.querySelector('#prompt');
-  prompt.value = '请按项目根目录 PLAY.md 在我的电脑上启动或继续《河岸行记》。' + kind + '在「' + address +
+  prompt.value = '请按项目根目录 PLAY.md 在我的电脑上启动或继续《无名旅人拒绝终章》。' + kind + '在「' + address +
     '」。启动成功后请把本机链接发给我。';
   document.querySelector('#copy').addEventListener('click', async () => {
     let copied = false;

@@ -147,7 +147,7 @@ try {
       } catch {}
     }
   }
-  assert.ok(['M0', 'M1', 'M2', 'M3'].includes(running?.stage), '需要可用的河岸行记固定构建');
+  assert.ok(['M0', 'M1', 'M2', 'M3'].includes(running?.stage), '需要可用的无名旅人拒绝终章固定构建');
   build=running;
   await mkdir(output, { recursive: true });
   await openBrowser();

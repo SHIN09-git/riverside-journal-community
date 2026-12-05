@@ -323,7 +323,7 @@ try {
   assert.equal(await page.evaluate(async url=>(await caches.open('riverside-packages-v1')).delete(url),exactDescriptor),true);
   await page.route(descriptorUrl, (r) => r.fulfill({ status: 404, body: 'missing' }));
   await page.reload();
-  await page.getByRole('heading', { name: '暂时无法打开河岸行记' }).waitFor();
+  await page.getByRole('heading', { name: '暂时无法打开无名旅人拒绝终章' }).waitFor();
   assert.deepEqual(await saved(), last);
   assert.ok((await page.locator('.boot').textContent()).includes(ref.contentHash));
   await page.unroute(descriptorUrl);

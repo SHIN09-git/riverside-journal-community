@@ -1,4 +1,4 @@
-Riverside Journal interface frames
+无名旅人拒绝终章 · Interface frames
 
 The five pixel-art frames in this directory were drawn for this project.
 Source: scripts/render-ui-frames.py. The project license applies to these files.

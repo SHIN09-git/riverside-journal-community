@@ -1,4 +1,4 @@
-<main id="game" aria-label="河岸行记游戏画面">
+<main id="game" aria-label="无名旅人拒绝终章游戏画面">
   <div id="field" tabindex="-1" aria-label="游戏区域">
     <div id="phaser"></div>
     <div class="world-shade" aria-hidden="true"></div>
@@ -14,14 +14,14 @@
       </div>
     </section>
     <details id="objective" class="quest-hud" open>
-      <summary><span class="quest-heading"><img data-art="flag" class="pixel-icon" alt="">行纪目标</span><span id="quest-tag"></span><i class="chevron"></i></summary>
+      <summary><span class="quest-heading"><img data-art="flag" class="pixel-icon" alt="">手记目标</span><span id="quest-tag"></span><i class="chevron"></i></summary>
       <div id="quest" role="button" tabindex="0" aria-label="查看追踪目标的日志详情"></div>
       <button id="quest-locate" class="action" hidden>地图定位</button>
       <button id="chapter-summary" class="action" hidden>旅程目标</button>
     </details>
     <section id="navigation-hint" class="navigation-hint" aria-label="新手提示" hidden>
-      <p role="status">想查马车的位置？按 <kbd id="navigation-key"></kbd> 打开日志，选「追踪并定位」。</p>
-      <div><button id="navigation-open-log" class="action">打开日志</button><button id="navigation-dismiss" class="action">跳过提示</button></div>
+      <p role="status">想查马车的位置？按 <kbd id="navigation-key"></kbd> 翻开《河岸行记》，选「追踪并定位」。</p>
+      <div><button id="navigation-open-log" class="action">翻开《河岸行记》</button><button id="navigation-dismiss" class="action">跳过提示</button></div>
     </section>
   </div>
   <aside class="hud-right" aria-label="方位与见闻">
@@ -31,9 +31,9 @@
     </button>
     <details id="journal" class="journal">
       <summary><img data-art="book" class="pixel-icon" alt="">旅途见闻<i class="chevron"></i></summary>
-      <button data-panel="journal" class="open-book">打开旅途日志</button>
+      <button data-panel="journal" class="open-book">翻开《河岸行记》</button>
       <p id="author-note" hidden></p>
-      <div class="journal-tabs" aria-label="行纪分类"><button data-page="changes" aria-pressed="true">变化</button><button data-page="goals">线索</button><button data-page="evidence">证据</button></div>
+      <div class="journal-tabs" aria-label="手记分类"><button data-page="changes" aria-pressed="true">变化</button><button data-page="goals">线索</button><button data-page="evidence">证据</button></div>
       <ol id="history"></ol>
     </details>
   </aside>
@@ -49,7 +49,7 @@
       </div>
       <nav aria-label="战斗面板">
         <button data-combat-panel="map">地图</button>
-        <button data-combat-panel="journal">日志</button>
+        <button data-combat-panel="journal">河岸行记</button>
         <button data-combat-panel="pause">菜单</button>
       </nav>
     </div>

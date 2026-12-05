@@ -287,7 +287,7 @@ test('一条路先停轮再试磨，即使写稿时磨坊在开工也不能交�
     draft.episode=e;
   },s=>{approach(s,river.gate);assert.ok(s.workAtWater(river.gate,'mill').ok);}),/停工|关闭|停办|恢复/);
 });
-test('玩家已经答应试磨，新线索可以送到，做完这一炉才换行纪目标',async()=>{
+test('玩家已经答应试磨，新线索可以送到，做完这一炉才换手记目标',async()=>{
   const first=await fixture(undefined,'find','磨坊换销',d=>{
     d.name='磨坊的第一炉';d.episode=millEpisode({repair:true});
   });

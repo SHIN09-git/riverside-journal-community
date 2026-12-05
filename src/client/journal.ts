@@ -72,7 +72,7 @@ export class Journal {
   private help(keys:KeyBindings) {
     const key=(action:Parameters<KeyBindings['label']>[0])=>'<kbd>'+esc(keys.label(action))+'</kbd>';
     return '<article class="book-help"><h3 tabindex="-1">用地图找路</h3><ol>'+
-      '<li>按 '+key('journal')+' 打开日志，选一件事，再选「追踪并定位」。</li>'+
+      '<li>按 '+key('journal')+' 翻开《河岸行记》，选一件事，再选「追踪并定位」。</li>'+
       '<li>按 '+key('map')+' 也可以直接打开地图。选一个标记，再选「显示路线」或「走到附近」。</li>'+
       '<li>走到要找的人或物件旁边，按 '+key('interact')+' 交互。</li></ol>'+
       '<p>「这里的地图」能看见附近的人和路口。「地区路线」能看见村镇之间怎么走。</p><p>'+questLegend+'</p></article>';

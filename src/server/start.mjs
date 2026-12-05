@@ -292,7 +292,7 @@ for (const signal of ['SIGTERM', 'SIGINT'])
 server.listen(port, host, async () => {
   try {
     await prepareGame();
-    console.log('河岸行记  ' + origin + '  ' + identity.buildId);
+    console.log('无名旅人拒绝终章  ' + origin + '  ' + identity.buildId);
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

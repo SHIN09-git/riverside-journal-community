@@ -1,6 +1,6 @@
 export const controlNames = {
   up: '向上移动', down: '向下移动', left: '向左移动', right: '向右移动',
-  interact: '交互', attack: '挥剑', ability:'使用招式', map: '地图', journal:'旅途日志', bag: '背包', pause: '暂停菜单',target:'切换附近目标'
+  interact: '交互', attack: '挥剑', ability:'使用招式', map: '地图', journal:'河岸行记', bag: '背包', pause: '暂停菜单',target:'切换附近目标'
 } as const;
 export type Control = keyof typeof controlNames;
 export const controls = Object.keys(controlNames) as Control[];

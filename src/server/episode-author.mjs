@@ -29,7 +29,7 @@ export function episodePrompt(request, feedback) {
     return actions?.length && actions.every(action=>['choice','enter'].includes(action));
   });
   return [
-    '你为《河岸行记》正在游玩的存档写一件此刻会发生的事。按玩家真正做过的事和可查的因果续写，用 basisIndex 选取真实线索。玩家的倾向只表明想怎么做。已有地方的事可在当地兑现，明确要去的新地点要能抵达。',
+    '你为《无名旅人拒绝终章》正在游玩的存档写一件此刻会发生的事。按玩家真正做过的事和可查的因果续写，用 basisIndex 选取真实线索。玩家的倾向只表明想怎么做。已有地方的事可在当地兑现，明确要去的新地点要能抵达。',
     request.journey?.kind==='opening' &&
       '新站要等断旗关打通才能进入。届时守卫洛安在断旗关（'+white.pass+'）。如果后续要问他，可以用人物目标 '+white.rowan+'；仅在剧情确实要求人物在特定地点时声明 entity-at 依赖。快照中的开局位置不能当作抵达时的位置。',
     openingConcert(request) &&

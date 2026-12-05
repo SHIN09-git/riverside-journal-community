@@ -43,7 +43,7 @@ def main():
         raise ValueError("第三方代码声明已变化，请重新生成并核对")
     files["素材署名.txt"] = ROOT / "docs/玩家包素材署名.txt"
 
-    intro = f"""河岸行记 v{version} · 电脑试玩版
+    intro = f"""无名旅人拒绝终章 v{version} · 电脑试玩版
 
 先解压整个文件夹，双击「开始游玩.html」，点「复制游玩指令」，发给能操作你电脑的 Agent。
 打开 Agent 发回的本机链接。在木桥村找引路人伊芙，告诉她你想去哪里。
@@ -51,7 +51,7 @@ def main():
 
 本包供非商业试玩。素材来源见「素材署名.txt」。构建号 {build["buildId"]}。
 """
-    play = """# 启动或继续河岸行记
+    play = """# 启动或继续无名旅人拒绝终章
 
 在保存这份游戏的固定目录里运行。首次安装需要 Node.js 22.12 或更新版本及 npm，执行 `npm ci --include=dev`。
 默认后台作者使用玩家已登录的 Codex CLI。如果未安装，可在项目里执行

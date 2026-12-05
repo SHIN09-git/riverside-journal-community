@@ -27,7 +27,7 @@ export async function verifyIndependentAction({page,btn,saved,whenState,travel,u
     await use(river.ruler,'measure');await use(river.gate,'nursery');
     await object(river.elder);
     await (await revealReply(page,page.locator('[data-act="news-ask:'+promise+'"]'))).click();
-    await btn('在行纪里记下去处').waitFor();
+    await btn('在手记里记下去处').waitFor();
     await (await revealReply(page,page.locator('[data-act="refuse:'+first.regionId+':water"]'))).click();
     offline=await whenState(s=>Object.values(s.experienceLedger ?? {}).some(e=>e.state==='declined'),'当面谢绝芦湾的事');
     refusal=Object.values(offline.experienceLedger).find(e=>e.contentHash===first.contentHash && e.state==='declined').eventId;
@@ -48,14 +48,14 @@ export async function verifyIndependentAction({page,btn,saved,whenState,travel,u
 
   await travel('林地','woods');await object(river.grower);
   await (await revealReply(page,page.locator('[data-act="news-ask:'+water+'"]'))).click();
-  await btn('在行纪里记下去处').waitFor();
+  await btn('在手记里记下去处').waitFor();
   const directions=await page.locator('#dialog').innerText();
   assert.ok(directions.includes('苗床'));
   const suggested=await page.locator('#quest h2').innerText();
   assert.equal(installed.pinnedGoal,start.pinnedGoal);
-  assert.equal(suggested,pack.region.name,'放下芦湾后，未钉住的行纪目标应显示仍能做的事');
+  assert.equal(suggested,pack.region.name,'放下芦湾后，未钉住的手记目标应显示仍能做的事');
   await page.screenshot({path:path.join(art,'independent-salve.png')});
-  await btn('在行纪里记下去处').click();
+  await btn('在手记里记下去处').click();
   await use(river.bed,'make-balm');
   const done=await whenState(s=>s.decisions?.[next.regionId]?.length===1,'研药后畦牌留下了新的记号');
   assert.equal(done.waterDay.provisions.balm,1);

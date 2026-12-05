@@ -156,7 +156,7 @@ export function exportSave(world: unknown) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(world, null, 2)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = '河岸行记-存档.json';
+  link.download = '无名旅人拒绝终章-存档.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }

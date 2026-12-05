@@ -222,7 +222,7 @@ export async function openSceneStream(dir, cli, signal, { checkAccount = false, 
       approvalPolicy: 'never',
       sandbox: 'read-only',
       ...(config && {modelProvider:'riverside_subscription',
-        baseInstructions:'你是《河岸行记》的现场作者。根据本局给出的事实、场景和可用操作写游戏内容。只返回请求的 JSON。',
+        baseInstructions:'你是《无名旅人拒绝终章》的现场作者。根据本局给出的事实、场景和可用操作写游戏内容。只返回请求的 JSON。',
         developerInstructions:'这一轮所需的游戏状态、合法引用和输出格式都在请求里。'})
     };
     let resumed = null;
@@ -340,7 +340,7 @@ export async function openSceneStream(dir, cli, signal, { checkAccount = false, 
       warm: (signal) =>
         turn(
           z.strictObject({ ready: z.literal(true) }),
-          '你是《河岸行记》这份存档的中文游戏作者。现在只确认就绪。下一轮将提供本世界的地点、可用能力和玩家实际行动。只输出指定的 JSON，不调用工具。',
+          '你是《无名旅人拒绝终章》这份存档的中文游戏作者。现在只确认就绪。下一轮将提供本世界的地点、可用能力和玩家实际行动。只输出指定的 JSON，不调用工具。',
           signal,
           () => {}, 'prepare'
         ),

@@ -487,6 +487,6 @@ export function resolveActiveGoal(s:World,catalog:RegionCatalog,entries=goals(s,
   const detail=goal && describeGoal(s,catalog,goal);
   const resolved=detail && !(mode==='pinned' && detail.ended)?detail:undefined;
   return {mode,combat,detail:resolved,finished:mode==='pinned' && detail?.ended?goal:undefined,
-    title:resolved?.goal.title ?? '自由探索',action:resolved?.action ?? (detail?.ended?'「'+goal!.title+'」已结束，可在日志里选择新目标。':'在旅途日志里选择想追踪的事。'),
+    title:resolved?.goal.title ?? '自由探索',action:resolved?.action ?? (detail?.ended?'「'+goal!.title+'」已结束，可在日志里选择新目标。':'在《河岸行记》里选择想追踪的事。'),
     location:resolved?.location ?? '',marker:resolved?.marker};
 }

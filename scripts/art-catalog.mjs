@@ -196,7 +196,7 @@ export async function catalog(bitmaps) {
 }
 export function preview() {
   document.body.style.cssText='margin:0;background:#f5efdf;color:#2c3836;font:14px system-ui';
-  const heading=document.createElement('h1');heading.textContent='河岸行记 · 冒险美术资源';heading.style.padding='14px 25px 0';document.body.append(heading);
+  const heading=document.createElement('h1');heading.textContent='无名旅人拒绝终章 · 冒险美术资源';heading.style.padding='14px 25px 0';document.body.append(heading);
   const wrap=document.createElement('main');
   wrap.style.cssText='display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:18px';
   for(const {id,canvas} of samples) {

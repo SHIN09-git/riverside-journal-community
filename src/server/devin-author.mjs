@@ -140,7 +140,7 @@ export function devinTransport(connection,{send = fetch,pollMs = 2500} = {}) {
           await report({submissionState:'not_submitted'});
           signal.throwIfAborted();
         }
-        const launched = await call('','POST',{prompt:delivered,title:'河岸行记地图制作',max_acu_limit:connection.maxAcu,
+        const launched = await call('','POST',{prompt:delivered,title:'无名旅人拒绝终章地图制作',max_acu_limit:connection.maxAcu,
           resumable:false},AbortSignal.timeout(10000));
         id = sessionId = launched?.session_id;
         if (typeof id !== 'string' || !id) throw Error('Devin 未回报会话编号。');

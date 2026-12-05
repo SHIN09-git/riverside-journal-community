@@ -65,7 +65,7 @@ export async function verifyTrails({page,btn,saved,whenState,travel,until,origin
     async function askAndLeave(person) {
       await object(person);await (await revealReply(page,question)).click();
       await page.getByText('我这里还没听到新消息。',{exact:true}).waitFor();
-      assert.equal(await btn('在行纪里记下去处').count(),0);
+      assert.equal(await btn('在手记里记下去处').count(),0);
       await btn('我先去别处看看').click();
     }
     if(!ridge) await askAndLeave(river.miller);
@@ -88,12 +88,12 @@ export async function verifyTrails({page,btn,saved,whenState,travel,until,origin
       await page.unroute(offers,hold);
     }
     await whenState(s=>s.activePackages.some(p=>p.contentHash===job.hash),'新场景或旧地变化在同页接入');
-    await btn('在行纪里记下去处').waitFor();
+    await btn('在手记里记下去处').waitFor();
     const directions=await page.locator('#dialog').innerText();
     assert.ok(directions.includes(ridge?'河谷望台':'北驿货台'));
     assert.equal(await page.locator('#dialog [data-act^="passage:"], #dialog [data-act^="refuse:"]').count(),0,'谷生指路时不能替望台或货台接受答复');
     await page.screenshot({path:path.join(art,ridge?'trail-ask-lookout.png':'trail-ask-freight.png')});
-    await btn('在行纪里记下去处').click();
+    await btn('在手记里记下去处').click();
     const pack=await reader.load(job.hash),candidate=pack.descriptor.manifest.candidate;
     assert.equal((await saved()).pinnedGoal,pack.region.id);
     const inquiry=await until(async()=>(await readPlayReport(root,target)).inquiries.find(i=>i.subjectEventId===outbound.eventId && i.heardAt),'实际听到的问路答复');

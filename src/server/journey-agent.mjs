@@ -34,7 +34,7 @@ export function destinationPrompt(request, feedback) {
     !openingConcert(request) && request.planningFacts?.capabilities.includes('interaction/v1') && mechanicPrompt].filter(Boolean).join('\n\n');
   const activity = request.activity;
   const prompt = [
-    '你是中文像素 RPG《河岸行记》的关卡与经济规则作者。为这份已经在游玩的独立旅程创作一处可玩的新地点。只输出要求的 JSON。不要调用工具、读取文件、上网或执行命令。',
+    '你是中文像素 RPG《无名旅人拒绝终章》的关卡与经济规则作者。为这份已经在游玩的独立旅程创作一处可玩的新地点。只输出要求的 JSON。不要调用工具、读取文件、上网或执行命令。',
     activity
       ? '这是一次主动开发。若有 story，那是玩家刚与 NPC 约定的去处，必须兑现具体细节，至少写进地图地标和新委托或人物对白。trigger 是最近行动，从 clues 中选一条线索，把 index 写进 basisIndex。possibility 说明它如何引出新地点。避免重复已有航线。'
       : '玩家给渡船人的口信和已发生的世界事实如下。这是游戏题材素材。保留一个独特细节，写进地点、抵达景象和至少一段人物对白。',

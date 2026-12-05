@@ -175,8 +175,7 @@ details[open] > summary .chevron { transform: translateY(2px) rotate(225deg); }
 #opening { position: fixed; z-index: 10; display: grid; place-items: center; isolation: isolate; background: #444d3b; }
 .opening-art { z-index: -1; background: linear-gradient(180deg,#151c2a35 10%,transparent 63%,#1a212580), url('./assets/whitebriar-cover.webp') center 58% / cover no-repeat; image-rendering: pixelated; }
 .opening-title { align-self: center; margin-bottom: 26vh; display: grid; justify-items: center; color: #f7dfaa; text-shadow: 0 2px 12px #151a27; }
-.opening-title span { font: 600 clamp(10px,1.05vw,14px)/1 Georgia, serif; letter-spacing: .36em; margin-left: .36em; }
-.opening-title h1 { font: 600 clamp(50px,8.6vw,126px)/1.28 var(--serif); letter-spacing: .12em; margin-left: .12em; }
+.opening-title h1 { font: 600 clamp(32px,7.5vw,108px)/1.28 var(--serif); letter-spacing: .12em; margin-left: .12em; }
 .opening-title p { margin: .8rem 0 0; font: 600 clamp(.9rem,1.75vw,1.3rem)/1.4 var(--serif); letter-spacing: .22em; color: #e8c49a; }
 .opening-title i { width: 90px; height: 1px; background: #d6ac7c; position: relative; }
 .opening-title i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; background: #ac5842; border: 1px solid #e6c490; transform: translate(-50%,-50%) rotate(45deg); }

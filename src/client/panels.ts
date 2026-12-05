@@ -45,7 +45,7 @@ export const titles: Record<Panel, string> = {
   look: '沿路见闻',
   bag: '旅行背包',
   map: '旅行地图',
-  journal:'旅途日志',
+  journal:'河岸行记',
   pause: '游戏暂停',
   settings: '设置',
   generation: '新地图进度',
@@ -199,7 +199,7 @@ export function panelContent(
           btn('menu-saves', '读取游戏'),
           btn('menu-settings', '设置'),
           btn('menu-map', '地图'),
-          btn('menu-journal','旅途日志'),
+          btn('menu-journal','河岸行记'),
           btn('menu-bag', '背包'),
           btn('menu-new-game', '新游戏')
         )

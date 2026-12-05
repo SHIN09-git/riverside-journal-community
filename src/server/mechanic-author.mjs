@@ -39,7 +39,7 @@ export function requestsSluice(request) {
 }
 export function sluiceBrief(request,feedback) {
   const a=request.activity;
-  return ['你是《河岸行记》的本地世界作者。玩家提出了明确的机关玩法。为这次行动写出可操作的新装置。提交所给 JSON，直接写源码，不调用工具。根据 clues 顺序选 basisIndex，causes 引用真实事件。reads 只填行动必需的额外前提。',
+  return ['你是《无名旅人拒绝终章》的本地世界作者。玩家提出了明确的机关玩法。为这次行动写出可操作的新装置。提交所给 JSON，直接写源码，不调用工具。根据 clues 顺序选 basisIndex，causes 引用真实事件。reads 只填行动必需的额外前提。',
     JSON.stringify({story:request.story,journey:request.journey,clues:a.clues,events:a.causalEvents.map(({eventId,kind,text})=>({eventId,kind,text})),
       world:{places:a.world.places,ports:a.world.ports,valley:a.world.valley,mechanisms:a.world.mechanisms},previous:request.previous}),
     mechanicPrompt,

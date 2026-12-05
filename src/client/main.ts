@@ -146,7 +146,7 @@ async function startGame() {
     game?.destroy(true);
     console.error(error);
     blocked(
-      '暂时无法打开河岸行记',
+      '暂时无法打开无名旅人拒绝终章',
       error instanceof Error ? error.message : '读取本地存档时遇到了问题。',
       raw
     );

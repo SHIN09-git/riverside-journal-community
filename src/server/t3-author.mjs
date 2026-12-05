@@ -178,7 +178,7 @@ export function t3Transport(cli,dir,settings,connection,{providerSessionId,send 
         // Keep the exact IDs even if cancellation arrives during delivery.
         const submitting = AbortSignal.timeout(8000);
         const accepted = reusable ? await t3Command(cli,dir,['send','--json',old,'-'],prompt,submitting) :
-          await t3Command(cli,dir,['start','--json','--title','河岸行记地图制作',
+          await t3Command(cli,dir,['start','--json','--title','无名旅人拒绝终章地图制作',
             ...(settings.model ? ['--provider',settings.providerId,'--model',settings.model] : []),
             ...(effort ? ['--option',option+'='+effort] : []),connection.project,'-'],prompt,submitting);
         threadId = reusable ? old : accepted.threadId;

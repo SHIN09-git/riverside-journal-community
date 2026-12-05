@@ -57,7 +57,7 @@ for (const file of embeddedFiles) {
 }
 
 const introduction = [
-  'Riverside Journal — Third-party code notices',
+  '无名旅人拒绝终章 — Third-party code notices',
   '',
   'Licenses and notices from locked npm dependencies, including development tools,',
   'followed by additional notices for libraries embedded in the compiled client.',

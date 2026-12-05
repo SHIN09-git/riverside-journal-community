@@ -52,7 +52,7 @@ export function deepSeekWriter(config,meter,send=fetch,settings) {
       let identity=selected?.identity;
       const effort=selected?.effort && nativeEfforts[selected.effort];
       const messages=[
-        {role:'system',content:'你是《河岸行记》的内容作者。只返回符合本轮 schema 的 JSON 对象。只使用本次世界事实。'},
+        {role:'system',content:'你是《无名旅人拒绝终章》的内容作者。只返回符合本轮 schema 的 JSON 对象。只使用本次世界事实。'},
         {role:'user',content:authorPrompt(shape,prompt,'json-schema')}
       ];
       await saveAuthorPrompt(dir,prompt,options);

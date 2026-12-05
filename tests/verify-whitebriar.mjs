@@ -239,7 +239,7 @@ export async function verifyWhitebriar({page,btn,saved,whenState,travel,until,or
       await page.keyboard.press('j');await page.locator('dialog[open][data-view="journal"]').waitFor();
       await shot('journal-200');await dismiss();
       await options(()=>page.locator('#ui-scale').selectOption('100'));
-      mark('同一碑文与旅途日志在 200% 字号仍能读和关闭');
+      mark('同一碑文与河岸行记在 200% 字号仍能读和关闭');
     }
     }
     if(opening95 && !defer && later) {

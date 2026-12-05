@@ -51,7 +51,7 @@ export async function verifyNews({page,btn,saved,whenState,until,origin,art,temp
   await until(async()=>(await report()).inquiries[1]?.heardAt,'原对话自动显示回信');
   assert.equal((await saved()).pinnedGoal,original.pinnedGoal,'消息到来不会替换原来的目标');
   await page.screenshot({path:path.join(art,'news-answered.png')});
-  await btn('在行纪里记下去处').click();
+  await btn('在手记里记下去处').click();
   await whenState(s=>s.pinnedGoal===s.activePackages.find(p=>p.contentHash===first.hash)?.regionId,'玩家选择记下去处');
   await object(river.elder);await ask();
   await page.locator('#talk-lines').filter({hasText:first.name}).waitFor();
