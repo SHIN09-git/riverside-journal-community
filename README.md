@@ -47,7 +47,7 @@
 
 在项目目录运行 `npm ci --include=dev`，再按 [PLAY.md](PLAY.md) 带上当前作者参数运行 `npm run play`。启动器会在需要时构建客户端。运行 `npm run build` 和 `npm test` 可检查构建和游戏规则。纯本地模拟作者可用环境变量 `RIVERSIDE_AGENT=mock` 和 `npm start` 启动。专门重放 v0.1 原版界面的浏览器用例另需以 `RIVERSIDE_LEGACY_CLIENT` 指定该版历史构建。
 
-构建完成后，用 Python 3 运行 `python scripts/player-package.py`，分享包与 SHA-256 校验文件会写到 `output/`。Windows 可用 `Get-FileHash .\riverside-journal-v0.9.2-player.zip -Algorithm SHA256` 与校验文件对照。
+构建完成后，用 Python 3 运行 `python scripts/player-package.py`，分享包与 SHA-256 校验文件会写到 `output/`。Windows 可用 `Get-FileHash .\riverside-journal-v0.9.3-player.zip -Algorithm SHA256` 与校验文件对照。
 
 ## 代码与素材许可
 

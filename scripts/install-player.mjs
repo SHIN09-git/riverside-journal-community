@@ -21,7 +21,15 @@ async function remote(url) {
   return response;
 }
 async function extract(file,dir) {
-  if (process.platform === 'win32') { await run('tar.exe',['-xf',file,'-C',dir],{windowsHide:true}); return; }
+  if (process.platform === 'win32') {
+    // Use Windows' Unicode filesystem API for the chosen directory and ZIP entry names.
+    const powershell = path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
+    await run(powershell,['-NoProfile','-NonInteractive','-Command',
+      "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
+      "[IO.Compression.ZipFile]::ExtractToDirectory($env:RIVERSIDE_INSTALL_ZIP, (Get-Location).Path)"],
+      {cwd:dir,windowsHide:true,env:{...process.env,RIVERSIDE_INSTALL_ZIP:file}});
+    return;
+  }
   try { await run('unzip',['-q',file,'-d',dir]); }
   catch (err) { if (err.code !== 'ENOENT') throw err; await run('python3',['-m','zipfile','-e',file,dir]); }
 }

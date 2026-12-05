@@ -26,6 +26,7 @@ jobs:
       - name: Build and play the player download
         shell: pwsh
         run: |
+          [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
           python scripts/player-package.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $archive = Get-ChildItem output/riverside-journal-*-player.zip
