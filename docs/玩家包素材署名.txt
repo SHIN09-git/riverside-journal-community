@@ -1,0 +1,30 @@
+河岸行记 v0.9.0 · 公开试玩版素材说明
+
+原创程序代码由 SHIN09-git 和项目贡献者按 MIT 许可发布，详见根目录 LICENSE。下列素材与字体各有使用条件。计划商业发行时，请先替换受非商业条款约束的美术，或另行向权利人取得许可。
+
+Cup Nooble · Sprout Lands — Basic Pack
+河谷旧区域、村民、物件，以及使用这些图块生成的公开版图集包含该作者的像素素材。随包的 Basic Pack 许可允许用于非商业游戏，包括开源游戏，允许修改，要求署名并附许可，禁止独立转售或重新发布素材包，禁止 NFT 和 AI 训练用途。
+公开版冒险图集中，Chicken.png 取材自 Free Chicken Sprites；Outdoor_Decor_Free.png 中的岩石、木箱、药草和麦穗取材自 Basic Pack。其余替换的 18 张图集由本项目绘制。
+https://cupnooble.itch.io/sprout-lands-asset-pack
+源码内许可：src/client/assets/white-village/LICENSE.txt；玩家包内许可：许可/Sprout Lands Basic.txt。
+
+Chequered Ink · 400+ Sounds Pack
+11 个界面、书页和战斗 WAV 取自该音效包，文件清单见 content/presentation/sound-v1.json。作者发行页标明 CC0 / Public Domain。
+https://ci.itch.io/400-sounds-pack
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Studio Deimos · PVFX Foundry
+9 张以 fx- 开头的战斗特效图取自导出图集。原包对导出的图集与指定清单采用 CC0 1.0，所附 LICENSE 与 THIRD_PARTY_NOTICES 说明了范围。源码中位于 docs/素材许可；玩家包中位于「许可」目录。
+https://nerijs.itch.io/pvfx-foundry
+
+Noto Sans SC · Adobe / Noto 项目
+中文字体使用 SIL Open Font License 1.1。请随字体保留所附版权声明和许可。
+https://github.com/notofonts/noto-cjk
+源码内许可：src/client/assets/type/OFL.txt；玩家包内许可：许可/Noto Sans SC OFL.txt。
+
+伊芙 · 中文合成台词
+公开版的开场对白由本项目撰写，使用 sherpa-onnx 与 Icefall 的 AISHELL-3 VITS 模型在本地生成。模型作者标注 Apache-2.0，训练语料 AISHELL-3 的发布方也标注 Apache-2.0。玩家下载的游戏内仅包含成品音频。
+https://huggingface.co/csukuangfj/icefall-tts-aishell3-vits-low-2024-04-06
+https://www.openslr.org/93/
+
+本项目制作的内容包括《桥头清晨》《关前》两首配乐、场内演奏、两张开场画面、三位村民的肖像与动作、北集灯串，以及公开版的新增像素图形。请在分发本游戏时保留本说明及随附的第三方声明。玩家自行放入的音乐由玩家在本机管理。

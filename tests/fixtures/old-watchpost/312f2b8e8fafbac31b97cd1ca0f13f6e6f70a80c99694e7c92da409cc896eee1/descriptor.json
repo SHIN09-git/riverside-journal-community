@@ -1,0 +1,237 @@
+{
+  "manifest": {
+    "packageId": "river/event-0f03d9fbbcca4a40993c55b3740c53a2",
+    "version": "1.0.0",
+    "mode": "append",
+    "hostApiVersion": 1,
+    "dependencies": [
+      "seed"
+    ],
+    "target": {
+      "worldId": "1e7936d8-996c-45da-ae49-cb948d2b74d4",
+      "branchId": "9df06445-31b6-4283-99a2-6629ab560c4d"
+    },
+    "candidate": {
+      "schemaVersion": 2,
+      "candidateId": "0f03d9fb-bcca-4a40-993c-55b3740c53a2",
+      "jobId": "0f03d9fb-bcca-4a40-993c-55b3740c53a2",
+      "target": {
+        "worldId": "1e7936d8-996c-45da-ae49-cb948d2b74d4",
+        "branchId": "9df06445-31b6-4283-99a2-6629ab560c4d"
+      },
+      "basedOnEventSeq": 2,
+      "causeEventIds": [
+        "9df06445-31b6-4283-99a2-6629ab560c4d:2"
+      ],
+      "readPredicates": [
+        {
+          "kind": "intent",
+          "actorId": "journey/goal",
+          "eventId": "9df06445-31b6-4283-99a2-6629ab560c4d:2"
+        },
+        {
+          "kind": "intent",
+          "actorId": "seed/white/ivy",
+          "eventId": "9df06445-31b6-4283-99a2-6629ab560c4d:2"
+        },
+        {
+          "kind": "entity-at",
+          "entityId": "seed/white/gate",
+          "regionId": "banner-pass"
+        },
+        {
+          "kind": "entity-at",
+          "entityId": "seed/white/mara",
+          "regionId": "whitebriar"
+        }
+      ],
+      "affectedEntityIds": [
+        "seed/white/gate",
+        "seed/white/mara",
+        "river/event-0f03d9fbbcca4a40993c55b3740c53a2/sack",
+        "river/event-0f03d9fbbcca4a40993c55b3740c53a2/scout",
+        "river/event-0f03d9fbbcca4a40993c55b3740c53a2/sprig",
+        "river/event-0f03d9fbbcca4a40993c55b3740c53a2/side-latch",
+        "river/event-0f03d9fbbcca4a40993c55b3740c53a2/store-door",
+        "river/event-0f03d9fbbcca4a40993c55b3740c53a2/cart",
+        "river/event-0f03d9fbbcca4a40993c55b3740c53a2/safe-post",
+        "river/event-0f03d9fbbcca4a40993c55b3740c53a2/sentry",
+        "river/event-0f03d9fbbcca4a40993c55b3740c53a2/ano"
+      ],
+      "affectedRegionIds": [
+        "river/event-0f03d9fbbcca4a40993c55b3740c53a2/scene",
+        "banner-pass",
+        "whitebriar"
+      ],
+      "requiredPackageHashes": [],
+      "requiredCapabilities": [
+        "map/v1",
+        "episode/v1",
+        "site-fixtures/v1"
+      ],
+      "opportunity": {
+        "question": "粮袋底下的泥给蹭亮了，地上的印子从袋边拐向水渠。",
+        "actionFamily": "choice+victory",
+        "playerCanDecline": true,
+        "expectedVisibleChanges": [
+          "袋子一直扎着。坐在路边的巡路人抬手招呼你。",
+          "沿石桥接近旧甲卫，等它出手后还击。",
+          "右边水渠有木闩。放下桥就能绕开甲卫。",
+          "你替蕙宁包好了脚。她指给你看侧桥的木闩，也答应帮你运粮。",
+          "甲卫倒了。门边掉着两枚旧金币。",
+          "桥板落稳了。贴着墙往北走，就能到储藏间。",
+          "阿诺走到歇脚台坐下。他指着粮袋，想请你先把粮带回村里。",
+          "阿诺在歇脚台上画下门边的军徽。右下缺了一角，他想知道以前谁守过这里。粮还在台边。",
+          "你付了一枚金币。蕙宁让你到歇脚台边把粮装车。",
+          "你把阿诺留在路口的一袋粮扛上肩。这就可以回旅店交给玛菈。",
+          "你付了一枚金币，把一袋粮捆在车上。沿来路把粮送回旅店。",
+          "你扛起一袋粮，把空车留在台边。回旅店找玛菈。"
+        ]
+      },
+      "novelty": {
+        "operation": "choice+victory",
+        "decision": "limited-alternatives+outcome-choice+resource-tradeoff",
+        "completion": "choice",
+        "space": "mesh-direct",
+        "effects": [
+          "changes-path",
+          "evidence",
+          "fixture",
+          "gain-gold",
+          "gain-grain",
+          "move-resident",
+          "spend-gold",
+          "spend-grain",
+          "spend-herb",
+          "testimony"
+        ],
+        "rhythm": "challenge",
+        "relation": "new-and-old",
+        "structure": "566a410869c5f5e6c726c2205a01a5b25025414006c83ef39c17a706a12c5869",
+        "experience": {
+          "goal": "objective",
+          "actions": [
+            "choice",
+            "choice",
+            "victory",
+            "choice",
+            "choice",
+            "choice",
+            "choice",
+            "choice",
+            "choice",
+            "choice",
+            "choice",
+            "choice"
+          ],
+          "constraints": [
+            "guard-far-inside",
+            "spend-gold-1",
+            "spend-grain-1",
+            "spend-herb-1"
+          ],
+          "decision": "limited-alternatives+outcome-choice+resource-tradeoff",
+          "space": "mesh-direct",
+          "results": [
+            "changes-path",
+            "evidence",
+            "fixture",
+            "promised-gold",
+            "testimony"
+          ],
+          "core": "31c8b5fb936dda1c7d99d26b01f8d98e062bab5ab45c4b02d9d999c09adea00a"
+        }
+      },
+      "payload": {
+        "kind": "episode",
+        "entry": "regions/scene.json"
+      },
+      "provenance": {
+        "mode": "mock",
+        "authorVersion": "riverside-v03",
+        "promptVersion": "world-events-3",
+        "sourceHash": "8aceeeeb8253da4c09e5400dca4ab8fafc2d9dacb2992c143e0ecb5c19b641b6"
+      }
+    },
+    "attachment": {
+      "anchorId": "seed/white/gate",
+      "entryRegionId": "river/event-0f03d9fbbcca4a40993c55b3740c53a2/scene",
+      "returnAnchorId": "river/event-0f03d9fbbcca4a40993c55b3740c53a2/return"
+    },
+    "requires": [
+      {
+        "kind": "entity-exists",
+        "entityId": "seed/white/gate"
+      }
+    ],
+    "files": [
+      "regions/scene.json"
+    ],
+    "formatVersion": 2,
+    "assetCatalogVersion": "whitebriar-adventure-v1",
+    "presentationDependencies": {
+      "profileId": "whitebriar-adventure-v1",
+      "assets": [
+        {
+          "id": "decor",
+          "version": 1,
+          "contentHash": "104723d6db990686551d647920e761eb5a12526ddfce29a1b565bc075080ca16"
+        },
+        {
+          "id": "fences",
+          "version": 1,
+          "contentHash": "8e23ba3a0d7ff9bfa93193da43f03cbb49159094ce7eef6e12184ebc1c79ebd9"
+        },
+        {
+          "id": "ground",
+          "version": 1,
+          "contentHash": "53d59e72da2de8dbe325f4bb7b77ae279b8e80eb0fd72ee35030233dfeb30fd3"
+        },
+        {
+          "id": "npcs",
+          "version": 1,
+          "contentHash": "53baef0c03e55c610534d2ba90dc9a8547a0d05805a5886792abfd9c04aba241"
+        },
+        {
+          "id": "oak",
+          "version": 1,
+          "contentHash": "4e4477c0d08db95c0ff1e4cce84ce34f66ba29415eab788400532d1ab13f6369"
+        },
+        {
+          "id": "player",
+          "version": 1,
+          "contentHash": "ed230a840a2f05046f567b114757f37d1b4b28573511e915c37d20bb318f9f7f"
+        },
+        {
+          "id": "player-actions",
+          "version": 1,
+          "contentHash": "9230ed9335ee9582cfed64b8185a8bd5ac63bd4d7bb63af0a98de037d5bf7d4e"
+        },
+        {
+          "id": "site-fixtures",
+          "version": 1,
+          "contentHash": "48431f8bc210580272166e4e598e69450699314299902d721692b9c8080b2dbf"
+        },
+        {
+          "id": "skeleton",
+          "version": 1,
+          "contentHash": "7b36a5f573ed108714ca15385e69836b0c6ab2565157d9819e7d1872ce907b8b"
+        }
+      ]
+    }
+  },
+  "payloadFiles": [
+    {
+      "path": "regions/scene.json",
+      "sizeBytes": 16448,
+      "sha256": "8aceeeeb8253da4c09e5400dca4ab8fafc2d9dacb2992c143e0ecb5c19b641b6"
+    }
+  ],
+  "compiledRuleEntry": null,
+  "contentHash": "312f2b8e8fafbac31b97cd1ca0f13f6e6f70a80c99694e7c92da409cc896eee1",
+  "validation": {
+    "validatorVersion": "map-v1",
+    "testedBaseBuildId": "riverside-m3-65f48694caaa5e1f",
+    "passed": true
+  }
+}

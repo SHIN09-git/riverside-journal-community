@@ -1,0 +1,61 @@
+#dialog[data-layout='conversation'] {
+  --talk-inset: clamp(.8rem, 3.7vw, 3.2rem);
+  --talk-top: clamp(.65rem, 2dvh, 1.1rem);
+  width: min(96%, 46rem);
+  margin-inline: auto;
+  max-height: 74dvh;
+  border: 1px solid #ad8d55;
+  border-top: 3px solid #b58d45;
+  border-radius: .35rem .35rem 0 0;
+  background: #faf0db;
+  color: #33291e;
+  box-shadow: 0 -.3rem 2rem #271e1659;
+}
+#dialog[data-layout='conversation'] #dialog-body {
+  display: block;
+  min-height: 0;
+  padding: var(--talk-top) var(--talk-inset);
+  scrollbar-gutter: stable;
+}
+#dialog[data-layout='conversation'] .talk-reading {
+  grid-template-columns: auto minmax(0,1fr);
+  gap: .85rem;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+#dialog[data-layout='conversation'] .talk-reading:has(.talk-portrait[hidden]) { grid-template-columns: minmax(0,1fr); }
+#dialog[data-layout='conversation'] .talk-portrait { width: min(96px, 13vw, 16dvh); }
+#dialog[data-layout='conversation'] .talk-portrait[hidden],
+#dialog[data-layout='conversation'] .talk-interaction[hidden] { display: none; }
+#dialog[data-layout='conversation'] #talk-speaker { color: #694d2e; padding-right: 2.75rem; letter-spacing: .03em; overflow-wrap: anywhere; }
+#dialog[data-layout='conversation'] #talk-lines .speech {
+  font: clamp(.875rem, 1.5vw, 1.03rem)/1.6 var(--body-font);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#dialog[data-layout='conversation'] #talk-notes { border-color: #b28a49; }
+#dialog[data-layout='conversation'] #talk-notes .detail { color: #695540; }
+#dialog[data-layout='conversation'] .talk-pages:not(:empty) {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .35rem;
+  color: #695540; padding-block: .5rem .25rem;
+}
+#dialog[data-layout='conversation'] .talk-pages .action { min-height: 1.85rem; }
+#dialog[data-layout='conversation'] .talk-interaction {
+  border: 0; background: transparent; display: block; padding: 0; margin-top: .6rem;
+}
+#dialog[data-layout='conversation'] #talk-options { display: grid; grid-template-columns: minmax(0,1fr); }
+#dialog[data-layout='conversation'] #talk-options .action {
+  text-align: left; width: 100%; overflow-wrap: anywhere; white-space: normal;
+}
+#dialog[data-layout='conversation'] #talk-options .action.primary { width: fit-content; max-width: 100%; }
+#dialog[data-layout='conversation'] #talk-options .action:active { transform: translateY(1px); }
+#dialog[data-layout='conversation'] .talk-input-row { flex-wrap: wrap; }
+#dialog[data-layout='conversation'] .talk-input-row input { flex: 1 1 11rem; }
+#dialog[data-layout='conversation'] .talk-partial { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .35rem; }
+#dialog[data-layout='conversation'] #dialog-feedback { background: #f0e2c8; color: #695540; }
+#dialog[data-layout='conversation'] #x-close { border-color: #b49a6f; background: #faf0db; color: #695540; }
+
+#dialog[data-layout='conversation'] .talk-update:not(:empty):not([hidden]) {
+  margin-top: .35rem; font-size: .75rem; color: #695540;
+}

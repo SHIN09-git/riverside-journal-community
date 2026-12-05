@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN" data-archive="">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>开始游玩 · 河岸行记</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { color-scheme: light; font: 17px/1.65 system-ui, "Microsoft YaHei", sans-serif; color: #26392e; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #203a34; }
+  main { width: min(1080px, 94vw); margin: 5vh auto; background: #fbf5e7; box-shadow: 0 16px 60px #12262080; }
+  header {
+    display: flex; align-items: end; min-height: clamp(190px, 34vh, 390px); padding: 28px clamp(24px, 5vw, 70px);
+    background: linear-gradient(0deg, #17332dde, transparent 72%), url('./src/client/assets/river-dawn.webp') center 55% / cover;
+  }
+  h1 { color: #fff1d1; margin: 0; font: bold clamp(40px, 6vw, 76px)/1.24 "Songti SC", SimSun, serif; letter-spacing: .12em; }
+  section { padding: 24px clamp(24px, 5vw, 70px) 32px; }
+  p { margin: 0 0 14px; }
+  textarea { display: block; width: 100%; padding: 15px 18px; border: 1px solid #bdba9e; border-radius: 3px; resize: vertical;
+    background: #fffdf5; color: inherit; font: inherit; line-height: 1.65; }
+  footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 16px; }
+  button { border: 1px solid #294938; border-radius: 3px; padding: 10px 24px; background: #294938; color: #fff4da; font: inherit; font-weight: 650; cursor: pointer; }
+  button:hover { background: #385f46; }
+  :focus-visible { outline: 3px solid #a77325; outline-offset: 3px; }
+  output { font-size: .92rem; color: #4a5b4f; }
+</style>
+<main>
+  <header><h1>河岸行记</h1></header>
+  <section>
+    <p>把指令发给能操作你电脑的 Agent。收到本机链接后，打开游戏。在木桥村先找带标记的引路人伊芙，告诉她你想去哪里。</p>
+    <textarea id="prompt" aria-label="游玩指令" readonly rows="4"></textarea>
+    <footer><button id="copy" type="button">复制游玩指令</button><output id="status" aria-live="polite"></output></footer>
+  </section>
+</main>
+<script>
+  const archive = document.documentElement.dataset.archive;
+  let source = new URL(archive || './', location.href);
+  let kind = archive ? '源码包' : '项目目录';
+  if (!archive && location.protocol !== 'file:') {
+    if (location.hostname.endsWith('.github.io')) {
+      const owner = location.hostname.split('.')[0];
+      const parts = location.pathname.split('/').filter(Boolean);
+      if (!location.pathname.endsWith('/')) parts.pop();
+      const repo = parts[0] || location.hostname;
+      source = new URL('https://github.com/' + owner + '/' + repo);
+      kind = '源码仓库';
+    } else {
+      source = new URL('riverside-source.zip', location.href);
+      kind = '源码包';
+    }
+  }
+  const address = source.protocol === 'file:'
+    ? (source.host ? '//' + source.host : '') + decodeURIComponent(source.pathname).replace(/^\/(?=[A-Za-z]:\/)/, '')
+    : source.href;
+  const prompt = document.querySelector('#prompt');
+  prompt.value = '请按项目根目录 PLAY.md 在我的电脑上启动或继续《河岸行记》。' + kind + '在「' + address +
+    '」。启动成功后请把本机链接发给我。';
+  document.querySelector('#copy').addEventListener('click', async () => {
+    let copied = false;
+    try { await navigator.clipboard.writeText(prompt.value); copied = true; }
+    catch {
+      prompt.focus(); prompt.select();
+      try { copied = document.execCommand('copy'); } catch {}
+    }
+    document.querySelector('#status').textContent = copied ? '已复制，发给你的 Agent 即可。' : '指令已选中，请用系统复制快捷键复制。';
+  });
+</script>
+</html>

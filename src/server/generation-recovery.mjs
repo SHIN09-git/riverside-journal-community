@@ -1,0 +1,556 @@
+import {createHash, randomUUID} from 'node:crypto';
+import {appendFile, mkdir, readFile, writeFile} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
+import {z} from 'zod';
+import {assetCatalog, assetVersions} from '../contracts/assets.ts';
+import {canonical} from '../contracts/content.ts';
+import {EpisodeCheckError, episodeDraft, episodeSchema, momentTargetReferences} from '../contracts/episode.ts';
+import {ChapterEndBindingError, PromiseBindingError, chapterEndLocation, chapterEndTargets, playContract} from '../contracts/play-contract.ts';
+import {replaceSnapshot} from './local.mjs';
+
+export const draftSchemaVersion = 'riverside-author-draft-v1';
+export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+export const hashJSON = value => digest(canonical(JSON.parse(JSON.stringify(value))));
+
+const validationFiles = ['../contracts/episode.ts','../contracts/episode-work.ts','../contracts/play-contract.ts',
+  '../contracts/content.ts','../contracts/assets.ts','./destination.mjs','./episode-author.mjs','./gameplay.mjs',
+  './mechanic-author.mjs','./packages.mjs','./rule-compiler.mjs','./verify-mechanic.mjs','./story-review.mjs','./generation-recovery.mjs'];
+const validatorVersion = hashJSON(validationFiles.map(name => digest(readFileSync(new URL(name, import.meta.url)))));
+
+export function validationDependencies(request, shape, buildId) {
+  return {schemaVersion: draftSchemaVersion, schemaHash: hashJSON(z.toJSONSchema(shape)), validatorVersion,
+    assetsHash: hashJSON([Object.fromEntries(assetCatalog), Object.fromEntries(assetVersions)]),
+    factsHash: hashJSON({predicates:request.planPredicates, facts:request.planningFacts,
+      world:request.activity?.world, intent:request.intent ?? request.story ?? null,
+      journey:request.journey, clues:request.activity?.clues, buildId})};
+}
+
+export async function atomicGenerationJSON(file, value) {
+  const temporary = file + '.' + randomUUID() + '.tmp';
+  await writeFile(temporary, JSON.stringify(value, null, 2), {flush:true});
+  await replaceSnapshot(temporary, file);
+}
+
+export async function writeGenerationEvent(dir, entry) {
+  await appendFile(path.join(dir, 'events.jsonl'), JSON.stringify(entry) + '\n', {flush:true});
+}
+
+export async function recoverGenerationEvents(dir) {
+  const file = path.join(dir, 'events.jsonl');
+  const raw = await readFile(file, 'utf8').catch(error => {
+    if (error.code === 'ENOENT') return '';
+    throw error;
+  });
+  const valid = [];
+  let sequence = 0, damaged = false;
+  for (const line of raw.split('\n').filter(Boolean)) {
+    try {
+      const entry = JSON.parse(line);
+      if (!Number.isSafeInteger(entry.generationSeq) || entry.generationSeq <= sequence || !entry.event?.kind)
+        throw Error('生成事件序号无效。');
+      sequence = entry.generationSeq;
+      valid.push(line);
+    } catch {
+      damaged = true;
+      break;
+    }
+  }
+  if (damaged) {
+    const temporary = file + '.' + randomUUID() + '.tmp';
+    await writeFile(temporary, valid.map(line => line + '\n').join(''), {flush:true});
+    await replaceSnapshot(temporary, file);
+  }
+  return {sequence, damaged};
+}
+
+const artifactName = /^(?:attempt-[a-f0-9-]+\/)(?:draft-\d+\.json|merged-draft-\d+\.json|(?:partial|recovered)-[a-f0-9-]+\.txt|patch-[a-f0-9-]+\.json|validation-[a-f0-9-]+\.json)$/;
+
+export async function saveArtifact(dir, name, text, metadata) {
+  if (!artifactName.test(name)) throw Error('草稿文件路径无效。');
+  const file = path.join(dir, name);
+  await mkdir(path.dirname(file), {recursive:true});
+  await writeFile(file, text, {flag:'wx', flush:true});
+  return {path:name, sha256:digest(text), ...metadata};
+}
+
+export async function readArtifact(dir, artifact) {
+  if (!artifactName.test(artifact.path)) throw Error('草稿文件路径无效。');
+  const text = await readFile(path.join(dir, artifact.path), 'utf8');
+  if (digest(text) !== artifact.sha256) throw Error('保存的草稿与原来的校验值不符。');
+  return text;
+}
+
+const unsafeKeys = new Set(['__proto__', 'prototype', 'constructor']);
+const protectedKeys = new Set(['id','kind','anchor','pay','gain','reward','rewards','next','via','open','land','item','route','intents',
+  'causes','reads','authorBasis','changes','witness','visitor','chapterEnds','playContract','fixtureActions']);
+
+export function jsonPointer(keys) {
+  return keys.length ? '/' + keys.map(key => String(key).replaceAll('~','~0').replaceAll('/','~1')).join('/') : '';
+}
+
+function pointerKeys(pointer) {
+  if (!pointer.startsWith('/') || pointer.length > 420) throw Error('修稿路径无效。');
+  const keys = pointer.slice(1).split('/').map(key => {
+    if (/~(?![01])/u.test(key)) throw Error('修稿路径无效。');
+    return key.replaceAll('~1','/').replaceAll('~0','~');
+  });
+  if (keys.some(key => !key || unsafeKeys.has(key)) || jsonPointer(keys) !== pointer) throw Error('修稿路径无效。');
+  return keys;
+}
+
+const lookup = (root, keys) => keys.reduce((object,key) => object && typeof object === 'object' &&
+  Object.hasOwn(object,key) ? object[key] : undefined, root);
+
+const cleanKeys = value => !value || typeof value !== 'object' || Object.entries(value).every(([key,child]) =>
+  !unsafeKeys.has(key) && cleanKeys(child));
+
+function summarizeValue(value) {
+  if (value === undefined) return {type:'missing'};
+  if (value === null) return {type:'null', value};
+  if (Array.isArray(value)) return {type:'array', length:value.length};
+  if (typeof value === 'object') return {type:'object'};
+  return {type:typeof value, value:typeof value === 'string' ? value.slice(0,120) : value};
+}
+
+const draftRoot = raw => raw?.proposal ? ['proposal','content'] : [];
+const references = candidates => [...new Map(candidates.map(candidate=>[candidate.value,candidate])).values()].slice(0,24);
+function factEntry(keys,raw) {
+  const path=keys.slice(draftRoot(raw).length);
+  return /^\d+$/.test(String(path.at(-1))) && (
+    path.length===3 && path[0]==='editorial' && path[1]==='sourceEventIds' ||
+    path.length===4 && path[0]==='episode' && path[1]==='playContract' && ['intentEventRefs','factsUsed'].includes(path[2]));
+}
+
+const draftMoment = episodeSchema.shape.moments.element.shape;
+const choiceNext = draftMoment.choices.element.shape.next;
+
+export function draftNextDiagnostics(raw) {
+  const root = draftRoot(raw);
+  if (root.length && raw.proposal.kind !== 'episode') return [];
+  const momentsPath = [...root,'episode','moments'];
+  const moments = lookup(raw,momentsPath);
+  if (!Array.isArray(moments)) return [];
+  const ids = new Map();
+  for (const moment of moments) {
+    if (draftMoment.id.safeParse(moment?.id).success) ids.set(moment.id,(ids.get(moment.id) ?? 0)+1);
+  }
+  const issues = [];
+  for (const [i,moment] of moments.entries()) {
+    if (!Array.isArray(moment?.choices)) continue;
+    const candidates = [...ids].filter(([id,count])=>id!==moment.id && count===1)
+      .map(([value])=>({value,source:'episode.moments'}));
+    for (const [j,choice] of moment.choices.entries()) {
+      if (!choice || typeof choice !== 'object' || Array.isArray(choice)) continue;
+      const oldValue = Object.hasOwn(choice,'next') ? choice.next : undefined;
+      const parsed = choiceNext.safeParse(oldValue);
+      if (parsed.success && (oldValue===null || ids.has(oldValue))) continue;
+      const code = oldValue===undefined ? 'missing_field' : parsed.success ? 'invalid_reference' :
+        typeof oldValue==='string' ? 'invalid_format' : 'invalid_type';
+      const message = oldValue===undefined ? '这个选项缺少 next 字段。' : parsed.success ?
+        'next 指向原稿中未声明的事件节点。' : 'next 的值不符合事件节点 ID 的格式。';
+      issues.push({code,pointer:jsonPointer([...momentsPath,i,'choices',j,'next']),oldValue,
+        expected:'episode.moments[].id',received:summarizeValue(oldValue),message,
+        ...(candidates.length && {repair:{operations:[oldValue===undefined?'add':'replace'],candidateReferences:candidates}})});
+    }
+  }
+  return issues;
+}
+
+function declaredReferences(keys, raw, world) {
+  if (!world) return [];
+  const root = draftRoot(raw), relative = keys.slice(root.length);
+  const draft = lookup(raw,root), episode = draft?.episode;
+  const actors = on=>momentTargetReferences(on,episode?.site,world);
+  if (relative.length===2 && relative[0]==='episode' && relative[1]==='anchor')
+    return world.places.map(place=>({value:place.id,source:'world.places'}));
+  if (relative[0]!=='episode' || relative[1]!=='moments') return [];
+  const node = lookup(raw,[...root,...relative.slice(0,3)]);
+  if (relative.length===4 && relative[3]==='at' && typeof node?.on==='string') return actors(node.on);
+  if (relative.length!==7 || relative[3]!=='choices') return [];
+  if (relative[5]==='witness' && relative[6]==='at' || relative[5]==='visitor' && relative[6]==='near') return actors('choice');
+  return [];
+}
+
+export function draftDiagnostics(shape, raw, world) {
+  const links = draftNextDiagnostics(raw);
+  const result = shape.safeParse(raw);
+  if (result.success) return links.slice(0,30);
+  const issues = [];
+  function collect(branch, prefix = []) {
+    for (const issue of branch) {
+      const at = [...prefix,...issue.path];
+      if (issue.code === 'invalid_union' && issue.errors.length) {
+        // Prefer the branch with the fewest conflicts with values such as `on` or `kind`.
+        const score = errors => errors.reduce((sum, error) => sum + (error.code === 'invalid_value' &&
+          ['on','kind'].includes(error.path.at(-1)) ? 10 : 1),0);
+        const ordered = [...issue.errors].sort((a,b) => score(a)-score(b));
+        if (ordered.length === 1 || score(ordered[0]) < score(ordered[1])) {
+          collect(ordered[0],at);
+          continue;
+        }
+      }
+      const keys = issue.code === 'unrecognized_keys' ? issue.keys.map(key => [...at,key]) : [at];
+      for (const key of keys) {
+        const oldValue = lookup(raw,key), pointer = jsonPointer(key);
+        if(factEntry(key,raw) && issue.code==='invalid_value' && issue.values?.length) {
+          issues.push({code:'invalid_fact_reference',pointer,oldValue,received:summarizeValue(oldValue),
+            message:'此处只接受当前请求中已发生事件的 ID。',repair:{operations:['replace'],
+              candidateReferences:references(issue.values.map(value=>({value,source:'observedEvents'})))}});
+          continue;
+        }
+        const available = declaredReferences(key,raw,world);
+        const known = world && (oldValue==='site' && !!lookup(raw,draftRoot(raw))?.episode?.site ||
+          [world.places,world.areas,world.work,world.workAfterOpening].some(group=>group?.some(item=>item.id===oldValue)) ||
+          available.some(candidate=>candidate.value===oldValue));
+        const candidates = known ? [] : references(available);
+        const badName = ['name','english'].includes(key.at(-1)) && issue.code==='invalid_type';
+        issues.push({code:issue.code,pointer,oldValue,
+          expected:issue.expected ?? issue.values?.slice(0,12) ?? (issue.code === 'unrecognized_keys' ? 'absent' : null),
+          received:summarizeValue(oldValue), message:issue.message.slice(0,300),
+          ...(candidates.length || badName ? {repair:{operations:[oldValue===undefined?'add':'replace'],
+            ...(candidates.length && {candidateReferences:candidates})}} : {})});
+      }
+    }
+  }
+  collect(result.error.issues);
+  const linkPaths = new Set(links.map(issue=>issue.pointer));
+  const remaining = issues.filter(issue=>!linkPaths.has(issue.pointer)).sort((a,b) =>
+    Number(Boolean(b.pointer))-Number(Boolean(a.pointer)) || b.pointer.split('/').length-a.pointer.split('/').length);
+  return [...links,...remaining].slice(0,30);
+}
+
+export function episodeDiagnostic(error, raw) {
+  if (!(error instanceof EpisodeCheckError || error instanceof PromiseBindingError || error instanceof ChapterEndBindingError) || !raw) return;
+  const keys = [...draftRoot(raw),...error.draftPath], oldValue = lookup(raw,keys), pointer = jsonPointer(keys);
+  if (keys.at(-1)==='next') return draftNextDiagnostics(raw).find(issue=>issue.pointer===pointer);
+  if (error instanceof ChapterEndBindingError) {
+    const candidates=chapterEndScope(raw,keys);
+    const message=error.message+(candidates.length?' 只提交结尾定位，保留原结果与下一目标。value 是 [{"nodeId":"节点 ID","choiceIndex":0}] 这样的数组。':
+      ' 原稿里没有只能通过这个选项到达的有效结尾。');
+    return {code:error.code,pointer,oldValue,received:summarizeValue(oldValue),message,
+      ...(candidates.length && {repair:{operations:['replace'],chapterEndTargets:candidates}})};
+  }
+  if (designReasons.has(error.code)) {
+    const node = lookup(raw,[...draftRoot(raw),...error.draftPath.slice(0,3)]);
+    return {code:error.code,pointer,message:error.message.slice(0,450),
+      designScope:error.designScope ?? {nodeIds:node?.id?[node.id]:[]}};
+  }
+  const candidates = references(error.candidateReferences ?? []);
+  const mayReplace = oldValue!==undefined && (candidates.length || error.code==='unreachable_target');
+  return {code:error.code,pointer,oldValue,received:summarizeValue(oldValue),message:error.message.slice(0,450),
+    ...(mayReplace && {repair:{operations:['replace'],...(candidates.length && {candidateReferences:candidates})}})};
+}
+
+const readEpisode = raw => episodeDraft.shape.episode.safeParse(lookup(raw,[...draftRoot(raw),'episode'])).data;
+const sameLocation = (a,b) => a.nodeId===b.nodeId && a.choiceIndex===b.choiceIndex;
+function chapterEndScope(raw,keys) {
+  const rest=keys.slice(draftRoot(raw).length);
+  if (rest.length!==4 || rest[0]!=='episode' || rest[1]!=='playContract' || rest[2]!=='chapterEnds' || !/^[0-3]$/u.test(rest[3])) return [];
+  const episode=readEpisode(raw);
+  return episode ? chapterEndTargets(episode,Number(rest[3])) : [];
+}
+
+export function chapterEndPatchFromRevision(base,raw,revised) {
+  const original=readEpisode(raw), replacement=readEpisode(revised);
+  if (!original || !replacement) return;
+  const ends=original.playContract?.chapterEnds ?? [];
+  const unbound=ends.flatMap((end,index)=>{
+    const node=original.moments.find(node=>node.id===end.nodeId), choice=node?.choices[end.choiceIndex];
+    return !choice || choice.next || node.on==='enter'?[{end,index,choice}]:[];
+  });
+  if (unbound.length!==1) return;
+  const {end,index,choice}=unbound[0];
+  const issue=episodeDiagnostic(new ChapterEndBindingError(index,end,choice?.next),raw);
+  const targets=issue.repair?.chapterEndTargets ?? [];
+  const value=targets.filter(ref=>(replacement.playContract?.chapterEnds ?? []).some(item=>sameLocation(item,ref) &&
+    item.state===end.state && canonical(item.nextGoals ?? [])===canonical(end.nextGoals ?? [])) &&
+    canonical(original.moments.find(node=>node.id===ref.nodeId))===canonical(replacement.moments.find(node=>node.id===ref.nodeId) ?? null));
+  if (!value.length || !playContract.shape.chapterEnds.safeParse([...ends.slice(0,index),...value.map(ref=>({...end,...ref})),...ends.slice(index+1)]).success) return;
+  const patch={baseDraftHash:base.sha256,operations:[{op:'replace',path:issue.pointer,oldValue:issue.oldValue,value}]};
+  return {patch,paths:[issue.pointer],errors:[issue]};
+}
+
+export function fixtureCopyDiagnostics(raw, reviews) {
+  const root = draftRoot(raw);
+  const changes = new Map();
+  for (const issue of reviews) {
+    const match = issue.kind==='fixture_conflict' && /^episode\.site\.people\[(0|[1-9]\d*)\]\.(name|text)$/u.exec(issue.path ?? '');
+    if (!match) return [];
+    const target = [...root,'episode','site','people',Number(match[1])];
+    const fixture = lookup(raw,target);
+    if (fixture?.role!=='sign' || !fixture.fixture || typeof fixture.name!=='string' || typeof fixture.text!=='string' ||
+        !issue.quote || !fixture[match[2]].includes(issue.quote)) return [];
+    for (const key of ['name','text']) {
+      const pointer = jsonPointer([...target,key]);
+      changes.set(pointer,{code:'fixture_copy_conflict',pointer,oldValue:fixture[key],fixtureId:fixture.id,
+        fixtureKind:fixture.fixture.kind,quote:issue.quote,message:issue.fix,repair:{operations:['replace'],valueType:'string'}});
+    }
+  }
+  return [...changes.values()];
+}
+
+const hashString = z.string().regex(/^[a-f0-9]{64}$/);
+export const draftPatchSchema = z.strictObject({baseDraftHash:hashString,operations:z.array(z.strictObject({
+  op:z.enum(['add','remove','replace']),path:z.string().min(2).max(420),
+  value:z.json().optional(),oldValue:z.json().optional()
+})).min(1).max(24)});
+
+export function repairablePaths(errors, raw) {
+  const result = new Set(), invalidLinks = new Set(draftNextDiagnostics(raw).filter(issue=>issue.repair).map(issue=>issue.pointer));
+  for (const {pointer,repair,code} of errors) {
+    if (designReasons.has(code)) continue;
+    if (!pointer) continue;
+    let keys;
+    try { keys = pointerKeys(pointer); } catch { continue; }
+    const terminal = keys.at(-1);
+    const current = lookup(raw,keys);
+    if (keys.includes('next')) {
+      if (repair && invalidLinks.has(pointer)) result.add(pointer);
+      continue;
+    }
+    if (keys.includes('chapterEnds')) {
+      if (code==='chapter_end_binding' && repair?.chapterEndTargets?.length && chapterEndScope(raw,keys).length) result.add(pointer);
+      continue;
+    }
+    if (repair) { result.add(pointer); continue; }
+    if (keys.some(key => protectedKeys.has(key)) || /^\d+$/u.test(terminal) ||
+        ['proposal','content','episode','site','moments','choices','people','name','english','at','on','basisIndex'].includes(terminal) ||
+        current !== null && typeof current === 'object') continue;
+    result.add(pointer);
+  }
+  return [...result].slice(0,24);
+}
+
+const designReasons = new Set(['equivalent_choices','unbound_promise','missing_choice_action','invalid_choice_action','fixture_conflict']);
+
+function reachableNodes(nodes, start, stop = new Set()) {
+  const seen = new Set();
+  for (const id of start) {
+    if (id === null || !nodes.has(id) || seen.has(id) || stop.has(id)) continue;
+    seen.add(id);
+    start.push(...nodes.get(id).choices.map(choice=>choice.next));
+  }
+  return seen;
+}
+
+export function designReplanScope(raw, issue) {
+  if (!designReasons.has(issue.code) || raw?.proposal && raw.proposal.kind !== 'episode') return;
+  const moments = lookup(raw,[...draftRoot(raw),'episode','moments']);
+  if (!Array.isArray(moments) || !moments.length) return;
+  const nodes = new Map(moments.map(node=>[node.id,node]));
+  const roots = [...new Set(issue.designScope?.nodeIds?.filter(id=>nodes.has(id)) ?? [])];
+  if (!roots.length) return;
+  // Keep any node still reachable through an unaffected branch. Its outcome may
+  // already be a dependency of that branch, even though this draft is private.
+  const unchanged = reachableNodes(nodes,[moments[0].id],new Set(roots));
+  const nodeIds = [...reachableNodes(nodes,[...roots],unchanged)];
+  const briefingNodeIds = moments.filter(node=>unchanged.has(node.id) && node.choices.some(choice=>roots.includes(choice.next)))
+    .map(node=>node.id);
+  return {rootNodeIds:roots,nodeIds,briefingNodeIds,...(issue.designScope?.promiseId && {promiseId:issue.designScope.promiseId})};
+}
+
+export function assertDesignReplan(original, revised, {scope,reasonCode}) {
+  const root = draftRoot(original);
+  const fail = (keys,message) => {throw patchError(jsonPointer(keys),message);};
+  const unchanged = (before,after,keys,message) => {
+    if (before !== after && (before === undefined || after === undefined || canonical(before) !== canonical(after)))
+      fail(keys,message);
+  };
+  const omit = (value,keys) => Object.fromEntries(Object.entries(value ?? {}).filter(([key])=>!keys.includes(key)));
+  if (!cleanKeys(revised)) fail([],'设计重拟包含无效字段。');
+  const before = lookup(original,root), after = lookup(revised,root);
+  if (root.length) {
+    unchanged(omit(original,['proposal']),omit(revised,['proposal']),[],'设计重拟改动了宿主字段。');
+    unchanged(omit(original.proposal,['content']),omit(revised?.proposal,['content']),['proposal'],'设计重拟改动了真实事实引用或作者方案类型。');
+  }
+  unchanged(omit(before,['arrival','possibility','episode','editorial']),omit(after,['arrival','possibility','episode','editorial']),root,
+    '设计重拟改动了地点身份、玩家行动依据或宿主字段。');
+  unchanged(before?.editorial?.sourceEventIds,after?.editorial?.sourceEventIds,[...root,'editorial','sourceEventIds'],
+    '设计重拟改动了事件来源。');
+
+  const episodePath = [...root,'episode'], oldEpisode = before?.episode, newEpisode = after?.episode;
+  if (!oldEpisode || !newEpisode) fail(episodePath,'设计重拟缺少待修事件。');
+  unchanged(omit(oldEpisode,['moments','site','changes','fixtureActions','playContract']),
+    omit(newEpisode,['moments','site','changes','fixtureActions','playContract']),episodePath,'设计重拟改动了既定入口或路线。');
+  const oldNodes = new Map(oldEpisode.moments.map(node=>[node.id,node]));
+  const newNodes = new Map(newEpisode.moments.map(node=>[node.id,node]));
+  const roots = new Set(scope.rootNodeIds), authorized = new Set(scope.nodeIds);
+  const outside = new Set([...oldNodes.keys()].filter(id=>!authorized.has(id)));
+  const nodesPath = [...episodePath,'moments'];
+  unchanged(oldEpisode.moments[0].id,newEpisode.moments[0]?.id,nodesPath,'设计重拟改动了开头的事件入口。');
+  for (const id of roots) {
+    const oldNode=oldNodes.get(id), newNode=newNodes.get(id);
+    if (!newNode) fail(nodesPath,'设计重拟删除了需要修复的事件。');
+    if (reasonCode==='equivalent_choices' && (newNode.on!==oldNode.on || newNode.at!==oldNode.at || newNode.choices.length<2))
+      fail(nodesPath,'需要把原决定修成至少两种实际选项，并保留它的触发方式和场所。');
+  }
+  const briefing = node => !scope.briefingNodeIds.includes(node.id) ? node : {
+    ...omit(node,['text']), choices:node.choices.map(choice=>roots.has(choice.next)?omit(choice,['outcome']):choice)
+  };
+  unchanged(oldEpisode.moments.filter(node=>outside.has(node.id)).map(briefing),
+    newEpisode.moments.filter(node=>outside.has(node.id)).map(briefing),nodesPath,'设计重拟改动了范围外的事件或连边。');
+  const revisedScope = reachableNodes(newNodes,[...roots],outside);
+  const exits = new Set(oldEpisode.moments.filter(node=>authorized.has(node.id))
+    .flatMap(node=>node.choices.map(choice=>choice.next)).filter(id=>outside.has(id)));
+  for (const node of newEpisode.moments) {
+    if (outside.has(node.id)) continue;
+    if (!revisedScope.has(node.id)) fail(nodesPath,'新增或重拟的事件必须通向获准修复的分支。');
+    if (node.choices.some(choice=>outside.has(choice.next) && !exits.has(choice.next)))
+      fail(nodesPath,'设计重拟新增了通往范围外的连边。');
+  }
+  const preserveBindings = (before,after,key,keys) => unchanged((before ?? []).filter(item=>!authorized.has(key(item))),
+    (after ?? []).filter(item=>!revisedScope.has(key(item))),keys,'设计重拟改动了范围外的后果、操作或约定。');
+  for (const key of ['changes','fixtureActions'])
+    preserveBindings(oldEpisode[key],newEpisode[key],item=>item.node,[...episodePath,key]);
+
+  const oldContract = oldEpisode.playContract, newContract = newEpisode.playContract;
+  const contractPath = [...episodePath,'playContract'];
+  if (Boolean(oldContract) !== Boolean(newContract)) fail(contractPath,'设计重拟增删了本段剧情契约。');
+  if (oldContract) {
+    unchanged(omit(oldContract,['localGoal','promises','chapterEnds']),omit(newContract,['localGoal','promises','chapterEnds']),
+      contractPath,'设计重拟改动了已接受承诺、确认意图或真实事实。');
+    preserveBindings(oldContract.chapterEnds,newContract.chapterEnds,item=>item.nodeId,[...contractPath,'chapterEnds']);
+    const fixedPromises = (promises,ids) => (promises ?? []).filter(promise=>!ids.has(promise.acceptedBy.nodeId) ||
+      [ ...(promise.completionNodeIds ?? []), ...promise.payoffRefs.map(payoff=>payoff.nodeId), promise.defer?.nextStepNodeId ]
+        .some(id=>outside.has(id)));
+    unchanged(fixedPromises(oldContract.promises,authorized),fixedPromises(newContract.promises,revisedScope),[...contractPath,'promises'],
+      '设计重拟改动了范围外绑定的约定。');
+  }
+
+  const oldSite = oldEpisode.site, newSite = newEpisode.site, sitePath = [...episodePath,'site'];
+  if (Boolean(oldSite) !== Boolean(newSite)) fail(sitePath,'设计重拟增删了已定的场所。');
+  if (oldSite) {
+    unchanged(omit(oldSite,['people']),omit(newSite,['people']),sitePath,'设计重拟改动了场地、地形或战斗设置。');
+    const actorRefs = (nodes, ids) => new Set([...ids].flatMap(id=>{
+      const node = nodes.get(id);
+      return node ? [node.at,...node.choices.flatMap(choice=>[choice.witness?.at,choice.visitor?.near])] : [];
+    }));
+    const refs = actorRefs(newNodes,revisedScope), oldRefs = actorRefs(oldNodes,authorized);
+    const peoplePath = [...sitePath,'people'], oldPeople = new Set(oldSite.people.map(actor=>actor.id));
+    const description = actor => oldRefs.has('local/'+actor.id) ? omit(actor,['text']) : actor;
+    unchanged(oldSite.people.map(description),newSite.people.filter(actor=>oldPeople.has(actor.id)).map(description),peoplePath,
+      '设计重拟移动、替换或重新定义了原有场景人物。');
+    for (const actor of newSite.people) {
+      if (!oldPeople.has(actor.id) && (!refs.has('local/'+actor.id) || actor.fixture || ['grain','herb'].includes(actor.role)))
+        fail(peoplePath,'新增人物须由获准重拟的事件实际使用，且不能新增共享物件或采集资源。');
+    }
+  }
+}
+
+const patchError = (pointer,message) => Object.assign(Error(message),{pointer});
+
+export function applyDraftPatch(base, raw, patch, allowedPaths, diagnostics = [], factIds = []) {
+  const {baseDraftHash,operations} = draftPatchSchema.parse(patch);
+  if (base.sha256 !== baseDraftHash) throw patchError(operations[0].path,'修稿对应另一份原稿。');
+  const revised = structuredClone(raw), permitted = new Set(allowedPaths), touched = new Set();
+  const invalidLinks = new Map(draftNextDiagnostics(raw).map(issue=>[issue.pointer,issue.repair]));
+  for (const {op,path,oldValue,value} of operations) {
+    const keys = pointerKeys(path);
+    if (!permitted.has(path) || touched.has(path)) throw patchError(path,'修稿修改了允许范围以外的内容。');
+    const issue = diagnostics.find(issue=>issue.pointer===path), scope=issue?.repair;
+    if (keys.includes('chapterEnds')) {
+      const candidates=chapterEndScope(raw,keys), selected=z.array(chapterEndLocation).min(1).max(4).safeParse(value);
+      const index=Number(keys.at(-1)), end=lookup(raw,keys);
+      if (operations.length!==1 || op!=='replace' || issue?.code!=='chapter_end_binding' || !candidates.length ||
+          !selected.success || oldValue===undefined || canonical(oldValue)!==canonical(end) ||
+          selected.data.some((location,i)=>selected.data.slice(0,i).some(prior=>sameLocation(prior,location)) ||
+            !candidates.some(candidate=>sameLocation(candidate,location)) ||
+            !scope?.chapterEndTargets?.some(candidate=>sameLocation(candidate,location))))
+        throw patchError(path,'只能选这条原有分支上的结尾位置，不得改动章节结果。');
+      const chapters=lookup(revised,keys.slice(0,-1));
+      chapters.splice(index,1,...selected.data.map(location=>({...end,...location})));
+      if (!playContract.shape.chapterEnds.safeParse(chapters).success) throw patchError(path,'章节结尾数超出原合同上限。');
+      continue;
+    }
+    const link = invalidLinks.get(path);
+    if (keys.includes('next') && (!scope || !link)) throw patchError(path,'这个剧情连边没有获得修稿许可。');
+    for (const permission of [scope,link]) {
+      if (permission && (!permission.operations.includes(op) || permission.valueType && typeof value!==permission.valueType ||
+          permission.candidateReferences && !permission.candidateReferences.some(candidate=>candidate.value===value)))
+        throw patchError(path,'修稿只能选择检查时已列出的有效目标并使用允许的操作。');
+    }
+    if (!cleanKeys(value)) throw patchError(path,'修稿数据包含无效字段。');
+    touched.add(path);
+    const parent = lookup(revised,keys.slice(0,-1)), key = keys.at(-1);
+    if(Array.isArray(parent)) {
+      if(!factEntry(keys,raw) || !scope?.candidateReferences?.length || op!=='replace' ||
+          factIds.includes(parent[key]) || !factIds.includes(value) || !Object.hasOwn(parent,key) || parent[key]!==oldValue)
+        throw patchError(path,'只能逐项更正原稿中无效的事实引用。');
+      parent[key]=value;
+      continue;
+    }
+    if (!parent || typeof parent !== 'object') throw patchError(path,'修稿目标不是可修改的字段。');
+    if (op === 'add') {
+      if (Object.hasOwn(parent,key) || value === undefined || oldValue !== undefined)
+        throw patchError(path,'修稿新增字段与原稿的缺失状态冲突。');
+      parent[key] = value;
+      continue;
+    }
+    if (!Object.hasOwn(parent,key) || oldValue === undefined || canonical(oldValue) !== canonical(parent[key]))
+      throw patchError(path,'修稿字段的旧值与原稿不符。');
+    if (op === 'remove') delete parent[key];
+    else {
+      if (value === undefined) throw patchError(path,'修稿缺少字段的新值。');
+      parent[key] = value;
+    }
+  }
+  return revised;
+}
+
+// The only automatic rename is a misplaced moment key. Validate the entire exact
+// output shape and resolve the same target before submitting the merged candidate.
+export function momentTargetPatch(base, raw, shape, world) {
+  const wrapped = !!raw?.proposal;
+  const content = wrapped ? raw.proposal.content : raw;
+  const episode = content?.episode;
+  if (!Array.isArray(episode?.moments) || shape.safeParse(raw).success) return;
+  const misplaced = episode.moments.map((moment,index) => ({moment,index})).filter(({moment}) =>
+    moment && Object.hasOwn(moment,'site') && !Object.hasOwn(moment,'at'));
+  if (misplaced.length !== 1) return;
+  const {moment,index} = misplaced[0];
+  const value = moment.site;
+  if (typeof value !== 'string') return;
+  if (value.startsWith('local/') && !episode.site?.people?.some(person => person.id === value.slice(6))) return;
+  if (value === 'site' && !episode.site) return;
+  if (!value.startsWith('local/') && value !== 'site' && !world?.places?.some(place =>
+    place.id === value || place.region === value) && !world?.areas?.some(area => area.id === value) &&
+    ![...(world?.work ?? []),...(world?.workAfterOpening ?? [])].some(work => work.id === value)) return;
+  const keys = [...(wrapped ? ['proposal','content'] : []),'episode','moments',index];
+  const paths = [jsonPointer([...keys,'site']),jsonPointer([...keys,'at'])];
+  const patch = {baseDraftHash:base.sha256,operations:[
+    {op:'remove',path:paths[0],oldValue:value},{op:'add',path:paths[1],value}
+  ]};
+  const merged = applyDraftPatch(base, raw, patch, paths);
+  if (!shape.safeParse(merged).success) return;
+  return {patch, merged, paths};
+}
+
+// Compare the parts a wider revision cannot rewrite. A missing malformed field
+// may be filled, but an existing valid identity or cost may never be replaced.
+export function assertBoundedRevision(original, revised) {
+  function verify(before, after, keys = []) {
+    const key = keys.at(-1), parent = keys.at(-2);
+    if (key==='next') {
+      if (before !== after && (before === undefined || after === undefined || canonical(before) !== canonical(after)))
+        throw patchError(jsonPointer(keys),'完整修订改动了原稿中的剧情连边。');
+      return;
+    }
+    if (before === undefined) {
+      if (['pay','gain','land','reward','rewards','witness','visitor','route'].includes(key) && after!=null || key==='open' && after===true ||
+          key==='fixtureActions' && after?.length)
+        throw Error('修订新增了原稿没有的代价、报酬或现场结果。');
+      return;
+    }
+    if (protectedKeys.has(key) || ['name','english','at','on','basisIndex'].includes(key) || parent==='episode' && key==='site') {
+      if (after === undefined || canonical(before) !== canonical(after)) throw Error('修订改动了原稿中的人物、地点、事件或代价。');
+    } else if (Array.isArray(before)) {
+      if (!Array.isArray(after) || before.length !== after.length) throw Error('修订改动了原稿的事件或选项数量。');
+      before.forEach((item,index) => verify(item,after[index],[...keys,index]));
+    } else if (before && typeof before === 'object') {
+      for (const name of new Set([...Object.keys(before),...Object.keys(after ?? {})]))
+        verify(before[name],after?.[name],[...keys,name]);
+    }
+  }
+  verify(original,revised);
+}

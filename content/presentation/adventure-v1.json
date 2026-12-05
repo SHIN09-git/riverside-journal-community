@@ -1,0 +1,3565 @@
+[
+  {
+    "id": "opening-props",
+    "file": "Opening_Props.png",
+    "sizeBytes": 1717,
+    "contentHash": "926e8c8de2c49f6de0ed2ca9d604d9edebce37346394f16781ea76cd266709ea",
+    "width": 96,
+    "height": 80,
+    "licenseRef": "Riverside original pixel art",
+    "version": 1,
+    "core": true
+  },
+  {
+    "id": "white-villagers-motion",
+    "file": "White_Villagers_Motion.png",
+    "sizeBytes": 2932,
+    "contentHash": "c5a36012242c1ca3414c9e82e192d6d3bb4369c63cd1086403ba1335ebbf5deb",
+    "width": 168,
+    "height": 72,
+    "licenseRef": "Riverside original pixel art",
+    "version": 1,
+    "core": true
+  },
+  {
+    "id": "white-portraits-moods",
+    "file": "White_Portraits_Moods.png",
+    "sizeBytes": 3806,
+    "contentHash": "aaf275a8200264632314676a594fa74e76abdf7b745ff22212185c2524c195e7",
+    "width": 144,
+    "height": 144,
+    "licenseRef": "Riverside original pixel art",
+    "version": 1,
+    "core": true
+  },
+  {
+    "id": "white-villagers",
+    "file": "White_Villagers.png",
+    "sizeBytes": 1116,
+    "contentHash": "22306a4f34ad82c3a477f2fafa059516f5f8b69e961963d9dcb7f2a177281d71",
+    "width": 72,
+    "height": 24,
+    "licenseRef": "Riverside original pixel art",
+    "version": 1,
+    "core": true
+  },
+  {
+    "id": "white-portraits",
+    "file": "White_Portraits.png",
+    "sizeBytes": 2682,
+    "contentHash": "def70224ab218398f6adfecc09c1612381fe481c9f17b1d3a16352c67a95d603",
+    "width": 144,
+    "height": 48,
+    "licenseRef": "Riverside original pixel art",
+    "version": 1,
+    "core": true
+  },
+  {
+    "id": "bridge",
+    "file": "Bridge_Wood.png",
+    "sizeBytes": 401,
+    "contentHash": "a2851cc85b597fc6bf8e9671ed2a71b918989a04c8c70301fdba0aaaeb8f90c0",
+    "width": 144,
+    "height": 64,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "chest",
+    "file": "Chest.png",
+    "sizeBytes": 241,
+    "contentHash": "0429572b63b5cccca1ddc60058a0ef0e6fc7f999c37af27c7f7cd2b2a8f6c3aa",
+    "width": 16,
+    "height": 16,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "chicken",
+    "file": "Chicken.png",
+    "sizeBytes": 633,
+    "contentHash": "0762ea56b8747b8db54a23c547699ec1569f4022491e5394a284bb70278443cb",
+    "width": 64,
+    "height": 64,
+    "licenseRef": "Riverside / Sprout Lands Basic (Cup Nooble)",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "cliff",
+    "file": "Cliff_Tile.png",
+    "sizeBytes": 782,
+    "contentHash": "024b3e2e17212c039270a733a755f0a9256ea6f2ac86989655d6bac352117393",
+    "width": 48,
+    "height": 96,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "decor",
+    "file": "Outdoor_Decor_Free.png",
+    "sizeBytes": 2729,
+    "contentHash": "aa46293600942df8b2ab054368bf6cfce7b00d4d32fadb4db1b6169c3b94d171",
+    "width": 112,
+    "height": 192,
+    "licenseRef": "Riverside / Sprout Lands Basic (Cup Nooble)",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "fences",
+    "file": "Fences.png",
+    "sizeBytes": 281,
+    "contentHash": "eb0a4b50acb2a619c0f1d02b33089d2e96289b3c979a083439deb2d1b63673e4",
+    "width": 64,
+    "height": 64,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "ground",
+    "file": "ground.png",
+    "sizeBytes": 1307,
+    "contentHash": "005b5f1e086e357cb7e9cc74ed5e0f9eeab4ab7a516dcf4caa9a4e5e6d24478e",
+    "width": 128,
+    "height": 64,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "house",
+    "file": "House_1_Wood_Base_Blue.png",
+    "sizeBytes": 2559,
+    "contentHash": "3647b5893af80fde9e7f2e376da05911c4a9e880376d9444e8a5b0f300bf7c33",
+    "width": 96,
+    "height": 128,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "npcs",
+    "file": "npcs.png",
+    "sizeBytes": 1532,
+    "contentHash": "53baef0c03e55c610534d2ba90dc9a8547a0d05805a5886792abfd9c04aba241",
+    "width": 176,
+    "height": 24,
+    "licenseRef": "Riverside original pixel art",
+    "version": 1,
+    "core": true
+  },
+  {
+    "id": "oak",
+    "file": "Oak_Tree.png",
+    "sizeBytes": 1264,
+    "contentHash": "394fa4a059f55a6de8f0a5f86ab10d4f6e9757e082325d8e204b28a68fd5ac9b",
+    "width": 64,
+    "height": 80,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "player",
+    "file": "Player.png",
+    "sizeBytes": 5999,
+    "contentHash": "43f246812d25467fe8ef5836bf526ffe0cc39d2727409a294cc26fcbddd46d5c",
+    "width": 192,
+    "height": 320,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "player-actions",
+    "file": "Player_Actions.png",
+    "sizeBytes": 1248,
+    "contentHash": "f83ec435a2bb36b98f63f494a264aede04ec752e38eb8e6c1a6a9277b1813698",
+    "width": 96,
+    "height": 576,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "skeleton",
+    "file": "Skeleton.png",
+    "sizeBytes": 4945,
+    "contentHash": "f4bdf396055886c5ac3f62248f545c16676e83720dbc061aec97289df0e3add9",
+    "width": 192,
+    "height": 320,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "slime",
+    "file": "Slime_Green.png",
+    "sizeBytes": 1706,
+    "contentHash": "95ebb1facae1001a18c303922f57da1b4bef8fe8879ddc89cd8f46bebbcd7c3a",
+    "width": 512,
+    "height": 192,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "small-oak",
+    "file": "Oak_Tree_Small.png",
+    "sizeBytes": 1447,
+    "contentHash": "f2697849b3139e0fa611e0107d5675a4502056bcabdde50ca2d32d7d5ab37f93",
+    "width": 96,
+    "height": 48,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "soldier-attack",
+    "file": "Soldier_Attack01.png",
+    "sizeBytes": 1931,
+    "contentHash": "9fd0ea1445abbde49d6490693f17fdd4d30fc8038b98ddfd58245f5a0d08e210",
+    "width": 600,
+    "height": 100,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "soldier-death",
+    "file": "Soldier_Death.png",
+    "sizeBytes": 1519,
+    "contentHash": "412534281d20a723243b13534823275972302cca195987c0e9ef44b6b3a80a13",
+    "width": 400,
+    "height": 100,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "soldier-hurt",
+    "file": "Soldier_Hurt.png",
+    "sizeBytes": 1314,
+    "contentHash": "769440802a2640787b487d44a718c85eaf2cb455a2e9e1c6e1555a9ee3e58587",
+    "width": 400,
+    "height": 100,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "soldier-idle",
+    "file": "Soldier_Idle.png",
+    "sizeBytes": 1425,
+    "contentHash": "3965597fa7acbeb9450853e5a91137dfd77f5332b2d55da537617ae805fecfc0",
+    "width": 600,
+    "height": 100,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "soldier-walk",
+    "file": "Soldier_Walk.png",
+    "sizeBytes": 1921,
+    "contentHash": "02ca263f5393434e47681b6d92606da5fde1bf54bc29a6c5f030bb185ac323e7",
+    "width": 800,
+    "height": 100,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": true
+  },
+  {
+    "id": "fx-dagger-slash",
+    "version": 1,
+    "contentHash": "0a7962e0d5b0ed6dc9d1f1ad8d4df5435e253e42a09cd8892f9e95600f1ee026",
+    "file": "fx-dagger-slash.png",
+    "sizeBytes": 780,
+    "width": 336,
+    "height": 40,
+    "licenseRef": "pvfx-foundry-1.3",
+    "core": false,
+    "clip": {
+      "source": "melee/dagger-slash",
+      "revision": "sha256:35bcf781c935a41c973f22cb36c5214df59be09dfe3cd3d76ac3bdb09827eb2b",
+      "loop": "none",
+      "pivot": [
+        22,
+        20
+      ],
+      "size": [
+        48,
+        40
+      ],
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            48,
+            40
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            6,
+            13,
+            13,
+            20
+          ],
+          "trim": [
+            6,
+            13,
+            13,
+            20
+          ],
+          "trimmedPivot": [
+            16,
+            7
+          ]
+        },
+        {
+          "rect": [
+            48,
+            0,
+            48,
+            40
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            7,
+            11,
+            30,
+            19
+          ],
+          "trim": [
+            7,
+            11,
+            30,
+            19
+          ],
+          "trimmedPivot": [
+            15,
+            9
+          ]
+        },
+        {
+          "rect": [
+            96,
+            0,
+            48,
+            40
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            6,
+            11,
+            30,
+            28
+          ],
+          "trim": [
+            6,
+            11,
+            30,
+            28
+          ],
+          "trimmedPivot": [
+            16,
+            9
+          ]
+        },
+        {
+          "rect": [
+            144,
+            0,
+            48,
+            40
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            6,
+            12,
+            42,
+            30
+          ],
+          "trim": [
+            6,
+            12,
+            42,
+            30
+          ],
+          "trimmedPivot": [
+            16,
+            8
+          ]
+        },
+        {
+          "rect": [
+            192,
+            0,
+            48,
+            40
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            12,
+            19,
+            46,
+            32
+          ],
+          "trim": [
+            12,
+            19,
+            46,
+            32
+          ],
+          "trimmedPivot": [
+            10,
+            1
+          ]
+        },
+        {
+          "rect": [
+            240,
+            0,
+            48,
+            40
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            9,
+            22,
+            31,
+            30
+          ],
+          "trim": [
+            9,
+            22,
+            31,
+            30
+          ],
+          "trimmedPivot": [
+            13,
+            -2
+          ]
+        },
+        {
+          "rect": [
+            288,
+            0,
+            48,
+            40
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": null,
+          "trim": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "trimmedPivot": [
+            22,
+            20
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "fx-hit-spark",
+    "version": 1,
+    "contentHash": "be7e52a9529af3160b81dc0c5dee9bc03d48a1258102045fd4c74606957f16e0",
+    "file": "fx-hit-spark.png",
+    "sizeBytes": 2740,
+    "width": 512,
+    "height": 64,
+    "licenseRef": "pvfx-foundry-1.3",
+    "core": false,
+    "clip": {
+      "source": "impacts/hit-spark",
+      "revision": "sha256:e3b477530225273c3b83b9db22175a442286503fdfb3a36eb0bbbcce000bede2",
+      "loop": "none",
+      "pivot": [
+        32,
+        32
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            80,
+            1
+          ],
+          "visible": [
+            27,
+            19,
+            37,
+            45
+          ],
+          "trim": [
+            27,
+            19,
+            37,
+            45
+          ],
+          "trimmedPivot": [
+            5,
+            13
+          ]
+        },
+        {
+          "rect": [
+            64,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            80,
+            1
+          ],
+          "visible": [
+            18,
+            10,
+            47,
+            54
+          ],
+          "trim": [
+            18,
+            10,
+            47,
+            54
+          ],
+          "trimmedPivot": [
+            14,
+            22
+          ]
+        },
+        {
+          "rect": [
+            128,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            80,
+            1
+          ],
+          "visible": [
+            11,
+            11,
+            53,
+            53
+          ],
+          "trim": [
+            11,
+            11,
+            53,
+            53
+          ],
+          "trimmedPivot": [
+            21,
+            21
+          ]
+        },
+        {
+          "rect": [
+            192,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            80,
+            1
+          ],
+          "visible": [
+            6,
+            10,
+            59,
+            56
+          ],
+          "trim": [
+            6,
+            10,
+            59,
+            56
+          ],
+          "trimmedPivot": [
+            26,
+            22
+          ]
+        },
+        {
+          "rect": [
+            256,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            80,
+            1
+          ],
+          "visible": [
+            6,
+            3,
+            58,
+            60
+          ],
+          "trim": [
+            6,
+            3,
+            58,
+            60
+          ],
+          "trimmedPivot": [
+            26,
+            29
+          ]
+        },
+        {
+          "rect": [
+            320,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            80,
+            1
+          ],
+          "visible": [
+            8,
+            2,
+            60,
+            64
+          ],
+          "trim": [
+            8,
+            2,
+            60,
+            64
+          ],
+          "trimmedPivot": [
+            24,
+            30
+          ]
+        },
+        {
+          "rect": [
+            384,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            80,
+            1
+          ],
+          "visible": [
+            8,
+            8,
+            59,
+            59
+          ],
+          "trim": [
+            8,
+            8,
+            59,
+            59
+          ],
+          "trimmedPivot": [
+            24,
+            24
+          ]
+        },
+        {
+          "rect": [
+            448,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            80,
+            1
+          ],
+          "visible": null,
+          "trim": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "trimmedPivot": [
+            32,
+            32
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "fx-metal-clang",
+    "version": 1,
+    "contentHash": "072ffefe7c360873623c8ba6122bdaf0ea6f9ca7373fb8458323714b2cb8c81b",
+    "file": "fx-metal-clang.png",
+    "sizeBytes": 1711,
+    "width": 464,
+    "height": 88,
+    "licenseRef": "pvfx-foundry-1.3",
+    "core": false,
+    "clip": {
+      "source": "impacts/metal-clang",
+      "revision": "sha256:922e74f4fc359c6ca601237e067685b5919614b679831ecf963a22d12d6f7125",
+      "loop": "none",
+      "pivot": [
+        24,
+        26
+      ],
+      "size": [
+        58,
+        44
+      ],
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            58,
+            44
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            18,
+            24,
+            30,
+            28
+          ],
+          "trim": [
+            18,
+            24,
+            30,
+            28
+          ],
+          "trimmedPivot": [
+            6,
+            2
+          ]
+        },
+        {
+          "rect": [
+            58,
+            0,
+            58,
+            44
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            13,
+            18,
+            39,
+            33
+          ],
+          "trim": [
+            13,
+            18,
+            39,
+            33
+          ],
+          "trimmedPivot": [
+            11,
+            8
+          ]
+        },
+        {
+          "rect": [
+            116,
+            0,
+            58,
+            44
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            15,
+            17,
+            38,
+            34
+          ],
+          "trim": [
+            15,
+            17,
+            38,
+            34
+          ],
+          "trimmedPivot": [
+            9,
+            9
+          ]
+        },
+        {
+          "rect": [
+            174,
+            0,
+            58,
+            44
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            15,
+            15,
+            44,
+            38
+          ],
+          "trim": [
+            15,
+            15,
+            44,
+            38
+          ],
+          "trimmedPivot": [
+            9,
+            11
+          ]
+        },
+        {
+          "rect": [
+            232,
+            0,
+            58,
+            44
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            13,
+            15,
+            48,
+            38
+          ],
+          "trim": [
+            13,
+            15,
+            48,
+            38
+          ],
+          "trimmedPivot": [
+            11,
+            11
+          ]
+        },
+        {
+          "rect": [
+            290,
+            0,
+            58,
+            44
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            11,
+            17,
+            51,
+            39
+          ],
+          "trim": [
+            11,
+            17,
+            51,
+            39
+          ],
+          "trimmedPivot": [
+            13,
+            9
+          ]
+        },
+        {
+          "rect": [
+            348,
+            0,
+            58,
+            44
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            10,
+            21,
+            53,
+            39
+          ],
+          "trim": [
+            10,
+            21,
+            53,
+            39
+          ],
+          "trimmedPivot": [
+            14,
+            5
+          ]
+        },
+        {
+          "rect": [
+            406,
+            0,
+            58,
+            44
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            13,
+            24,
+            54,
+            39
+          ],
+          "trim": [
+            13,
+            24,
+            54,
+            39
+          ],
+          "trimmedPivot": [
+            11,
+            2
+          ]
+        },
+        {
+          "rect": [
+            0,
+            44,
+            58,
+            44
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            13,
+            25,
+            54,
+            39
+          ],
+          "trim": [
+            13,
+            25,
+            54,
+            39
+          ],
+          "trimmedPivot": [
+            11,
+            1
+          ]
+        },
+        {
+          "rect": [
+            58,
+            44,
+            58,
+            44
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            13,
+            25,
+            49,
+            39
+          ],
+          "trim": [
+            13,
+            25,
+            49,
+            39
+          ],
+          "trimmedPivot": [
+            11,
+            1
+          ]
+        },
+        {
+          "rect": [
+            116,
+            44,
+            58,
+            44
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            35,
+            37,
+            48,
+            39
+          ],
+          "trim": [
+            35,
+            37,
+            48,
+            39
+          ],
+          "trimmedPivot": [
+            -11,
+            -11
+          ]
+        },
+        {
+          "rect": [
+            174,
+            44,
+            58,
+            44
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": null,
+          "trim": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "trimmedPivot": [
+            24,
+            26
+          ]
+        },
+        {
+          "rect": [
+            232,
+            44,
+            58,
+            44
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": null,
+          "trim": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "trimmedPivot": [
+            24,
+            26
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "fx-ground-slam",
+    "version": 1,
+    "contentHash": "5651aad7b85664775903ed0232ad1d3e0a3c6f9438338f42eaf1c7edd4093914",
+    "file": "fx-ground-slam.png",
+    "sizeBytes": 10344,
+    "width": 1024,
+    "height": 192,
+    "licenseRef": "pvfx-foundry-1.3",
+    "core": false,
+    "clip": {
+      "source": "impacts/ground-slam",
+      "revision": "sha256:ba02bbe27d4daefd56b1515ee8f1c47f765a7ce9564369424b8955459e082b1f",
+      "loop": "none",
+      "pivot": [
+        64,
+        44
+      ],
+      "size": [
+        128,
+        64
+      ],
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            26,
+            32,
+            101,
+            53
+          ],
+          "trim": [
+            26,
+            32,
+            101,
+            53
+          ],
+          "trimmedPivot": [
+            38,
+            12
+          ]
+        },
+        {
+          "rect": [
+            128,
+            0,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            47,
+            32,
+            92,
+            53
+          ],
+          "trim": [
+            47,
+            32,
+            92,
+            53
+          ],
+          "trimmedPivot": [
+            17,
+            12
+          ]
+        },
+        {
+          "rect": [
+            256,
+            0,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            22,
+            23,
+            105,
+            53
+          ],
+          "trim": [
+            22,
+            23,
+            105,
+            53
+          ],
+          "trimmedPivot": [
+            42,
+            21
+          ]
+        },
+        {
+          "rect": [
+            384,
+            0,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            15,
+            14,
+            112,
+            53
+          ],
+          "trim": [
+            15,
+            14,
+            112,
+            53
+          ],
+          "trimmedPivot": [
+            49,
+            30
+          ]
+        },
+        {
+          "rect": [
+            512,
+            0,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            8,
+            10,
+            119,
+            54
+          ],
+          "trim": [
+            8,
+            10,
+            119,
+            54
+          ],
+          "trimmedPivot": [
+            56,
+            34
+          ]
+        },
+        {
+          "rect": [
+            640,
+            0,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            6,
+            7,
+            121,
+            56
+          ],
+          "trim": [
+            6,
+            7,
+            121,
+            56
+          ],
+          "trimmedPivot": [
+            58,
+            37
+          ]
+        },
+        {
+          "rect": [
+            768,
+            0,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            8,
+            5,
+            121,
+            56
+          ],
+          "trim": [
+            8,
+            5,
+            121,
+            56
+          ],
+          "trimmedPivot": [
+            56,
+            39
+          ]
+        },
+        {
+          "rect": [
+            896,
+            0,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            7,
+            2,
+            124,
+            57
+          ],
+          "trim": [
+            7,
+            2,
+            124,
+            57
+          ],
+          "trimmedPivot": [
+            57,
+            42
+          ]
+        },
+        {
+          "rect": [
+            0,
+            64,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            0,
+            0,
+            126,
+            57
+          ],
+          "trim": [
+            0,
+            0,
+            126,
+            57
+          ],
+          "trimmedPivot": [
+            64,
+            44
+          ]
+        },
+        {
+          "rect": [
+            128,
+            64,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            0,
+            0,
+            128,
+            58
+          ],
+          "trim": [
+            0,
+            0,
+            128,
+            58
+          ],
+          "trimmedPivot": [
+            64,
+            44
+          ]
+        },
+        {
+          "rect": [
+            256,
+            64,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            0,
+            0,
+            128,
+            56
+          ],
+          "trim": [
+            0,
+            0,
+            128,
+            56
+          ],
+          "trimmedPivot": [
+            64,
+            44
+          ]
+        },
+        {
+          "rect": [
+            384,
+            64,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            0,
+            24,
+            128,
+            56
+          ],
+          "trim": [
+            0,
+            24,
+            128,
+            56
+          ],
+          "trimmedPivot": [
+            64,
+            20
+          ]
+        },
+        {
+          "rect": [
+            512,
+            64,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            3,
+            23,
+            128,
+            50
+          ],
+          "trim": [
+            3,
+            23,
+            128,
+            50
+          ],
+          "trimmedPivot": [
+            61,
+            21
+          ]
+        },
+        {
+          "rect": [
+            640,
+            64,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            5,
+            23,
+            128,
+            49
+          ],
+          "trim": [
+            5,
+            23,
+            128,
+            49
+          ],
+          "trimmedPivot": [
+            59,
+            21
+          ]
+        },
+        {
+          "rect": [
+            768,
+            64,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            5,
+            23,
+            128,
+            49
+          ],
+          "trim": [
+            5,
+            23,
+            128,
+            49
+          ],
+          "trimmedPivot": [
+            59,
+            21
+          ]
+        },
+        {
+          "rect": [
+            896,
+            64,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            6,
+            40,
+            115,
+            49
+          ],
+          "trim": [
+            6,
+            40,
+            115,
+            49
+          ],
+          "trimmedPivot": [
+            58,
+            4
+          ]
+        },
+        {
+          "rect": [
+            0,
+            128,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            13,
+            41,
+            114,
+            44
+          ],
+          "trim": [
+            13,
+            41,
+            114,
+            44
+          ],
+          "trimmedPivot": [
+            51,
+            3
+          ]
+        },
+        {
+          "rect": [
+            128,
+            128,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": null,
+          "trim": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "trimmedPivot": [
+            64,
+            44
+          ]
+        },
+        {
+          "rect": [
+            256,
+            128,
+            128,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": null,
+          "trim": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "trimmedPivot": [
+            64,
+            44
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "fx-shockwave-ring",
+    "version": 1,
+    "contentHash": "475d2a5114f2b9627fe771ab24552169db809c2e89c037b619a220f438d7f9f6",
+    "file": "fx-shockwave-ring.png",
+    "sizeBytes": 5580,
+    "width": 960,
+    "height": 104,
+    "licenseRef": "pvfx-foundry-1.3",
+    "core": false,
+    "clip": {
+      "source": "impacts/shockwave-ring",
+      "revision": "sha256:0ebb91b4a1e2ab7764d21c4d661ece57e1bb8b113e9f12d6d44e86bfe51abc16",
+      "loop": "none",
+      "pivot": [
+        60,
+        30
+      ],
+      "size": [
+        120,
+        52
+      ],
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            40,
+            22,
+            80,
+            36
+          ],
+          "trim": [
+            40,
+            22,
+            80,
+            36
+          ],
+          "trimmedPivot": [
+            20,
+            8
+          ]
+        },
+        {
+          "rect": [
+            120,
+            0,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            39,
+            23,
+            81,
+            37
+          ],
+          "trim": [
+            39,
+            23,
+            81,
+            37
+          ],
+          "trimmedPivot": [
+            21,
+            7
+          ]
+        },
+        {
+          "rect": [
+            240,
+            0,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            28,
+            20,
+            93,
+            40
+          ],
+          "trim": [
+            28,
+            20,
+            93,
+            40
+          ],
+          "trimmedPivot": [
+            32,
+            10
+          ]
+        },
+        {
+          "rect": [
+            360,
+            0,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            21,
+            17,
+            100,
+            42
+          ],
+          "trim": [
+            21,
+            17,
+            100,
+            42
+          ],
+          "trimmedPivot": [
+            39,
+            13
+          ]
+        },
+        {
+          "rect": [
+            480,
+            0,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            16,
+            16,
+            104,
+            43
+          ],
+          "trim": [
+            16,
+            16,
+            104,
+            43
+          ],
+          "trimmedPivot": [
+            44,
+            14
+          ]
+        },
+        {
+          "rect": [
+            600,
+            0,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            13,
+            14,
+            108,
+            44
+          ],
+          "trim": [
+            13,
+            14,
+            108,
+            44
+          ],
+          "trimmedPivot": [
+            47,
+            16
+          ]
+        },
+        {
+          "rect": [
+            720,
+            0,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            10,
+            13,
+            111,
+            45
+          ],
+          "trim": [
+            10,
+            13,
+            111,
+            45
+          ],
+          "trimmedPivot": [
+            50,
+            17
+          ]
+        },
+        {
+          "rect": [
+            840,
+            0,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            8,
+            12,
+            113,
+            45
+          ],
+          "trim": [
+            8,
+            12,
+            113,
+            45
+          ],
+          "trimmedPivot": [
+            52,
+            18
+          ]
+        },
+        {
+          "rect": [
+            0,
+            52,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            6,
+            11,
+            115,
+            46
+          ],
+          "trim": [
+            6,
+            11,
+            115,
+            46
+          ],
+          "trimmedPivot": [
+            54,
+            19
+          ]
+        },
+        {
+          "rect": [
+            120,
+            52,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            7,
+            15,
+            114,
+            45
+          ],
+          "trim": [
+            7,
+            15,
+            114,
+            45
+          ],
+          "trimmedPivot": [
+            53,
+            15
+          ]
+        },
+        {
+          "rect": [
+            240,
+            52,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            10,
+            13,
+            104,
+            45
+          ],
+          "trim": [
+            10,
+            13,
+            104,
+            45
+          ],
+          "trimmedPivot": [
+            50,
+            17
+          ]
+        },
+        {
+          "rect": [
+            360,
+            52,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            10,
+            12,
+            103,
+            45
+          ],
+          "trim": [
+            10,
+            12,
+            103,
+            45
+          ],
+          "trimmedPivot": [
+            50,
+            18
+          ]
+        },
+        {
+          "rect": [
+            480,
+            52,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            13,
+            12,
+            103,
+            41
+          ],
+          "trim": [
+            13,
+            12,
+            103,
+            41
+          ],
+          "trimmedPivot": [
+            47,
+            18
+          ]
+        },
+        {
+          "rect": [
+            600,
+            52,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            22,
+            10,
+            90,
+            39
+          ],
+          "trim": [
+            22,
+            10,
+            90,
+            39
+          ],
+          "trimmedPivot": [
+            38,
+            20
+          ]
+        },
+        {
+          "rect": [
+            720,
+            52,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": null,
+          "trim": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "trimmedPivot": [
+            60,
+            30
+          ]
+        },
+        {
+          "rect": [
+            840,
+            52,
+            120,
+            52
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": null,
+          "trim": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "trimmedPivot": [
+            60,
+            30
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "fx-attack-glint",
+    "version": 1,
+    "contentHash": "f6e363e5d317b4f15631587957f08064586064bd2d231bbea93cf8457a17ffc6",
+    "file": "fx-attack-glint.png",
+    "sizeBytes": 1677,
+    "width": 384,
+    "height": 96,
+    "licenseRef": "pvfx-foundry-1.3",
+    "core": false,
+    "clip": {
+      "source": "telegraphs/attack-glint",
+      "revision": "sha256:5d742545b2b32794275a4e569d7831f492bf985d838dc600024330f7a67486f3",
+      "loop": "none",
+      "pivot": [
+        24,
+        24
+      ],
+      "size": [
+        48,
+        48
+      ],
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            48,
+            48
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            20,
+            21,
+            28,
+            27
+          ],
+          "trim": [
+            20,
+            21,
+            28,
+            27
+          ],
+          "trimmedPivot": [
+            4,
+            3
+          ]
+        },
+        {
+          "rect": [
+            48,
+            0,
+            48,
+            48
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            13,
+            12,
+            37,
+            38
+          ],
+          "trim": [
+            13,
+            12,
+            37,
+            38
+          ],
+          "trimmedPivot": [
+            11,
+            12
+          ]
+        },
+        {
+          "rect": [
+            96,
+            0,
+            48,
+            48
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            14,
+            12,
+            36,
+            37
+          ],
+          "trim": [
+            14,
+            12,
+            36,
+            37
+          ],
+          "trimmedPivot": [
+            10,
+            12
+          ]
+        },
+        {
+          "rect": [
+            144,
+            0,
+            48,
+            48
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            15,
+            15,
+            33,
+            34
+          ],
+          "trim": [
+            15,
+            15,
+            33,
+            34
+          ],
+          "trimmedPivot": [
+            9,
+            9
+          ]
+        },
+        {
+          "rect": [
+            192,
+            0,
+            48,
+            48
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            19,
+            19,
+            29,
+            29
+          ],
+          "trim": [
+            19,
+            19,
+            29,
+            29
+          ],
+          "trimmedPivot": [
+            5,
+            5
+          ]
+        },
+        {
+          "rect": [
+            240,
+            0,
+            48,
+            48
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            4,
+            10,
+            44,
+            38
+          ],
+          "trim": [
+            4,
+            10,
+            44,
+            38
+          ],
+          "trimmedPivot": [
+            20,
+            14
+          ]
+        },
+        {
+          "rect": [
+            288,
+            0,
+            48,
+            48
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            6,
+            11,
+            42,
+            37
+          ],
+          "trim": [
+            6,
+            11,
+            42,
+            37
+          ],
+          "trimmedPivot": [
+            18,
+            13
+          ]
+        },
+        {
+          "rect": [
+            336,
+            0,
+            48,
+            48
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            6,
+            10,
+            42,
+            38
+          ],
+          "trim": [
+            6,
+            10,
+            42,
+            38
+          ],
+          "trimmedPivot": [
+            18,
+            14
+          ]
+        },
+        {
+          "rect": [
+            0,
+            48,
+            48,
+            48
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            7,
+            12,
+            41,
+            38
+          ],
+          "trim": [
+            7,
+            12,
+            41,
+            38
+          ],
+          "trimmedPivot": [
+            17,
+            12
+          ]
+        },
+        {
+          "rect": [
+            48,
+            48,
+            48,
+            48
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            10,
+            9,
+            38,
+            38
+          ],
+          "trim": [
+            10,
+            9,
+            38,
+            38
+          ],
+          "trimmedPivot": [
+            14,
+            15
+          ]
+        },
+        {
+          "rect": [
+            96,
+            48,
+            48,
+            48
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": null,
+          "trim": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "trimmedPivot": [
+            24,
+            24
+          ]
+        },
+        {
+          "rect": [
+            144,
+            48,
+            48,
+            48
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": null,
+          "trim": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "trimmedPivot": [
+            24,
+            24
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "fx-quest-complete",
+    "version": 1,
+    "contentHash": "765e651e47c9178add6dcf077233d5f1ca52915bfe197398030b4884885d814e",
+    "file": "fx-quest-complete.png",
+    "sizeBytes": 6623,
+    "width": 640,
+    "height": 160,
+    "licenseRef": "pvfx-foundry-1.3",
+    "core": false,
+    "clip": {
+      "source": "ui/quest-complete",
+      "revision": "sha256:2bdbd763577fc8d4b9266b4b6cc1c37384ae9418e1651f8d7b869f305d83cfbc",
+      "loop": "none",
+      "pivot": [
+        40,
+        42
+      ],
+      "size": [
+        80,
+        80
+      ],
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            27,
+            29,
+            54,
+            56
+          ],
+          "trim": [
+            27,
+            29,
+            54,
+            56
+          ],
+          "trimmedPivot": [
+            13,
+            13
+          ]
+        },
+        {
+          "rect": [
+            80,
+            0,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            22,
+            31,
+            60,
+            53
+          ],
+          "trim": [
+            22,
+            31,
+            60,
+            53
+          ],
+          "trimmedPivot": [
+            18,
+            11
+          ]
+        },
+        {
+          "rect": [
+            160,
+            0,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            8,
+            21,
+            74,
+            61
+          ],
+          "trim": [
+            8,
+            21,
+            74,
+            61
+          ],
+          "trimmedPivot": [
+            32,
+            21
+          ]
+        },
+        {
+          "rect": [
+            240,
+            0,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            9,
+            18,
+            72,
+            64
+          ],
+          "trim": [
+            9,
+            18,
+            72,
+            64
+          ],
+          "trimmedPivot": [
+            31,
+            24
+          ]
+        },
+        {
+          "rect": [
+            320,
+            0,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            6,
+            16,
+            75,
+            67
+          ],
+          "trim": [
+            6,
+            16,
+            75,
+            67
+          ],
+          "trimmedPivot": [
+            34,
+            26
+          ]
+        },
+        {
+          "rect": [
+            400,
+            0,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            6,
+            14,
+            75,
+            68
+          ],
+          "trim": [
+            6,
+            14,
+            75,
+            68
+          ],
+          "trimmedPivot": [
+            34,
+            28
+          ]
+        },
+        {
+          "rect": [
+            480,
+            0,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            5,
+            12,
+            76,
+            70
+          ],
+          "trim": [
+            5,
+            12,
+            76,
+            70
+          ],
+          "trimmedPivot": [
+            35,
+            30
+          ]
+        },
+        {
+          "rect": [
+            560,
+            0,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            7,
+            10,
+            74,
+            71
+          ],
+          "trim": [
+            7,
+            10,
+            74,
+            71
+          ],
+          "trimmedPivot": [
+            33,
+            32
+          ]
+        },
+        {
+          "rect": [
+            0,
+            80,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            5,
+            7,
+            76,
+            72
+          ],
+          "trim": [
+            5,
+            7,
+            76,
+            72
+          ],
+          "trimmedPivot": [
+            35,
+            35
+          ]
+        },
+        {
+          "rect": [
+            80,
+            80,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            4,
+            11,
+            77,
+            73
+          ],
+          "trim": [
+            4,
+            11,
+            77,
+            73
+          ],
+          "trimmedPivot": [
+            36,
+            31
+          ]
+        },
+        {
+          "rect": [
+            160,
+            80,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            6,
+            10,
+            76,
+            74
+          ],
+          "trim": [
+            6,
+            10,
+            76,
+            74
+          ],
+          "trimmedPivot": [
+            34,
+            32
+          ]
+        },
+        {
+          "rect": [
+            240,
+            80,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            7,
+            9,
+            73,
+            74
+          ],
+          "trim": [
+            7,
+            9,
+            73,
+            74
+          ],
+          "trimmedPivot": [
+            33,
+            33
+          ]
+        },
+        {
+          "rect": [
+            320,
+            80,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            26,
+            16,
+            64,
+            69
+          ],
+          "trim": [
+            26,
+            16,
+            64,
+            69
+          ],
+          "trimmedPivot": [
+            14,
+            26
+          ]
+        },
+        {
+          "rect": [
+            400,
+            80,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            50,
+            29,
+            69,
+            56
+          ],
+          "trim": [
+            50,
+            29,
+            69,
+            56
+          ],
+          "trimmedPivot": [
+            -10,
+            13
+          ]
+        },
+        {
+          "rect": [
+            480,
+            80,
+            80,
+            80
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": null,
+          "trim": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "trimmedPivot": [
+            40,
+            42
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "fx-click-ripple",
+    "version": 1,
+    "contentHash": "e41b0be551e082e960a41c5e9895a27d915b736772a0bed2bed2cbabdcb50494",
+    "file": "fx-click-ripple.png",
+    "sizeBytes": 937,
+    "width": 296,
+    "height": 37,
+    "licenseRef": "pvfx-foundry-1.3",
+    "core": false,
+    "clip": {
+      "source": "ui/click-ripple",
+      "revision": "sha256:5b94b1d4bed1f8a25f8da2cff238343a33bbe2252076ee1e50ee21893a6e9d2b",
+      "loop": "none",
+      "pivot": [
+        18,
+        18
+      ],
+      "size": [
+        37,
+        37
+      ],
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            37,
+            37
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            14,
+            14,
+            23,
+            23
+          ],
+          "trim": [
+            14,
+            14,
+            23,
+            23
+          ],
+          "trimmedPivot": [
+            4,
+            4
+          ]
+        },
+        {
+          "rect": [
+            37,
+            0,
+            37,
+            37
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            6,
+            6,
+            32,
+            31
+          ],
+          "trim": [
+            6,
+            6,
+            32,
+            31
+          ],
+          "trimmedPivot": [
+            12,
+            12
+          ]
+        },
+        {
+          "rect": [
+            74,
+            0,
+            37,
+            37
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            4,
+            4,
+            33,
+            33
+          ],
+          "trim": [
+            4,
+            4,
+            33,
+            33
+          ],
+          "trimmedPivot": [
+            14,
+            14
+          ]
+        },
+        {
+          "rect": [
+            111,
+            0,
+            37,
+            37
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            4,
+            4,
+            34,
+            33
+          ],
+          "trim": [
+            4,
+            4,
+            34,
+            33
+          ],
+          "trimmedPivot": [
+            14,
+            14
+          ]
+        },
+        {
+          "rect": [
+            148,
+            0,
+            37,
+            37
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            7,
+            7,
+            34,
+            30
+          ],
+          "trim": [
+            7,
+            7,
+            34,
+            30
+          ],
+          "trimmedPivot": [
+            11,
+            11
+          ]
+        },
+        {
+          "rect": [
+            185,
+            0,
+            37,
+            37
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            6,
+            6,
+            31,
+            30
+          ],
+          "trim": [
+            6,
+            6,
+            31,
+            30
+          ],
+          "trimmedPivot": [
+            12,
+            12
+          ]
+        },
+        {
+          "rect": [
+            222,
+            0,
+            37,
+            37
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": [
+            6,
+            6,
+            30,
+            29
+          ],
+          "trim": [
+            6,
+            6,
+            30,
+            29
+          ],
+          "trimmedPivot": [
+            12,
+            12
+          ]
+        },
+        {
+          "rect": [
+            259,
+            0,
+            37,
+            37
+          ],
+          "duration": [
+            60,
+            1
+          ],
+          "visible": null,
+          "trim": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "trimmedPivot": [
+            18,
+            18
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "fx-arcane-cast",
+    "version": 1,
+    "contentHash": "63e535a02683e1926b61db3af0148c4c1b1cce8f51921a28ba4f31398ea66310",
+    "file": "fx-arcane-cast.png",
+    "sizeBytes": 5115,
+    "width": 512,
+    "height": 128,
+    "licenseRef": "pvfx-foundry-1.3",
+    "core": false,
+    "clip": {
+      "source": "arcane/arcane-cast",
+      "revision": "sha256:0749d9e3e4989cb6c833d9fe0086450d46cf8de3d0cab268730b9f106ac13bc4",
+      "loop": "none",
+      "pivot": [
+        32,
+        34
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "frames": [
+        {
+          "rect": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            5,
+            17,
+            57,
+            51
+          ],
+          "trim": [
+            5,
+            17,
+            57,
+            51
+          ],
+          "trimmedPivot": [
+            27,
+            17
+          ]
+        },
+        {
+          "rect": [
+            64,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            5,
+            16,
+            57,
+            51
+          ],
+          "trim": [
+            5,
+            16,
+            57,
+            51
+          ],
+          "trimmedPivot": [
+            27,
+            18
+          ]
+        },
+        {
+          "rect": [
+            128,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            7,
+            18,
+            57,
+            48
+          ],
+          "trim": [
+            7,
+            18,
+            57,
+            48
+          ],
+          "trimmedPivot": [
+            25,
+            16
+          ]
+        },
+        {
+          "rect": [
+            192,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            9,
+            11,
+            55,
+            57
+          ],
+          "trim": [
+            9,
+            11,
+            55,
+            57
+          ],
+          "trimmedPivot": [
+            23,
+            23
+          ]
+        },
+        {
+          "rect": [
+            256,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            11,
+            13,
+            53,
+            55
+          ],
+          "trim": [
+            11,
+            13,
+            53,
+            55
+          ],
+          "trimmedPivot": [
+            21,
+            21
+          ]
+        },
+        {
+          "rect": [
+            320,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            15,
+            17,
+            49,
+            51
+          ],
+          "trim": [
+            15,
+            17,
+            49,
+            51
+          ],
+          "trimmedPivot": [
+            17,
+            17
+          ]
+        },
+        {
+          "rect": [
+            384,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            6,
+            8,
+            58,
+            60
+          ],
+          "trim": [
+            6,
+            8,
+            58,
+            60
+          ],
+          "trimmedPivot": [
+            26,
+            26
+          ]
+        },
+        {
+          "rect": [
+            448,
+            0,
+            64,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            12,
+            14,
+            52,
+            54
+          ],
+          "trim": [
+            12,
+            14,
+            52,
+            54
+          ],
+          "trimmedPivot": [
+            20,
+            20
+          ]
+        },
+        {
+          "rect": [
+            0,
+            64,
+            64,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            8,
+            10,
+            56,
+            58
+          ],
+          "trim": [
+            8,
+            10,
+            56,
+            58
+          ],
+          "trimmedPivot": [
+            24,
+            24
+          ]
+        },
+        {
+          "rect": [
+            64,
+            64,
+            64,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            5,
+            7,
+            59,
+            61
+          ],
+          "trim": [
+            5,
+            7,
+            59,
+            61
+          ],
+          "trimmedPivot": [
+            27,
+            27
+          ]
+        },
+        {
+          "rect": [
+            128,
+            64,
+            64,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            9,
+            12,
+            57,
+            57
+          ],
+          "trim": [
+            9,
+            12,
+            57,
+            57
+          ],
+          "trimmedPivot": [
+            23,
+            22
+          ]
+        },
+        {
+          "rect": [
+            192,
+            64,
+            64,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": [
+            9,
+            12,
+            56,
+            56
+          ],
+          "trim": [
+            9,
+            12,
+            56,
+            56
+          ],
+          "trimmedPivot": [
+            23,
+            22
+          ]
+        },
+        {
+          "rect": [
+            256,
+            64,
+            64,
+            64
+          ],
+          "duration": [
+            70,
+            1
+          ],
+          "visible": null,
+          "trim": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "trimmedPivot": [
+            32,
+            34
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "site-fixtures",
+    "file": "Site_Fixtures.png",
+    "sizeBytes": 1654,
+    "contentHash": "17cbbf7b65845edb440f95ed9e315edeb11f3fb67a557664411b799803820845",
+    "width": 64,
+    "height": 128,
+    "licenseRef": "Riverside original",
+    "version": 2,
+    "core": false
+  }
+]

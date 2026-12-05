@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "riverside-author-draft-v1",
+  "baseArtifactHash": "2325499dd770738a8193fd1e2ad3821fd02ee740f96870cfc382d75a947f0a26",
+  "dependencies": {
+    "schemaVersion": "riverside-author-draft-v1",
+    "schemaHash": "153277225dcb889bee55cf8742c4a1eb4dab1f02bb7581787b999b2fc105e74c",
+    "validatorVersion": "c6fe2493d231434473e093e5f1b5a292cb81b7e648e78e4f4cf79fc6d56262fe",
+    "assetsHash": "04841079b0566f664173afcdc9500a8550a3b3ec59609fe3d260eb8908a9f1c5",
+    "factsHash": "a36c3069d61d92521dec8220c65a9ed09b0fd700b7b9d8c1971593b961af75ea"
+  },
+  "checks": [
+    {
+      "id": "scope",
+      "at": 1796487124263,
+      "dependencyHash": "8c0f1dcabc4400a0c0a511f08330e75c515305bd7e2759b0160cc6521e0d020c",
+      "evidenceHash": "25be631b4931cda6ea23839250a50a8fd0b0e859bc75d998dbcaff397c68fd4f"
+    },
+    {
+      "id": "structure",
+      "at": 1796487555676,
+      "dependencyHash": "8c0f1dcabc4400a0c0a511f08330e75c515305bd7e2759b0160cc6521e0d020c",
+      "evidenceHash": "7549fa2c33dacbb3b002ea838ead7a1ae98939a0c9d3704d064fd8d09b1f3b10"
+    }
+  ],
+  "errors": [
+    {
+      "code": "fixture_conflict",
+      "pointer": "episode.site.people[2].text",
+      "message": "成功拨闩后，固定描述和名称“扣着的棚门”仍称门闩扣着，与打开状态冲突。将名称和说明改为不预设状态的文字，或按门闩状态切换。",
+      "designScope": {
+        "nodeIds": [
+          null
+        ]
+      }
+    }
+  ]
+}

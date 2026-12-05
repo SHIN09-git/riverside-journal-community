@@ -1,0 +1,860 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {register} from 'node:module';
+import path from 'node:path';
+import {tmpdir} from 'node:os';
+import {mkdir, mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises';
+import {setTimeout as delay} from 'node:timers/promises';
+import {face, newAdventure, newWorld, WorldStore} from '../src/world/store.ts';
+import {distance, seedCatalog} from '../content/seed/regions.ts';
+import {river} from '../content/seed/water-day.ts';
+import {authorWorld, factsForCandidate} from '../src/world/episodes.ts';
+import {firstStops, white} from '../src/contracts/whitebriar.ts';
+import {checkDescriptor,checkPayload} from '../src/contracts/content.ts';
+import {assetVersions} from '../src/contracts/assets.ts';
+import {whiteBattle} from '../src/world/whitebriar.ts';
+import {sampleFrontier} from '../content/authoring/sample-frontier.mjs';
+import {productionReadout} from '../src/client/generation.ts';
+import {scenarios,destinationSchema} from './fixtures/generation-production-author.mjs';
+import {generationClock,newProductionBudget,nextUnitBudget,productionLeft,productionUsed,stageUnit,startProduction} from '../src/server/generation-budget.mjs';
+
+const json=async file=>JSON.parse(await readFile(file,'utf8'));
+const ferry=new URL('../content/authoring/ferry-sample.json',import.meta.url);
+const terminal=new Set(['published','failed','timed_out','interrupted','asset_gap','capability_gap','cancelled','suspended']);
+
+function virtualClock(t) {
+  const began=Date.now();
+  let now=0,id=0;
+  const timers=new Map();
+  t.mock.method(generationClock,'now',()=>began+now);
+  t.mock.method(generationClock,'monotonic',()=>now);
+  t.mock.method(generationClock,'schedule',(callback,ms)=>{timers.set(++id,{at:now+ms,callback});return id;});
+  t.mock.method(generationClock,'clear',timer=>timers.delete(timer));
+  t.mock.method(Date,'now',()=>generationClock.now());
+  return ms=>{
+    now+=ms;
+    for(const [timer,{callback}] of [...timers].filter(([,value])=>value.at<=now).sort((a,b)=>a[1].at-b[1].at))
+      if(timers.delete(timer)) callback();
+  };
+}
+
+async function waitFor(read,predicate) {
+  let last;
+  for(let i=0;i<200;i++) {
+    last=read();
+    if(last && predicate(last)) return last;
+    await delay(10);
+  }
+  assert.fail('任务没有达到预期状态 '+JSON.stringify(last));
+}
+
+function setScenario(target,write,options={}) {
+  const scenario={turns:0,write,...options};
+  scenarios.set(target.worldId,scenario);
+  return scenario;
+}
+
+function worldFixture(api,initial=newAdventure('test')) {
+  const events=[];
+  if (initial.whitebriar) {
+    initial.whitebriar.alarm=true;
+    initial.whitebriar.soldiers.forEach(foe=>{foe.hp=0;});
+  }
+  const persist=async(_before,_after,batch)=>events.push(...batch.map(event=>({...event,recordedAt:Date.now()})));
+  const game=new WorldStore(initial,seedCatalog,persist);
+  const target={worldId:initial.worldId,branchId:initial.branchId};
+  const pulse=async (server=api)=>{
+    const s=game.state;
+    return server.playerActivity({schemaVersion:2,target,events:events.splice(0),observedAt:Date.now(),playing:true,
+      snapshotStateRevision:s.stateRevision,snapshotEventSeq:s.eventSeq,worldSummary:{world:authorWorld(s,game.catalog),
+        candidateFacts:factsForCandidate(s,game.catalog),region:game.catalog.get(s.player.region).name,
+        position:{x:s.player.x,y:s.player.y},quest:s.quest.stage,donated:s.facts.donated,known:[],
+        leads:game.storyLeads(),gameTick:s.gameTick}},'test');
+  };
+  const ask=async()=>{
+    assert.ok((await game.perform(d=>d.changeDestination(firstStops[0]))).ok);
+    await pulse();
+  };
+  return {game,target,pulse,ask,persist,latest:()=>api.directorFor(target).latest};
+}
+
+function openingDraft(request,proposalEnvelope=false) {
+  const draft=sampleFrontier(request);
+  assert.ok(draft.episode);
+  const local=new Set(draft.episode.site.people.map(person=>person.id));
+  const scoped=id=>local.has(id)?'local/'+id:id;
+  for(const moment of draft.episode.moments) {
+    if(moment.on==='choice') moment.at=scoped(moment.at);
+    moment.tile ??= null;
+    for(const choice of moment.choices) {
+      if(choice.witness) choice.witness.at=scoped(choice.witness.at);
+      if(choice.visitor) choice.visitor.near=scoped(choice.visitor.near);
+      else choice.visitor=null;
+    }
+  }
+  const raw=proposalEnvelope?{proposal:{kind:'episode',causes:[request.triggerEventId],reads:[],content:draft}}:draft;
+  const result=destinationSchema(request).safeParse(raw);
+  assert.equal(result.success,true,result.error?.message);
+  return raw;
+}
+
+function nextRepairFixture(request,{proposalEnvelope=false,ledger=false,choiceIndex=0,badValue=17,missing=false}={}) {
+  const good=JSON.parse(JSON.stringify(openingDraft(request,proposalEnvelope)));
+  const prefix=proposalEnvelope?'/proposal/content':'';
+  const episode=raw=>(proposalEnvelope?raw.proposal.content:raw).episode;
+  const moments=episode(good).moments;
+  const node=ledger?1:0;
+  if (ledger) {
+    moments[1].choices[0].next='ledger';
+    moments.push({id:'ledger',at:'local/clerk',on:'choice',tile:null,text:'泰丝把北仓的账页翻到收工那一栏。',choices:[{
+      label:'在柜台核对收工记录',outcome:'泰丝记下北仓复工的日期。',next:null,pay:null,gain:null,open:false,land:null,
+      witness:{at:'local/clerk',text:'北仓复工的日期已经登记。'},visitor:null}]});
+  }
+  const path=prefix+'/episode/moments/'+node+'/choices/'+choiceIndex+'/next';
+  const choice=raw=>episode(raw).moments[node].choices[choiceIndex];
+  const bad=structuredClone(good), newValue=choice(good).next;
+  if (missing) delete choice(bad).next;
+  else choice(bad).next=badValue;
+  return {good,bad,path,node,episode,choice,newValue};
+}
+
+function earlyFollowup(request,anchor,title,arrival,consequence) {
+  const trigger=request.activity.trigger;
+  return {name:title,english:'A Local Follow-up',arrival,basisIndex:request.activity.clues.findIndex(clue=>clue.eventId===trigger.eventId),
+    possibility:'顺着刚才发生的事核对眼前的一条线索。',episode:{anchor,site:null,
+      playContract:{purpose:'reaction',localGoal:title,intentEventRefs:[],factsUsed:[trigger.eventId],promises:[]},
+      moments:[{id:'check',at:anchor,on:'choice',tile:null,text:arrival,choices:[{
+        label:'核对并留下记录',outcome:consequence,next:null,pay:null,gain:null,open:false,land:null,
+        witness:{at:anchor,text:consequence},visitor:null}]}]}};
+}
+
+async function packageAt(root,hash) {
+  const file=name=>readFile(path.join(root,'packages',hash,name));
+  const descriptor=await checkDescriptor(JSON.parse(await file('descriptor.json')),hash);
+  return checkPayload(descriptor,new Map(await Promise.all(descriptor.payloadFiles.map(async entry=>[entry.path,await file(entry.path)]))));
+}
+
+test('本地制作流程故障回放',async t=>{
+  const root=await mkdtemp(path.join(tmpdir(),'river-production-'));
+  process.env.RIVERSIDE_RUNTIME_DIR=root;
+  process.env.RIVERSIDE_AUTONOMY='on';
+  register('./fixtures/recovery-loader.mjs',import.meta.url,{data:'./generation-production-author.mjs'});
+  const api=await import('../src/server/journeys.mjs');
+  const {offersFor}=await import('../src/server/packages.mjs');
+  const {applyDraftPatch,digest}=await import('../src/server/generation-recovery.mjs');
+  const evidenceDir=process.env.RIVERSIDE_PRODUCTION_EVIDENCE_DIR;
+  const evidence=async (filename,value)=>{
+    if (!evidenceDir) return;
+    await mkdir(evidenceDir,{recursive:true});
+    await writeFile(path.join(evidenceDir,filename),typeof value==='string'?value:JSON.stringify(value,null,2)+'\n');
+  };
+  const dir=id=>path.join(root,'journeys',id);
+  const artifact=(job,record)=>json(path.join(dir(job.id),record.path));
+  const events=async id=>(await readFile(path.join(dir(id),'events.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);
+  const state=id=>json(path.join(dir(id),'state.json'));
+  const settled=(read)=>waitFor(read,j=>terminal.has(j.stage) && !['suspend_requested'].includes(j.productionStatus));
+  const recorded=async id=>{
+    for(let attempt=0;attempt<100;attempt++) {
+      try { return await json(path.join(dir(id),'package-receipt.json')); }
+      catch(error) {if(error.code!=='ENOENT') throw error;await delay(10);}
+    }
+    assert.fail('缺少地图发布回执');
+  };
+  try {
+    await api.restoreJobs();
+    for (const [caseId,badAt] of [['错类型',17],['错引用','local/board-typo']]) {
+      await t.test('E03 首稿'+caseId+'按允许路径修好并发布',async ()=>{
+        const w=worldFixture(api);
+        let wanted,pointer,oldDraft;
+        const scenario=setScenario(w.target,async ({request,recovery})=>{
+          if (!oldDraft) {
+            wanted=JSON.parse(JSON.stringify(openingDraft(request)));
+            const index=wanted.episode.moments.findIndex(moment=>moment.on==='choice' && moment.at.startsWith('local/'));
+            assert.notEqual(index,-1);
+            pointer='/episode/moments/'+index+'/at';
+            oldDraft=structuredClone(wanted);
+            oldDraft.episode.moments[index].at=badAt;
+            return oldDraft;
+          }
+          const {baseDraftHash,allowedPatchPaths,errors,dependencies}=recovery.repair;
+          assert.deepEqual(allowedPatchPaths,[pointer]);
+          const issue=errors.find(issue=>issue.pointer===pointer);
+          assert.deepEqual(issue.oldValue,badAt);
+          assert.deepEqual(issue.repair.operations,['replace']);
+          const good=wanted.episode.moments[Number(pointer.split('/')[3])].at;
+          assert.ok(issue.repair.candidateReferences.some(reference=>reference.value===good && reference.source==='episode.site.people'));
+          assert.ok(dependencies.factsHash && dependencies.validatorVersion && dependencies.schemaHash);
+          return {baseDraftHash,operations:[{op:'replace',path:pointer,oldValue:badAt,value:good}]};
+        });
+        await w.ask();
+        const done=await settled(w.latest);
+        assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+        await recorded(done.id);
+        assert.equal(scenario.turns,2);
+        const saved=await state(done.id), [first,repaired]=saved.attempts;
+        const original=await artifact(done,first.artifact), patch=await artifact(done,repaired.patch),
+          merged=await artifact(done,repaired.artifact);
+        assert.deepEqual(original,oldDraft);
+        assert.deepEqual(merged,wanted);
+        assert.equal(repaired.artifact.parentArtifactHash,first.artifact.sha256);
+        assert.equal(patch.baseDraftHash,first.artifact.sha256);
+        const firstCheck=await artifact(done,first.validation), finalCheck=await artifact(done,repaired.validation);
+        assert.equal(firstCheck.errors[0].pointer,pointer);
+        assert.equal(finalCheck.errors.length,0);
+        assert.equal((await offersFor(w.target,true))[0].contentHash,done.hash);
+        await evidence('E03-'+caseId+'.json',{mode:'local_job_replay',realModelCalls:0,target:w.target,requestId:done.requestId,
+          artifacts:{original:first.artifact,patch:repaired.patch,merged:repaired.artifact},original,firstCheck,patch,merged,finalCheck,
+          receipt:await recorded(done.id),events:await events(done.id)});
+      });
+    }
+
+    await t.test('E03 补丁不能换掉首稿的有效目标或造出新目标',async ()=>{
+      for (const mode of ['改有效目标','造不存在目标']) {
+        const w=worldFixture(api);
+        let oldDraft,chosen,atPath;
+        setScenario(w.target,({request,recovery})=>{
+          if (!oldDraft) {
+            oldDraft=JSON.parse(JSON.stringify(openingDraft(request)));
+            const index=oldDraft.episode.moments.findIndex(moment=>moment.on==='choice' && moment.at.startsWith('local/'));
+            chosen=oldDraft.episode.moments[index];
+            atPath='/episode/moments/'+index+'/at';
+            if (mode==='改有效目标') oldDraft.arrival=17;
+            else chosen.at='local/board-typo';
+            return oldDraft;
+          }
+          const {baseDraftHash,allowedPatchPaths}=recovery.repair;
+          assert.equal(allowedPatchPaths.includes(atPath),mode==='造不存在目标');
+          return {baseDraftHash,operations:[{op:'replace',path:atPath,oldValue:chosen.at,
+            value:mode==='改有效目标'?white.ivy:'local/made-up-in-patch'}]};
+        });
+        await w.ask();
+        const done=await settled(w.latest);
+        assert.equal(done.stage,'failed');
+        assert.equal((await offersFor(w.target,true)).length,0);
+        const saved=await state(done.id), [original,rejected]=saved.attempts;
+        assert.equal(saved.production.checkpoint.artifact.sha256,original.artifact.sha256);
+        assert.match(rejected.error,mode==='改有效目标'?/允许范围/:/已列出的有效目标/);
+        assert.deepEqual(await artifact(done,original.artifact),oldDraft);
+        await evidence('E03-'+mode+'.json',{mode:'local_job_replay',realModelCalls:0,oldDraft,
+          oldArtifact:original.artifact,patch:await artifact(done,rejected.patch),validation:await artifact(done,rejected.validation),
+          producedPackages:0,budget:done.budget,events:await events(done.id)});
+      }
+    });
+
+    for (const [name,options,code] of [
+      ['错类型',{},'invalid_type'],
+      ['错引用',{badValue:'missing-shield'},'invalid_reference'],
+      ['缺失',{missing:true,choiceIndex:1,proposalEnvelope:true},'missing_field'],
+      ['承诺后的尾声',{ledger:true},'invalid_type']
+    ]) {
+      await t.test('N01 next '+name+'仅按诊断路径修复并发布一次',async t=>{
+        const advance=virtualClock(t), w=worldFixture(api);
+        let fixture,requested;
+        const scenario=setScenario(w.target,async ({request,recovery})=>{
+          if (!fixture) {
+            fixture=nextRepairFixture(request,options);
+            assert.equal(destinationSchema(request).safeParse(fixture.good).success,true);
+            advance(2_100);
+            return fixture.bad;
+          }
+          requested=recovery.repair;
+          assert.ok(requested);
+          assert.equal(recovery.fullRevision,undefined);
+          const {baseDraftHash,allowedPatchPaths,errors,remainingProductionMs}=requested;
+          assert.deepEqual(allowedPatchPaths,[fixture.path]);
+          assert.equal(remainingProductionMs,597_900);
+          const [issue]=errors;
+          assert.equal(issue.code,code);
+          assert.equal(issue.pointer,fixture.path);
+          const oldValue=fixture.choice(fixture.bad).next;
+          assert.equal(issue.oldValue,oldValue);
+          assert.equal(issue.received.type,options.missing?'missing':typeof oldValue);
+          const op=options.missing?'add':'replace';
+          assert.deepEqual(issue.repair.operations,[op]);
+          assert.deepEqual(issue.repair.candidateReferences,fixture.episode(fixture.bad).moments
+            .filter((_,i)=>i!==fixture.node).map(({id})=>({value:id,source:'episode.moments'})));
+          const patch={baseDraftHash,operations:[{op,path:fixture.path,value:fixture.newValue,...(!options.missing && {oldValue})}]};
+          if (options.missing) {
+            const transport={kind:'patch',text:JSON.stringify(patch),complete:true};
+            await recovery.capture(transport);
+            await recovery.capture(transport);
+          }
+          advance(400);
+          return patch;
+        },{proposalEnvelope:options.proposalEnvelope});
+        await w.ask();
+        const done=await settled(w.latest);
+        assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+        const receipt=await recorded(done.id), saved=await state(done.id), [first,repaired]=saved.attempts;
+        const original=await artifact(done,first.artifact), firstCheck=await artifact(done,first.validation);
+        const patch=await artifact(done,repaired.patch), merged=await artifact(done,repaired.artifact);
+        const finalCheck=await artifact(done,repaired.validation), lineage=await events(done.id);
+        assert.equal(scenario.turns,2);
+        assert.equal(repaired.kind,'repair');
+        assert.equal(repaired.parentAttemptId,first.token);
+        assert.equal(firstCheck.baseArtifactHash,first.artifact.sha256);
+        assert.equal(patch.baseDraftHash,first.artifact.sha256);
+        assert.equal(repaired.artifact.parentArtifactHash,first.artifact.sha256);
+        assert.equal(finalCheck.baseArtifactHash,repaired.artifact.sha256);
+        assert.equal(saved.production.checkpoint.artifact.sha256,repaired.artifact.sha256);
+        assert.deepEqual(original,fixture.bad);
+        assert.deepEqual(merged,fixture.good);
+        assert.deepEqual(finalCheck.errors,[]);
+        assert.equal(done.budget.productionBudgetUsedMs,2_500);
+        assert.equal(done.budget.remainingProductionMs,597_500);
+        assert.equal(receipt.contentHash,done.hash);
+        assert.equal(receipt.requestId,done.requestId);
+        assert.equal(receipt.unitId,done.unitId);
+        assert.equal(lineage.filter(({event})=>event.kind==='staged').length,1);
+        assert.ok(lineage.every(({event})=>event.requestId===done.requestId && event.unitId===done.unitId));
+        const offers=await offersFor(w.target,true);
+        assert.deepEqual(offers.map(offer=>offer.contentHash),[done.hash]);
+        let replay;
+        if (options.missing) {
+          assert.equal(lineage.filter(({event})=>event.kind==='patch_saved').length,2);
+          const pack=await packageAt(root,done.hash), g=w.game;
+          const firstActivation=await g.activate(pack,w.persist,offers[0]);
+          assert.equal(firstActivation.phase,'active');
+          const {regionId,activationId}=firstActivation.ref;
+          const board=g.catalog.locate(regionId.replace(/\/scene$/u,'/board')).place;
+          Object.assign(g.state.player,{region:regionId,x:board.x-1,y:board.y});
+          const grain=g.state.player.bag.grain;
+          assert.equal((await g.perform(draft=>draft.decide(regionId,'bounty',1))).ok,true);
+          const route=g.catalog.route(regionId,g.state.player,tile=>tile.x===15 && tile.y===8);
+          assert.ok(route?.length>1);
+          for(const tile of route) assert.ok(await g.perform(draft=>draft.step(face(draft.state.player,tile))));
+          assert.equal(g.state.player.bag.grain,grain+2);
+          const decision=g.state.offerDecisions[done.hash], firstReceipt=await api.confirmOffer(decision);
+          const replayed=await g.activate(pack,w.persist,offers[0]);
+          assert.equal(replayed.ref.activationId,activationId);
+          assert.deepEqual(await api.confirmOffer(decision),firstReceipt);
+          for(const tile of [route.at(-2),route.at(-1)]) assert.ok(await g.perform(draft=>draft.step(face(draft.state.player,tile))));
+          assert.equal(g.state.player.bag.grain,grain+2);
+          assert.equal(g.state.activePackages.filter(item=>item.contentHash===done.hash).length,1);
+          assert.deepEqual(g.state.decisions[regionId],[1,0]);
+          replay={activationId,grainBefore:grain,grainAfter:g.state.player.bag.grain,decision,receipt:firstReceipt};
+        }
+        await evidence('N01-'+name+'.json',{mode:'local_job_replay',realModelCalls:0,target:w.target,requestId:done.requestId,
+          unitId:done.unitId,turns:scenario.turns,repairOfferedMs:requested.remainingProductionMs,budget:done.budget,
+          artifacts:{original:first.artifact,diagnostic:first.validation,patch:repaired.patch,merged:repaired.artifact,validation:repaired.validation},
+          original,firstCheck,patch,merged,finalCheck,
+          publishedPackageCount:offers.length,receipt,replay,events:lineage});
+      });
+    }
+
+    for (const [name,options,change,reason,graphRejected=false] of [
+      ['偷换有效连边',{},(patch,op)=>patch.operations.push({...op,path:'/episode/moments/0/choices/1/next',oldValue:'walk-bridge'}),/允许范围/u],
+      ['引入未声明节点',{},(_patch,op)=>{op.value='not-declared';},/已列出的有效目标/u],
+      ['形成环',{ledger:true},(_patch,op)=>{op.value='bounty';},/选择不能循环结算/u,true],
+      ['必要节点不可达',{ledger:true},(_patch,op)=>{op.value='walk-bridge';},/从开头走不到 ledger/u,true],
+      ['用空值跳过承诺',{},(_patch,op)=>{op.value=null;},/已列出的有效目标/u],
+      ['直接删承诺结尾',{},(patch,op,fixture)=>patch.operations.push({op:'remove',path:'/episode/moments/1/choices/0/next',
+        oldValue:fixture.episode(fixture.bad).moments[1].choices[0].next}),/允许范围/u],
+      ['旧值不符',{},(_patch,op)=>{op.oldValue=18;},/旧值与原稿不符/u],
+      ['缺失状态不符',{missing:true},(_patch,op)=>{op.oldValue=null;},/原稿的缺失状态/u],
+      ['哈希不符',{},patch=>{patch.baseDraftHash='0'.repeat(64);},/对应另一份原稿/u]
+    ]) {
+      await t.test('N02 拒绝'+name+'并保留原稿',async ()=>{
+        const w=worldFixture(api);
+        let fixture,offered;
+        const scenario=setScenario(w.target,({request,recovery})=>{
+          if (!fixture) {
+            fixture=nextRepairFixture(request,options);
+            return fixture.bad;
+          }
+          offered=recovery.repair;
+          assert.ok(offered);
+          assert.deepEqual(offered.allowedPatchPaths,[fixture.path]);
+          const operation={op:options.missing?'add':'replace',path:fixture.path,value:fixture.newValue,
+            ...(!options.missing && {oldValue:fixture.choice(fixture.bad).next})};
+          const patch={baseDraftHash:offered.baseDraftHash,operations:[operation]};
+          change(patch,operation,fixture);
+          return patch;
+        });
+        await w.ask();
+        const done=await settled(w.latest);
+        assert.equal(done.stage,'failed',JSON.stringify(done.attempts));
+        assert.equal(scenario.turns,2);
+        const saved=await state(done.id), [first,rejected]=saved.attempts;
+        assert.equal(rejected.kind,'repair');
+        assert.match(rejected.error,reason);
+        const original=await artifact(done,first.artifact), patch=await artifact(done,rejected.patch);
+        const firstCheck=await artifact(done,first.validation), validation=await artifact(done,rejected.validation);
+        assert.deepEqual(original,fixture.bad);
+        assert.equal(saved.production.checkpoint.artifact.sha256,first.artifact.sha256);
+        assert.equal(validation.baseArtifactHash,first.artifact.sha256);
+        assert.equal(validation.repairRejected,true);
+        assert.equal(validation.errors.length,1);
+        assert.equal(validation.errors[0].pointer,name==='必要节点不可达'?'/episode/moments/3':patch.operations.at(-1).path);
+        assert.match(validation.errors[0].message,reason);
+        let merged;
+        if (graphRejected) {
+          assert.equal(validation.mergedArtifactHash,rejected.artifact.sha256);
+          merged=await artifact(done,rejected.artifact);
+          assert.equal(fixture.choice(merged).next,patch.operations[0].value);
+          assert.deepEqual(fixture.episode(merged).playContract,fixture.episode(original).playContract);
+          assert.equal(saved.production.checkpoint.pendingRepair.mergedArtifact,undefined);
+        } else assert.equal(rejected.artifact,undefined);
+        const offers=await offersFor(w.target,true), lineage=await events(done.id);
+        assert.deepEqual(offers,[]);
+        assert.ok(lineage.some(({event})=>event.kind==='patch_saved' && event.artifactHash===rejected.patch.sha256));
+        assert.equal(lineage.some(({event})=>event.kind==='staged'),false);
+        await assert.rejects(json(path.join(dir(done.id),'package-receipt.json')),{code:'ENOENT'});
+        await evidence('N02-'+name+'.json',{mode:'local_job_replay',realModelCalls:0,target:w.target,requestId:done.requestId,
+          unitId:done.unitId,turns:scenario.turns,allowedPatchPaths:offered.allowedPatchPaths,budget:done.budget,
+          artifacts:{original:first.artifact,diagnostic:first.validation,patch:rejected.patch,merged:rejected.artifact,validation:rejected.validation},
+          original,firstCheck,patch,merged,validation,
+          publishedPackageCount:offers.length,events:lineage});
+      });
+    }
+
+    await t.test('N02 完整修订不能借清理多余字段偷换有效 next',async ()=>{
+      const w=worldFixture(api);
+      let original,attempted;
+      const scenario=setScenario(w.target,({request,recovery})=>{
+        if (!original) {
+          original={...openingDraft(request),extra:{note:'多余的字段'}};
+          return original;
+        }
+        assert.ok(recovery.fullRevision);
+        assert.deepEqual(recovery.fullRevision.allowedPatchPaths,[]);
+        attempted=structuredClone(original);
+        delete attempted.extra;
+        attempted.episode.moments[0].choices[0].next='walk-bridge';
+        assert.equal(destinationSchema(request).safeParse(attempted).success,true);
+        return attempted;
+      });
+      await w.ask();
+      const done=await settled(w.latest);
+      assert.equal(done.stage,'failed',JSON.stringify(done.attempts));
+      assert.equal(scenario.turns,2);
+      const saved=await state(done.id), [first,rejected]=saved.attempts;
+      const validation=await artifact(done,rejected.validation), firstCheck=await artifact(done,first.validation);
+      assert.equal(firstCheck.errors[0].pointer,'/extra');
+      assert.equal(validation.errors[0].pointer,'/episode/moments/0/choices/0/next');
+      assert.match(validation.errors[0].message,/完整修订改动了原稿中的剧情连边/u);
+      assert.equal(saved.production.checkpoint.artifact.sha256,first.artifact.sha256);
+      assert.deepEqual(await artifact(done,rejected.artifact),JSON.parse(JSON.stringify(attempted)));
+      const offers=await offersFor(w.target,true), lineage=await events(done.id);
+      assert.deepEqual(offers,[]);
+      assert.equal(lineage.some(({event})=>event.kind==='staged'),false);
+      await assert.rejects(json(path.join(dir(done.id),'package-receipt.json')),{code:'ENOENT'});
+      await evidence('N02-完整修订偷换连边.json',{mode:'local_job_replay',realModelCalls:0,target:w.target,requestId:done.requestId,
+        unitId:done.unitId,turns:scenario.turns,budget:done.budget,
+        artifacts:{original:first.artifact,diagnostic:first.validation,revision:rejected.artifact,validation:rejected.validation},
+        original,firstCheck,attempted,validation,publishedPackageCount:offers.length,events:lineage});
+    });
+
+    await t.test('N02 取消后收到合法修稿也不能投递旧任务',async ()=>{
+      const w=worldFixture(api), release=Promise.withResolvers();
+      let fixture,latePatch;
+      const scenario=setScenario(w.target,async ({request,recovery})=>{
+        if (!fixture) {
+          fixture=nextRepairFixture(request);
+          return fixture.bad;
+        }
+        latePatch={baseDraftHash:recovery.repair.baseDraftHash,operations:[{op:'replace',path:fixture.path,
+          oldValue:fixture.choice(fixture.bad).next,value:fixture.newValue}]};
+        await release.promise;
+        await recovery.capture({kind:'patch',text:JSON.stringify(latePatch),complete:true});
+        return latePatch;
+      });
+      try {
+        await w.ask();
+        const active=await waitFor(w.latest,j=>latePatch || terminal.has(j.stage));
+        assert.ok(latePatch,JSON.stringify(active.attempts));
+        const stopped=await api.cancelJourney({...w.target,jobId:active.id});
+        assert.equal(stopped.stage,'cancelled');
+        assert.equal(stopped.cancelState,'confirmed_stopped');
+        release.resolve();
+        let lineage=await events(active.id);
+        for(let i=0;i<100 && !lineage.some(({event})=>event.kind==='late_artifact_ignored');i++) {
+          await delay(10);
+          lineage=await events(active.id);
+        }
+        assert.equal(scenario.turns,2);
+        const late=lineage.filter(({event})=>event.kind==='late_artifact_ignored');
+        assert.equal(late.length,1);
+        assert.equal(late[0].event.artifactKind,'patch');
+        assert.equal(lineage.some(({event})=>['patch_saved','staged'].includes(event.kind)),false);
+        const saved=await state(active.id), [first]=saved.attempts, offers=await offersFor(w.target,true);
+        assert.equal(saved.production.checkpoint.artifact.sha256,latePatch.baseDraftHash);
+        assert.deepEqual(offers,[]);
+        await assert.rejects(json(path.join(dir(active.id),'package-receipt.json')),{code:'ENOENT'});
+        await evidence('N02-取消后迟到补丁.json',{mode:'local_job_replay',realModelCalls:0,target:w.target,requestId:active.requestId,
+          unitId:active.unitId,turns:scenario.turns,stage:stopped.stage,cancelState:stopped.cancelState,budget:stopped.budget,
+          artifacts:{original:first.artifact,diagnostic:first.validation},original:await artifact(active,first.artifact),
+          firstCheck:await artifact(active,first.validation),latePatch,publishedPackageCount:offers.length,events:lineage});
+      } finally {release.resolve();}
+    });
+
+    await t.test('E07 审读等授权、恢复与结束共享制作进度',async ()=>{
+      const w=worldFixture(api), allow=Promise.withResolvers(), finish=Promise.withResolvers();
+      const {authorTransportWriter}=await import('../src/server/author-writer.mjs');
+      const config={route:'codex',providerId:'openai',model:'local-review-model',preference:'balanced',
+        profiles:[{route:'codex',providerId:'openai',model:'local-review-model',phase:'review',effort:'low'}]};
+      const wire=[];
+      const transport={details:{models:[{id:'local-review-model',supportedEfforts:['low','high'],defaultEffort:'high'}]},
+        async run({phase,effort,report}) {
+          wire.push({phase,effort});
+          report({authorEvent:'waiting_approval'});
+          await allow.promise;
+          report({authorEvent:'accepted',sessionId:'fixture-review',providerTurnId:'fixture-review-1',turnStarted:Date.now(),
+            effortApplied:effort,effortConfirmed:effort});
+          await finish.promise;
+          return {text:'{"issues":[]}'};
+        }};
+      const writer=authorTransportWriter(config,transport,{async start(info){return info;},async finish(){}});
+      setScenario(w.target,({request})=>openingDraft(request),{
+        review:(signal,{dir,shape,prompt,progress,options})=>writer.draft(dir,shape,prompt,signal,progress,options)
+      });
+      try {
+        await w.ask();
+        const blocked=await waitFor(w.latest,j=>j.productionStatus==='waiting_approval');
+        const waitingView=productionReadout(blocked,true,false);
+        assert.match(waitingView.title,/审读.*等候授权/);
+        assert.equal(waitingView.percent,80);
+        assert.equal(blocked.runIdentity.phase,'review');
+        assert.equal(blocked.runIdentity.effortRequested,'low');
+        assert.equal(blocked.runIdentity.effortApplied,null);
+        assert.equal(blocked.runIdentity.effortConfirmed,null);
+        allow.resolve();
+        const continued=await waitFor(w.latest,j=>j.productionStatus==='reviewing' && j.runIdentity?.effortApplied==='low');
+        assert.deepEqual(wire,[{phase:'review',effort:'low'}]);
+        assert.equal(continued.runIdentity.effortConfirmed,'low');
+        assert.equal(continued.checkpoint.draftHash,blocked.checkpoint.draftHash);
+        assert.match(productionReadout(continued,true,false).title,/审读任务和对白/);
+        finish.resolve();
+        const done=await settled(w.latest);
+        assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+        await recorded(done.id);
+        const final=await state(done.id), stages=(await events(done.id)).filter(row=>row.event.phase==='reviewing' || row.event.id==='review');
+        assert.ok(stages.some(row=>row.event.status==='waiting_approval'));
+        assert.equal(final.attempts[0].storyReview.runIdentity.effortApplied,'low');
+        assert.equal(final.attempts[0].storyReview.providerTurnId,'fixture-review-1');
+        assert.equal(final.production.checkpoint.artifact.sha256,blocked.checkpoint.draftHash);
+        await evidence('E07-审读授权.json',{mode:'local_job_replay',realModelCalls:0,wire,waitingView,
+          blocked:{identity:blocked.runIdentity,draft:blocked.checkpoint,transportAt:blocked.lastTransportEventAt},
+          continued:{identity:continued.runIdentity,draft:continued.checkpoint,activeAt:continued.lastAuthorActivityAt},
+          review:final.attempts[0].storyReview,events:stages,receipt:await recorded(done.id)});
+      } finally {allow.resolve();finish.resolve();writer.close();}
+    });
+
+    await t.test('N02/N06 原稿只修节点字段，地图在关口外等待时结清制作预算',async t=>{
+      const advance=virtualClock(t), w=worldFixture(api), first=Promise.withResolvers();
+      let expected;
+      setScenario(w.target,async ({request})=>{
+        expected=openingDraft(request);
+        await first.promise;
+        const invalid=structuredClone(expected);
+        const node=invalid.episode.moments.find(m=>m.on==='choice');
+        node.site=node.at;
+        delete node.at;
+        return invalid;
+      });
+      await w.ask();
+      const active=await waitFor(w.latest,j=>j.productionStatus==='authoring');
+      advance(310_000);
+      assert.equal(w.latest().budget.softExceeded,true);
+      assert.equal(w.latest().verifiedCompletionPercent,10);
+      await w.pulse();
+      first.resolve();
+      const done=await settled(w.latest);
+      assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+      await recorded(done.id);
+      const saved=await state(done.id), attempt=saved.attempts[0];
+      const lineage=await events(done.id);
+      assert.equal(lineage.filter(event=>event.event.kind==='soft_limit').length,1);
+      assert.equal(lineage.filter(event=>event.event.kind==='local_repair').length,1);
+      assert.equal(lineage.every((event,index)=>index===0 || event.generationSeq>lineage[index-1].generationSeq),true);
+      const originalEvent=lineage.find(event=>event.event.kind==='draft_saved').event;
+      const original=path.join(dir(done.id),'attempt-'+attempt.token,'draft-1.json');
+      const originalText=await readFile(original,'utf8');
+      const originalJSON=JSON.parse(originalText);
+      const patch=await artifact(done,attempt.patch), merged=await artifact(done,attempt.artifact);
+      assert.equal(digest(originalText),originalEvent.artifactHash);
+      assert.equal(patch.baseDraftHash,originalEvent.artifactHash);
+      assert.equal(attempt.artifact.parentArtifactHash,originalEvent.artifactHash);
+      assert.deepEqual(merged,JSON.parse(JSON.stringify(expected)));
+      assert.deepEqual(merged.episode.site,originalJSON.episode.site);
+      assert.ok(merged.episode.moments.some(moment=>moment.at==='site'));
+      assert.equal(done.id,active.id);
+      assert.equal(done.verifiedCompletionPercent,100);
+      assert.equal(done.budget.productionBudgetUsedMs,310_000);
+      const [offer]=await offersFor(w.target,true);
+      const descriptor=await readFile(path.join(root,'packages',done.hash,'descriptor.json'));
+      await api.journeyEvent({target:w.target,kind:'ready',detail:done.hash,eventId:crypto.randomUUID(),at:Date.now()});
+      assert.equal(w.latest().entryState,'blocked_by_gameplay');
+      advance(900_000);
+      assert.equal(w.latest().stage,'published');
+      assert.equal(w.latest().budget.productionBudgetUsedMs,310_000);
+      assert.deepEqual(await readFile(path.join(root,'packages',done.hash,'descriptor.json')),descriptor);
+      assert.equal((await offersFor(w.target,true)).length,1);
+      assert.equal(scenarios.get(w.target.worldId).turns,1);
+      assert.equal((await w.game.activate(await packageAt(root,done.hash),w.persist,offer)).phase,'active');
+      await api.confirmOffer(w.game.state.offerDecisions[done.hash]);
+      await w.pulse();
+      assert.equal(w.latest().entryState,'blocked_by_gameplay');
+      // Start from a controlled last-hit combat fixture, then let the normal
+      // attack, world event, and passage code prove the gate handoff.
+      const g=w.game, whiteState=g.state.whitebriar;
+      Object.assign(g.state.player,{region:white.pass});
+      const warden=whiteBattle(g.state).foes.find(foe=>foe.id===white.warden);
+      Object.assign(g.state.player,{x:warden.x-1,y:warden.y});
+      whiteState.sword=true;
+      Object.assign(whiteState.boss,{hp:2,pose:'stunned',struck:false});
+      assert.equal((await g.perform(draft=>draft.attack(white.warden))).ok,true);
+      assert.ok(g.state.whitebriar.victory);
+      await w.pulse();
+      assert.equal(w.latest().entryState,'ready');
+      const gate=g.catalog.locate(white.gate).place;
+      const route=g.catalog.route(white.pass,g.state.player,tile=>distance(tile,gate)===1);
+      assert.ok(route);
+      for(const tile of route) assert.ok(await g.perform(draft=>draft.step(face(draft.state.player,tile))));
+      const region=g.state.activePackages.find(pack=>pack.contentHash===done.hash).regionId;
+      assert.ok((await g.perform(draft=>draft.takePassage(region))).ok);
+      const receipt=await w.pulse();
+      const observedEntry=w.latest();
+      assert.equal(observedEntry.entryState,'active',JSON.stringify({receipt,region,actualRegion:g.state.player.region,
+        recent:g.state.history.slice(-5),installed:(await state(done.id)).installedRegion,entry:observedEntry.times}));
+      const trace={base:originalEvent.artifactHash,patch:attempt.patch.sha256,merged:attempt.artifact.sha256,
+        stagedHash:done.hash,chargedMs:done.budget.productionBudgetUsedMs,gateWaitMs:900_000,
+        stagedAt:done.times.published,actuallyPlayableAt:w.latest().times.actuallyPlayable,
+        enteredAt:w.latest().times.entered,authorTurns:scenarios.get(w.target.worldId).turns,
+        gateVictoryEvent:g.state.whitebriar.victory,activationId:g.state.activePackages.find(pack=>pack.contentHash===done.hash).activationId};
+      assert.equal(trace.actuallyPlayableAt-done.times.published,900_000);
+      await evidence('N02-原稿.json',originalText);
+      await evidence('N02-补丁.json',await readFile(path.join(dir(done.id),attempt.patch.path),'utf8'));
+      await evidence('N02-合并稿.json',await readFile(path.join(dir(done.id),attempt.artifact.path),'utf8'));
+      const attemptDir=path.dirname(original);
+      for(const file of (await readdir(attemptDir)).filter(name=>name.startsWith('validation-'))) {
+        const validation=await json(path.join(attemptDir,file));
+        await evidence(validation.errors.length?'N02-首稿校验.json':'N02-复验.json',validation);
+      }
+      await evidence('N02-N06-发布时钟.json',trace);
+      t.diagnostic(JSON.stringify(trace));
+
+      const clerk=region.replace(/\/scene$/,'/clerk');
+      const board=g.catalog.locate(region.replace(/\/scene$/,'/board')).place;
+      for(const tile of g.catalog.route(region,g.state.player,tile=>distance(tile,board)===1))
+        assert.ok(await g.perform(draft=>draft.step(face(draft.state.player,tile))));
+      let acceptedChoice;
+      setScenario(w.target,({request})=>{
+        acceptedChoice=request.activity.causalEvents.find(event=>event.eventId===request.triggerEventId);
+        return earlyFollowup(request,clerk,'东货桥的卸货记录','泰丝想核对东岸卸货牌上的旧车号。',
+          '泰丝记下旧车号。桥还是要亲自走一遍，木板是否稳当尚待试验。');
+      });
+      assert.ok((await g.perform(draft=>draft.decide(region,'bounty',1))).ok);
+      await w.pulse();
+      const followup=await waitFor(w.latest,j=>j.id!==done.id && terminal.has(j.stage));
+      assert.equal(followup.stage,'published',JSON.stringify(followup.attempts));
+      assert.equal(acceptedChoice.kind,'choice_committed');
+      assert.equal(acceptedChoice.payload.terminal,false);
+      assert.ok(followup.deliveredCauseIds.includes(acceptedChoice.eventId));
+      assert.equal(g.state.decisions[region].length,1);
+      await evidence('F2-现场选项.json',{trigger:acceptedChoice,jobId:followup.id,contentHash:followup.hash,
+        causeIds:followup.deliveredCauseIds,currentStage:g.state.decisions[region]});
+    });
+
+    await t.test('F2 已接受委托、刚查到线索可在当前行动未完成时触发不同后续',async t=>{
+      virtualClock(t);
+      const verified=[];
+      for (const kind of ['quest_transition','clue_found']) {
+        const initial=newWorld('test'), w=worldFixture(api,initial);
+        const elder=w.game.catalog.locate(river.elder);
+        const clue=Object.values(w.game.catalog.all).flatMap(region=>region.places.map(place=>({region,place})))
+          .find(entry=>entry.place.kind==='chest');
+        const target=kind==='quest_transition'?elder:clue;
+        Object.assign(w.game.state.player,{region:target.region.id,x:target.place.x-1,y:target.place.y});
+        let trigger;
+        setScenario(w.target,({request})=>{
+          trigger=request.activity.causalEvents.find(event=>event.eventId===request.triggerEventId);
+          return kind==='quest_transition' ? earlyFollowup(request,elder.place.id,'收麦前确认存粮',
+            '桑婆婆想先清点仓里已有的口粮。','桑婆婆把已存的粮写在账上，等你带回还缺的三份。') :
+            earlyFollowup(request,elder.place.id,'旧木箱的来路','桑婆婆想看看你在林里打开的是谁留下的箱子。',
+              '桑婆婆记下箱子的位置，箱子原来属于谁还没有查清。');
+        });
+        const action=await w.game.perform(draft=>kind==='quest_transition'?draft.accept():draft.interact(target.place.id));
+        assert.equal(action.ok,true,action.text);
+        await w.pulse();
+        const job=await settled(w.latest);
+        assert.equal(job.stage,'published',JSON.stringify(job.attempts));
+        assert.equal(trigger.kind,kind);
+        assert.ok(job.deliveredCauseIds.includes(trigger.eventId));
+        if(kind==='quest_transition') {
+          assert.equal(trigger.payload.stage,'accepted');
+          assert.equal(w.game.state.quest.stage,'active');
+        }
+        verified.push({trigger,jobId:job.id,contentHash:job.hash,causeIds:job.deliveredCauseIds});
+      }
+      assert.notEqual(verified[0].contentHash,verified[1].contentHash);
+      await evidence('F2-委托和线索.json',verified);
+    });
+
+    await t.test('N03 只交公开的半稿时不能发布，文案修补仅替换审读指明的文字',async t=>{
+      virtualClock(t);
+      const partialTarget={worldId:crypto.randomUUID(),branchId:crypto.randomUUID()};
+      const held=Promise.withResolvers();
+      setScenario(partialTarget,async ({signal,recovery})=>{
+        await recovery.capture({kind:'partial',text:'{"name":"还未完成',complete:false});
+        held.resolve();
+        return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+      });
+      const begun=await api.startJourney({target:partialTarget,intent:'查查船票。',donated:0,quest:'available'},'test');
+      await held.promise;
+      const paused=await api.pauseJourney({...partialTarget,jobId:begun.id});
+      assert.equal(paused.stage,'suspended');
+      assert.equal(paused.checkpoint.partial,true);
+      assert.equal(paused.checkpoint.draftHash,null);
+      assert.deepEqual(await offersFor(partialTarget),[]);
+      const retained=(await state(begun.id)).production.checkpoint.partialArtifact;
+      assert.equal(retained.complete,false);
+      await evidence('E03-保留半稿.json',{mode:'local_job_replay',realModelCalls:0,jobId:begun.id,artifact:retained,
+        raw:await readFile(path.join(dir(begun.id),retained.path),'utf8'),publishedPackages:0,budget:paused.budget,events:await events(begun.id)});
+
+      const w=worldFixture(api);
+      let reads=0,original;
+      setScenario(w.target,({request,textRepair})=>{
+        if(textRepair) {
+          assert.deepEqual(textRepair.paths,['arrival']);
+          return {...textRepair.draft,arrival:'泰丝在公会门口等你。'};
+        }
+        original=openingDraft(request);
+        return original;
+      },{review:()=>++reads===1?{issues:[{kind:'language',path:'arrival',quote:original.arrival,fix:'写清门口等你的人。'}]}:{issues:[]}});
+      await w.ask();
+      const done=await settled(w.latest);
+      assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+      await recorded(done.id);
+      const saved=await state(done.id), revised=saved.attempts[1];
+      assert.deepEqual(await artifact(done,revised.patch),{arrival:'泰丝在公会门口等你。'});
+      assert.deepEqual(await artifact(done,revised.artifact),{...JSON.parse(JSON.stringify(original)),arrival:'泰丝在公会门口等你。'});
+      const base={sha256:'a'.repeat(64)},patch={baseDraftHash:'b'.repeat(64),operations:[{op:'replace',path:'/reward',oldValue:2,value:4}]};
+      assert.throws(()=>applyDraftPatch(base,{reward:2},patch,['/reward']),/另一份原稿/);
+      assert.throws(()=>applyDraftPatch(base,{reward:2},{...patch,baseDraftHash:base.sha256},['/arrival']),/范围以外/);
+      assert.throws(()=>applyDraftPatch(base,{},{baseDraftHash:base.sha256,operations:[
+        {op:'add',path:'/arrival',oldValue:null,value:'泰丝在门口。'}]},['/arrival']),/缺失状态/);
+      assert.throws(()=>applyDraftPatch(base,{}, {baseDraftHash:base.sha256,operations:[{op:'add',path:'/__proto__/poison',value:true}]},['/__proto__/poison']),/路径无效/);
+    });
+
+    await t.test('N04/N09 两种规模软提醒不停，硬截止和取消确认拒绝迟到稿',async t=>{
+      const advance=virtualClock(t);
+      const evidenceCases=[];
+      const direct=(target,profile)=>api.startJourney({target,intent:'问船工何时出发。',donated:0,quest:'available',profile},'test');
+      for(const [profile,soft,hard] of [['standard',240_000,600_000],['large',480_000,1_200_000]]) {
+        const target={worldId:crypto.randomUUID(),branchId:crypto.randomUUID()},late=Promise.withResolvers();
+        let runningSignal;
+        setScenario(target,({signal})=>{runningSignal=signal;return late.promise;});
+        const job=await direct(target,profile), read=()=>api.journeyFor(target);
+        await waitFor(read,j=>j.productionStatus==='authoring' && runningSignal);
+        advance(soft+1);
+        assert.equal(runningSignal.aborted,false);
+        assert.equal(read().budget.softExceeded,true);
+        assert.equal(read().budget.remainingProductionMs,hard-soft-1);
+        advance(hard-soft-1);
+        const done=await settled(read);
+        assert.equal(done.stage,'timed_out');
+        assert.equal(done.cancelState,'confirmed_stopped');
+        assert.equal(done.budget.productionBudgetUsedMs,hard);
+        late.resolve(await json(ferry));
+        for(let i=0;i<100 && !(await events(job.id)).some(row=>row.event.kind==='late_artifact_ignored');i++) await delay(10);
+        const history=await events(job.id);
+        assert.ok(history.some(row=>row.event.kind==='late_artifact_ignored'));
+        assert.deepEqual(await offersFor(target),[]);
+        evidenceCases.push({profile,softMs:soft,hardMs:hard,usedMs:done.budget.productionBudgetUsedMs,
+          stopState:done.cancelState,offers:0,events:history.filter(row=>['soft_limit','hard_limit','stopped','late_artifact_ignored'].includes(row.event.kind))});
+      }
+      const target={worldId:crypto.randomUUID(),branchId:crypto.randomUUID()},late=Promise.withResolvers();
+      const scenario=setScenario(target,()=>late.promise,{stop:()=>({state:'unknown',providerSessionResumable:null})});
+      const running=await direct(target,'standard'),read=()=>api.journeyFor(target);
+      await waitFor(read,j=>j.productionStatus==='authoring' && scenario.turns===1);
+      const stopped=await api.cancelJourney({...target,jobId:running.id});
+      assert.equal(stopped.productionStatus,'stop_unknown');
+      assert.equal(stopped.cancelState,'unknown');
+      assert.equal(stopped.canResume,false);
+      advance(30_000);
+      assert.equal(read().budget.productionBudgetUsedMs,30_000);
+      late.resolve(await json(ferry));
+      assert.deepEqual(await offersFor(target),[]);
+
+      const ledger=newProductionBudget('large','content',2);
+      startProduction(ledger);
+      advance(300_000);
+      stageUnit(ledger,'unit-A','a'.repeat(64));
+      const next=nextUnitBudget(ledger);
+      startProduction(next);
+      advance(200_000);
+      assert.equal(ledger.settledUnits[0].productionMs,300_000);
+      assert.equal(productionUsed(next),500_000);
+      assert.equal(productionLeft(next),700_000);
+      await evidence('N04-N09-预算和取消.json',{scopes:evidenceCases,unknownStop:{state:stopped.cancelState,
+        chargedAfterMs:30_000,offers:0},units:{first:ledger.settledUnits[0],combinedMs:productionUsed(next),remainingMs:productionLeft(next)}});
+    });
+
+    await t.test('N05 确认暂停隔夜不扣余额，重启后验证依赖变化并保留完整旧稿',async t=>{
+      const advance=virtualClock(t),w=worldFixture(api), reviewing=Promise.withResolvers(), ack=Promise.withResolvers();
+      let reviews=0;
+      const scenario=setScenario(w.target,({request})=>openingDraft(request),{
+        review:signal=>{
+          if(++reviews!==1) return {issues:[]};
+          reviewing.resolve();
+          return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+        },stop:()=>ack.promise
+      });
+      await w.ask();
+      const reviewStatus=await waitFor(w.latest,j=>reviews>0 || terminal.has(j.stage));
+      assert.ok(reviews>0,JSON.stringify(reviewStatus.attempts));
+      await reviewing.promise;
+      const writing=w.latest();
+      const before=await state(writing.id);
+      assert.equal(before.production.checks.at(-1).id,'structure');
+      advance(200_000);
+      const stopping=api.pauseJourney({...w.target,jobId:writing.id});
+      assert.equal(w.latest().productionStatus,'suspend_requested');
+      advance(5_000);
+      ack.resolve({state:'confirmed_stopped',providerSessionResumable:false});
+      const stopped=await stopping;
+      assert.equal(stopped.stage,'suspended');
+      assert.equal(stopped.budget.productionBudgetUsedMs,205_000);
+      assert.equal(stopped.budget.remainingProductionMs,395_000);
+      const draft=before.production.checkpoint.artifact;
+      advance(86_400_000);
+      const restarted=await import('../src/server/journeys.mjs?restart-production-test');
+      await restarted.restoreJobs();
+      await w.pulse(restarted);
+      const read=()=>restarted.directorFor(w.target).latest;
+      assert.equal(read().budget.remainingProductionMs,395_000);
+      assert.equal(read().checkpoint.draftHash,draft.sha256);
+      const [id,asset]=assetVersions.entries().next().value;
+      assetVersions.set('fixture/changed-dependencies',asset);
+      try {
+        const resumed=await restarted.resumeJourney({...w.target,jobId:writing.id});
+        assert.equal(resumed.id,writing.id);
+        assert.equal(resumed.requestId,writing.requestId);
+        assert.equal(resumed.budget.remainingProductionMs,395_000);
+        const done=await settled(read);
+        assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+        await recorded(done.id);
+        const after=await state(done.id);
+        assert.equal(after.production.checkpoint.artifact.sha256,draft.sha256);
+        assert.notEqual(after.attempts[0].token,after.attempts[1].token);
+        assert.equal(after.attempts[1].kind,'revalidate');
+        assert.equal(scenario.turns,1);
+        assert.equal(after.production.pausedMs,86_400_000);
+        assert.ok((await events(done.id)).some(row=>row.event.kind==='checks_revoked' && row.event.changed.includes('assetsHash')));
+        assert.notEqual(before.production.checkpoint.dependencies.assetsHash,after.production.checkpoint.dependencies.assetsHash);
+        assert.equal(assetVersions.get(id),asset);
+        await evidence('N05-暂停重启时钟.json',{requestId:done.requestId,jobId:done.id,
+          oldDraftHash:draft.sha256,newDraftHash:after.production.checkpoint.artifact.sha256,
+          stoppedBudget:stopped.budget,resumedBudget:resumed.budget,pausedMs:after.production.pausedMs,
+          oldAttempt:before.attempts[0].token,newAttempt:after.attempts[1].token,
+          oldDependencies:before.production.checkpoint.dependencies,newDependencies:after.production.checkpoint.dependencies,
+          events:(await events(done.id)).filter(row=>['suspend_requested','stopped','resumed','checks_revoked'].includes(row.event.kind))});
+      } finally {assetVersions.delete('fixture/changed-dependencies');}
+    });
+  } finally {
+    scenarios.clear();
+    await delay(80);
+    await rm(root,{recursive:true,force:true});
+  }
+});

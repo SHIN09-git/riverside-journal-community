@@ -1,0 +1,515 @@
+{
+  "id": "river/north-fair/court",
+  "name": "北方集市",
+  "english": "NORTHBANK FAIR",
+  "note": "中央石井旁是禾青的粮摊，青叶草也按株收。沿石板街往南回北路。",
+  "seed": 313,
+  "width": 34,
+  "height": 21,
+  "terrain": [
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwbbbbbbbbwwwwwwwwwwwwwww",
+    "wwwwwsssssssssssssssssssssswwwwwww",
+    "sssssggggggggggggggggggggggsssssss",
+    "gggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggccccggggggggggggggg",
+    "ggpppppppppppppccccpppppppppppppgg",
+    "gggggccccccccccccccccccccccccggggg",
+    "gggggccccccccccccccccccccccccggggg",
+    "gggggccccccccccccccccccccccccggggg",
+    "gggggccccccccccccccccccccccccggggg",
+    "gggggccccccccccccccccccccccccggggg",
+    "gggggccccccccccccccccccccccccggggg",
+    "gggggccccccccccccccccccccccccggggg",
+    "gggggccccccccccccccccccccccccggggg",
+    "gggggccccccccccccccccccccccccggggg",
+    "gggggccccccccccccccccccccccccggggg",
+    "ggggggpppppppppccccppppppppggggggg",
+    "gggggggggggggggccccggggggggggggggg",
+    "gggggggggggggggccccggggggggggggggg",
+    "gggggggggggggggccccggggggggggggggg"
+  ],
+  "blocked": [
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000",
+    "0000000000000000000000000000000000"
+  ],
+  "spawn": {
+    "x": 16,
+    "y": 18
+  },
+  "exits": [
+    {
+      "id": "river/north-fair/south-gate",
+      "x": 16,
+      "y": 20,
+      "direction": "down"
+    }
+  ],
+  "props": [
+    {
+      "kind": "lodge",
+      "x": 6,
+      "y": 6,
+      "variant": 1
+    },
+    {
+      "kind": "cottage",
+      "x": 27,
+      "y": 6,
+      "variant": 0
+    },
+    {
+      "kind": "well",
+      "x": 17,
+      "y": 11,
+      "variant": 0
+    },
+    {
+      "kind": "stall",
+      "x": 8,
+      "y": 10,
+      "variant": 1
+    },
+    {
+      "kind": "stall",
+      "x": 24,
+      "y": 10,
+      "variant": 0
+    },
+    {
+      "kind": "stall",
+      "x": 8,
+      "y": 15,
+      "variant": 2
+    },
+    {
+      "kind": "stall",
+      "x": 24,
+      "y": 15,
+      "variant": 3
+    },
+    {
+      "kind": "crate",
+      "x": 6,
+      "y": 11,
+      "variant": 0
+    },
+    {
+      "kind": "barrel",
+      "x": 10,
+      "y": 10,
+      "variant": 0
+    },
+    {
+      "kind": "crate",
+      "x": 26,
+      "y": 9,
+      "variant": 0
+    },
+    {
+      "kind": "garden",
+      "x": 4,
+      "y": 13,
+      "variant": 0
+    },
+    {
+      "kind": "garden",
+      "x": 29,
+      "y": 13,
+      "variant": 0
+    },
+    {
+      "kind": "barrel",
+      "x": 6,
+      "y": 15,
+      "variant": 0
+    },
+    {
+      "kind": "crate",
+      "x": 26,
+      "y": 15,
+      "variant": 0
+    },
+    {
+      "kind": "barrel",
+      "x": 12,
+      "y": 3,
+      "variant": 0
+    },
+    {
+      "kind": "crate",
+      "x": 14,
+      "y": 3,
+      "variant": 0
+    },
+    {
+      "kind": "dock",
+      "x": 16,
+      "y": 2,
+      "variant": 0
+    },
+    {
+      "kind": "boat",
+      "x": 20,
+      "y": 2,
+      "variant": 0
+    },
+    {
+      "kind": "log",
+      "x": 30,
+      "y": 16,
+      "variant": 0
+    },
+    {
+      "kind": "ruin",
+      "x": 16,
+      "y": 20,
+      "variant": 2
+    },
+    {
+      "kind": "oak",
+      "x": 1,
+      "y": 5,
+      "variant": 2
+    },
+    {
+      "kind": "oak",
+      "x": 2,
+      "y": 8,
+      "variant": 2
+    },
+    {
+      "kind": "oak",
+      "x": 1,
+      "y": 13,
+      "variant": 2
+    },
+    {
+      "kind": "oak",
+      "x": 3,
+      "y": 17,
+      "variant": 0
+    },
+    {
+      "kind": "oak",
+      "x": 6,
+      "y": 19,
+      "variant": 1
+    },
+    {
+      "kind": "oak",
+      "x": 9,
+      "y": 20,
+      "variant": 1
+    },
+    {
+      "kind": "oak",
+      "x": 12,
+      "y": 20,
+      "variant": 0
+    },
+    {
+      "kind": "oak",
+      "x": 22,
+      "y": 20,
+      "variant": 2
+    },
+    {
+      "kind": "oak",
+      "x": 27,
+      "y": 19,
+      "variant": 2
+    },
+    {
+      "kind": "oak",
+      "x": 31,
+      "y": 19,
+      "variant": 2
+    },
+    {
+      "kind": "oak",
+      "x": 32,
+      "y": 15,
+      "variant": 3
+    },
+    {
+      "kind": "oak",
+      "x": 31,
+      "y": 10,
+      "variant": 1
+    },
+    {
+      "kind": "oak",
+      "x": 33,
+      "y": 6,
+      "variant": 3
+    },
+    {
+      "kind": "oak",
+      "x": 22,
+      "y": 5,
+      "variant": 3
+    },
+    {
+      "kind": "oak",
+      "x": 10,
+      "y": 4,
+      "variant": 2
+    },
+    {
+      "kind": "pine",
+      "x": 0,
+      "y": 8,
+      "variant": 0
+    },
+    {
+      "kind": "pine",
+      "x": 2,
+      "y": 11,
+      "variant": 1
+    },
+    {
+      "kind": "pine",
+      "x": 1,
+      "y": 17,
+      "variant": 2
+    },
+    {
+      "kind": "pine",
+      "x": 4,
+      "y": 20,
+      "variant": 0
+    },
+    {
+      "kind": "pine",
+      "x": 25,
+      "y": 20,
+      "variant": 1
+    },
+    {
+      "kind": "pine",
+      "x": 29,
+      "y": 20,
+      "variant": 1
+    },
+    {
+      "kind": "pine",
+      "x": 33,
+      "y": 18,
+      "variant": 3
+    },
+    {
+      "kind": "pine",
+      "x": 32,
+      "y": 12,
+      "variant": 0
+    },
+    {
+      "kind": "pine",
+      "x": 32,
+      "y": 8,
+      "variant": 0
+    },
+    {
+      "kind": "pine",
+      "x": 32,
+      "y": 4,
+      "variant": 0
+    },
+    {
+      "kind": "pine",
+      "x": 1,
+      "y": 4,
+      "variant": 1
+    },
+    {
+      "kind": "pine",
+      "x": 21,
+      "y": 4,
+      "variant": 1
+    },
+    {
+      "kind": "fence",
+      "x": 10,
+      "y": 17,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 11,
+      "y": 17,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 12,
+      "y": 17,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 13,
+      "y": 17,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 20,
+      "y": 17,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 21,
+      "y": 17,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 22,
+      "y": 17,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 23,
+      "y": 17,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 4,
+      "y": 4,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 5,
+      "y": 4,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 7,
+      "y": 4,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 8,
+      "y": 4,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 24,
+      "y": 4,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 25,
+      "y": 4,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 29,
+      "y": 4,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 30,
+      "y": 4,
+      "variant": 0
+    }
+  ],
+  "places": [
+    {
+      "id": "river/north-fair/weigher",
+      "kind": "merchant",
+      "name": "秤娘禾青",
+      "x": 23,
+      "y": 10,
+      "text": "“今日第一锅茶刚烧开。粮袋放左边，草药放右边，我来上秤。”",
+      "byOutcome": {
+        "donated": "“你就是给渡口捐粮的旅人吧？桑婆婆捎话说，那锅粥人人都分到了。要卖草药的话，把篓子放到秤上来。”",
+        "sold": "“陶叔送来的那批补给刚卸下车，麻袋口还扎着河岸镇的绳结。你这趟又带了什么来？”",
+        "kept": "“出远门，给自己留些粮食是正经事。看看还缺什么，摊上按牌价买卖。”"
+      }
+    },
+    {
+      "id": "river/north-fair/board",
+      "kind": "sign",
+      "name": "石井货牌",
+      "x": 15,
+      "y": 10,
+      "text": "货牌上用粉笔写着：粮食收 2 金币、售 4 金币，草药收 3 金币、售 6 金币。南街通回旧驿门。"
+    },
+    {
+      "id": "river/north-fair/dock-note",
+      "kind": "sign",
+      "name": "渡船船期",
+      "x": 13,
+      "y": 4,
+      "text": "今日的粮船已靠岸。船夫把空麻袋晾在木桩上，等南风吹干了再回镇。"
+    },
+    {
+      "id": "river/north-fair/mint",
+      "kind": "herb",
+      "name": "河畔青叶草",
+      "x": 28,
+      "y": 16
+    },
+    {
+      "id": "river/north-fair/boatman",
+      "kind": "speaker",
+      "appearance": "ferryman",
+      "name": "船工陆九",
+      "x": 11,
+      "y": 5,
+      "text": "“上游的浅滩退了水，今早第一条船才敢贴岸。这排灯是我和禾青穿的，南边来的客人远远就能认出集市。”"
+    },
+    {
+      "id": "river/north-fair/dyer",
+      "kind": "speaker",
+      "appearance": "elder",
+      "name": "染布人岑婶",
+      "x": 23,
+      "y": 15,
+      "text": "“看看这条水青色的布。早上蘸过河水，等风吹透，明天才好收卷。”"
+    }
+  ],
+  "decorations": [
+    {
+      "asset": "assets/lantern-line.png",
+      "x": 16,
+      "y": 6
+    },
+    {
+      "asset": "assets/lantern-line.png",
+      "x": 16,
+      "y": 16
+    }
+  ]
+}

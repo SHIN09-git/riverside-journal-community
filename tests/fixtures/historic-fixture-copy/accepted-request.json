@@ -1,0 +1,413 @@
+{
+  "target": {
+    "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+    "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b"
+  },
+  "quest": "available",
+  "donated": 0,
+  "story": {
+    "origin": "whitebriar",
+    "place": "断旗关",
+    "speaker": "出关",
+    "detail": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+    "choice": "custom"
+  },
+  "activity": {
+    "world": {
+      "availableActivities": [
+        {
+          "id": "seed/white/chapter",
+          "title": "出村前再说两句",
+          "action": "听伊芙说完，收好第一站的路引。"
+        }
+      ],
+      "chapter": {
+        "rootEventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+        "intentEventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+        "goal": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+        "kind": "opening",
+        "anchorId": "seed/white/gate",
+        "sourceRegion": "banner-pass",
+        "profile": "standard",
+        "paused": false,
+        "regions": []
+      },
+      "frontier": {
+        "destination": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+        "sword": false,
+        "medicine": "undecided",
+        "used": false,
+        "inscription": false,
+        "seal": false,
+        "passport": false
+      },
+      "promises": [],
+      "localEvidence": [],
+      "region": "whitebriar",
+      "seq": 2,
+      "people": [
+        {
+          "appearanceId": "mara",
+          "occupation": "河谷居民",
+          "want": "尚未说起自己的打算。",
+          "knowledge": "尚无现场证词。",
+          "voice": "按已有的现场台词交谈。",
+          "relationships": [],
+          "entityId": "seed/white/mara",
+          "name": "旅店掌柜玛菈",
+          "homeRegion": "whitebriar",
+          "currentRegion": "whitebriar",
+          "movable": false,
+          "capabilities": [
+            "交谈"
+          ],
+          "witnessed": []
+        },
+        {
+          "appearanceId": "ivy",
+          "occupation": "河谷居民",
+          "want": "尚未说起自己的打算。",
+          "knowledge": "尚无现场证词。",
+          "voice": "按已有的现场台词交谈。",
+          "relationships": [],
+          "entityId": "seed/white/ivy",
+          "name": "引路人伊芙",
+          "homeRegion": "whitebriar",
+          "currentRegion": "whitebriar",
+          "movable": false,
+          "capabilities": [
+            "交谈"
+          ],
+          "witnessed": [
+            "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+          ]
+        },
+        {
+          "appearanceId": "rowan",
+          "occupation": "河谷居民",
+          "want": "尚未说起自己的打算。",
+          "knowledge": "尚无现场证词。",
+          "voice": "按已有的现场台词交谈。",
+          "relationships": [],
+          "entityId": "seed/white/rowan",
+          "name": "守卫洛安",
+          "homeRegion": "whitebriar",
+          "currentRegion": "whitebriar",
+          "movable": false,
+          "capabilities": [
+            "交谈"
+          ],
+          "witnessed": []
+        }
+      ],
+      "work": [],
+      "ports": [],
+      "roads": [
+        {
+          "id": "seed/link/whitebriar-banner-pass",
+          "from": "whitebriar",
+          "to": "banner-pass",
+          "bidirectional": true,
+          "open": true,
+          "name": "木桥驿道",
+          "sourceHash": "seed"
+        }
+      ],
+      "areas": [
+        {
+          "id": "whitebriar",
+          "name": "木桥村",
+          "actions": [
+            "enter"
+          ],
+          "crops": []
+        },
+        {
+          "id": "banner-pass",
+          "name": "断旗关",
+          "actions": [
+            "enter"
+          ],
+          "crops": []
+        }
+      ],
+      "encounters": [],
+      "places": [
+        {
+          "id": "seed/white/gate",
+          "region": "banner-pass",
+          "area": "断旗关",
+          "name": "出关",
+          "kind": "sign"
+        },
+        {
+          "id": "seed/white/mara",
+          "region": "whitebriar",
+          "area": "木桥村",
+          "name": "旅店掌柜玛菈",
+          "kind": "speaker"
+        },
+        {
+          "id": "seed/white/ivy",
+          "region": "whitebriar",
+          "area": "木桥村",
+          "name": "引路人伊芙",
+          "kind": "speaker"
+        },
+        {
+          "id": "seed/white/rowan",
+          "region": "whitebriar",
+          "area": "木桥村",
+          "name": "守卫洛安",
+          "kind": "speaker"
+        },
+        {
+          "id": "seed/white/bread-sack",
+          "region": "whitebriar",
+          "area": "木桥村",
+          "name": "落在路边的面包袋",
+          "kind": "sign"
+        },
+        {
+          "id": "seed/white/rope-trace",
+          "region": "whitebriar",
+          "area": "木桥村",
+          "name": "瞭望楼下的旧绳",
+          "kind": "sign"
+        },
+        {
+          "id": "seed/white/wagon",
+          "region": "whitebriar",
+          "area": "木桥村",
+          "name": "商队马车",
+          "kind": "sign"
+        },
+        {
+          "id": "seed/white/inscription",
+          "region": "banner-pass",
+          "area": "断旗关",
+          "name": "残破的军令碑",
+          "kind": "sign"
+        },
+        {
+          "id": "seed/white/seal",
+          "region": "banner-pass",
+          "area": "断旗关",
+          "name": "墙脚的小匣",
+          "kind": "sign"
+        },
+        {
+          "id": "seed/white/bell-rope",
+          "region": "banner-pass",
+          "area": "断旗关",
+          "name": "侧墙上的铃绳",
+          "kind": "sign"
+        }
+      ],
+      "resources": {
+        "grain": 0,
+        "herb": 0,
+        "gold": 5
+      },
+      "memories": [],
+      "ongoing": []
+    },
+    "observedAt": 1796487124227,
+    "region": "木桥村",
+    "evidence": [
+      {
+        "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+        "kind": "quest",
+        "action": "intent_expressed",
+        "text": "去旧哨所找没回来的送粮人，先看看他走过的路。"
+      }
+    ],
+    "clues": [
+      {
+        "kind": "quest",
+        "text": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+        "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+      }
+    ],
+    "trigger": {
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+      "kind": "quest",
+      "action": "intent_expressed",
+      "text": "去旧哨所找没回来的送粮人，先看看他走过的路。"
+    },
+    "causalEvents": [
+      {
+        "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+        "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+        "schemaVersion": 2,
+        "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+        "eventSeq": 2,
+        "gameTick": 0,
+        "recordedAt": 1796487124207,
+        "actorId": "player",
+        "targetIds": [
+          "seed/white/ivy"
+        ],
+        "origin": "player",
+        "causeEventIds": [],
+        "factsChanged": [
+          "whitebriar.interview.draft.step",
+          "whitebriar.interview.draft.words",
+          "whitebriar.interview.draft.previous.step",
+          "whitebriar.interview.draft.previous.interest",
+          "whitebriar.interview.farewell",
+          "whitebriar.destination.words",
+          "whitebriar.destination.eventId",
+          "intentEvents.seed/white/ivy",
+          "intentEvents.journey/goal",
+          "chapters"
+        ],
+        "category": "quest",
+        "text": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+        "kind": "intent_expressed",
+        "payload": {
+          "words": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+          "inputSource": "suggested",
+          "chapter": {
+            "rootEventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+            "anchorId": "seed/white/gate",
+            "sourceRegion": "banner-pass",
+            "kind": "opening",
+            "profile": "standard"
+          }
+        }
+      }
+    ]
+  },
+  "previous": [],
+  "recentPlay": [],
+  "number": 1,
+  "topicEventIds": [
+    "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+  ],
+  "responseEventIds": [
+    "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+  ],
+  "mergedEventIds": [],
+  "skippedEventIds": [],
+  "causeEventIds": [
+    "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+  ],
+  "consideredEventIds": [
+    "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+  ],
+  "snapshotStateRevision": 11,
+  "basedOnEventSeq": 2,
+  "planningFacts": {
+    "target": {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b"
+    },
+    "intents": {
+      "seed/white/ivy": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+      "journey/goal": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+    },
+    "locations": {
+      "seed/white/mara": "whitebriar",
+      "seed/white/ivy": "whitebriar",
+      "seed/white/rowan": "whitebriar",
+      "seed/white/bread-sack": "whitebriar",
+      "seed/white/rope-trace": "whitebriar",
+      "seed/white/wagon": "whitebriar",
+      "seed/white/inscription": "banner-pass",
+      "seed/white/seal": "banner-pass",
+      "seed/white/gate": "banner-pass",
+      "seed/white/bell-rope": "banner-pass"
+    },
+    "packages": {},
+    "choices": {},
+    "resources": {
+      "herb": 0,
+      "grain": 0,
+      "gold": 5
+    },
+    "declined": [],
+    "capabilities": [
+      "map/v1",
+      "episode/v1",
+      "market/v1",
+      "interaction/v1",
+      "field-work/v1",
+      "field-work/v2",
+      "route-choice/v1",
+      "site-fixtures/v1",
+      "site-fixtures/v2",
+      "choice-actions/v1"
+    ],
+    "supplies": "available",
+    "connections": {
+      "seed/link/whitebriar-banner-pass": true
+    },
+    "freePorts": [],
+    "work": [],
+    "encounters": {
+      "whitebriar": [],
+      "banner-pass": []
+    }
+  },
+  "experiences": [],
+  "publicOpportunities": [],
+  "relatedHistory": [],
+  "triggerEventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+  "writingScope": {
+    "availableAction": "听伊芙说完，收好第一站的路引。",
+    "availableActivities": [
+      {
+        "id": "seed/white/chapter",
+        "title": "出村前再说两句",
+        "action": "听伊芙说完，收好第一站的路引。"
+      }
+    ],
+    "estimatedMs": [
+      30000,
+      150000
+    ],
+    "estimateSource": "设计参考，未经真人标定",
+    "slowerSampleMs": null,
+    "compact": false
+  },
+  "journey": {
+    "kind": "opening",
+    "rootEventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+    "intentEventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+    "goal": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+    "anchorId": "seed/white/gate",
+    "sourceRegion": "banner-pass",
+    "depth": 1
+  },
+  "profile": "standard",
+  "supplyClass": "prepared",
+  "intentRevision": 2,
+  "chainDepth": 1,
+  "chainRoot": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+  "attemptAllowance": 2,
+  "continuationBudget": {
+    "remainingParts": 3,
+    "remainingAttempts": 7,
+    "currentAttempts": 2,
+    "due": []
+  },
+  "storylinePlay": [],
+  "planPredicates": [
+    {
+      "kind": "intent",
+      "actorId": "journey/goal",
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+    },
+    {
+      "kind": "intent",
+      "actorId": "seed/white/ivy",
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+    }
+  ],
+  "productionScope": {
+    "profile": "standard",
+    "plannedUnits": 1,
+    "goal": "去旧哨所找没回来的送粮人，先看看他走过的路。"
+  }
+}

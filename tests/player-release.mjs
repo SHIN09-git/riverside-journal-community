@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {readFile,writeFile,mkdir,mkdtemp,readdir,rm} from 'node:fs/promises';
+import path from 'node:path';
+import {tmpdir} from 'node:os';
+import {createServer} from 'node:net';
+import {once} from 'node:events';
+import {setTimeout as wait} from 'node:timers/promises';
+import {pathToFileURL} from 'node:url';
+import {chromium} from 'playwright-core';
+import {enterGame,clickTile} from './game-input.mjs';
+if (!process.argv[2]) throw Error('用法：node tests/player-release.mjs <玩家包解压后的游戏目录>');
+const root=path.resolve(process.argv[2]);
+const frozen=JSON.parse(await readFile(new URL('../build/build.json',import.meta.url),'utf8'));
+const {authorRuntimeRevision}=await import('../scripts/build.mjs');
+await mkdir('output',{recursive:true});
+const socket=createServer();socket.listen(0,'127.0.0.1');await once(socket,'listening');
+const port=socket.address().port;await new Promise(r=>socket.close(r));
+const runtime=await mkdtemp(path.join(tmpdir(),'riverside-player-share-'));
+const host=spawn(process.execPath,['src/server/start.mjs'],{cwd:root,windowsHide:true,env:{...process.env,
+  RIVERSIDE_AGENT:'mock',RIVERSIDE_AUTONOMY:'on',RIVERSIDE_RUNTIME_DIR:runtime,RIVERSIDE_PORT:String(port),RIVERSIDE_MOCK_MS:'500'}});
+const stopped=once(host,'exit');
+host.stdout.resume();
+host.stderr.on('data',s=>process.stderr.write(s));
+const base='http://127.0.0.1:'+port;
+let browser;
+async function until(f,why,ms=30000){const end=Date.now()+ms;while(Date.now()<end){const v=await f();if(v)return v;await wait(175)}throw Error(why)}
+try{
+ const health=await until(()=>fetch(base+'/api/health').then(r=>r.ok && r.json()).catch(()=>false),'无法加载游戏');
+ assert.equal(health.buildId,frozen.buildId);assert.equal(health.authorRuntimeRevision,await authorRuntimeRevision());
+ try{browser=await chromium.launch({headless:true})}catch{browser=await chromium.launch({channel:'msedge',headless:true})}
+ const page=await browser.newPage({viewport:{width:1280,height:720},permissions:['clipboard-write']});const errors=[];
+ page.on('pageerror',err=>errors.push(err.message));
+ page.on('response',r=>{if(r.url().startsWith(base) && r.status()>=400) errors.push(r.status()+' '+new URL(r.url()).pathname);});
+ await page.goto(pathToFileURL(path.join(root,'开始游玩.html')).href);
+ const prompt=await page.locator('#prompt').inputValue();assert.ok(prompt.includes('PLAY.md') && prompt.includes(path.basename(root)));
+ await page.locator('#copy').click();await until(()=>page.locator('#status').innerText(),'没有复制反馈',6500);
+ await page.goto(base);await enterGame(page);
+ await page.screenshot({path:'output/public-village.png'});
+ await clickTile(page,14,10);await page.locator('[data-act="opening:interest:music"]').click();await page.locator('[data-act="opening:detail:0"]').click();
+ await page.locator('[data-act="opening:confirm"]').click();await page.getByRole('button',{name:'收好路引',exact:true}).click();
+ const job=await until(async()=>{
+   const ids=await readdir(path.join(runtime,'journeys'),{withFileTypes:true});
+   for(const d of ids.filter(i=>i.isDirectory())) {
+    const j=await readFile(path.join(runtime,'journeys',d.name,'state.json'),'utf8').then(JSON.parse).catch(()=>null);
+    if(j?.stage==='failed')throw Error(JSON.stringify(j.attempts.map(a=>a.error)));
+    if(j?.stage==='published')return j;
+   }
+ },'模拟作者未发布首站');
+ const info=await fetch(base+'/api/music/village',{method:'HEAD'});assert.equal(info.status,204);
+ assert.equal(errors.length,0);
+ const result={buildId:health.buildId,authorRuntimeRevision:health.authorRuntimeRevision,entryCopy:true,
+   route:job.request.journey.goal,stage:job.stage,hash:job.hash,privateMusic:info.status,errors,externalModelCalls:0};
+ await writeFile('output/public-player-smoke.json',JSON.stringify(result,null,2));console.log(result);
+}finally{
+ await browser?.close();
+ host.kill();await stopped;
+ await rm(runtime,{recursive:true,force:true,maxRetries:5,retryDelay:150});
+}

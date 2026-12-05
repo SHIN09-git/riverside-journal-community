@@ -1,0 +1,263 @@
+{
+  "mode": "codex",
+  "buildId": "riverside-m3-e926dfc84092f850",
+  "worldId": "f6bc79c6-1ee0-488c-a212-10578a035c8f",
+  "branchId": "864b612e-7fcc-4e25-b745-49a2516454c2",
+  "viewport": {
+    "width": 1280,
+    "height": 900
+  },
+  "jobId": "1b7228cd-fe4e-486f-9434-c6f9aacceab0",
+  "hash": "7b59d7d0a69882cf4212e2e46983b56bbc27034c7f1e72939430485e5b652e8a",
+  "cause": {
+    "worldId": "f6bc79c6-1ee0-488c-a212-10578a035c8f",
+    "branchId": "864b612e-7fcc-4e25-b745-49a2516454c2",
+    "schemaVersion": 2,
+    "eventId": "864b612e-7fcc-4e25-b745-49a2516454c2:2",
+    "eventSeq": 2,
+    "gameTick": 0,
+    "actorId": "player",
+    "targetIds": [
+      "seed/town/elder"
+    ],
+    "origin": "player",
+    "causeEventIds": [],
+    "factsChanged": [
+      "quest.stage",
+      "elderLead.words",
+      "intentEvents.seed/town/elder"
+    ],
+    "category": "quest",
+    "text": "我想沿井岸去看双闸水渠，亲手调进闸和排闸的开度，看上下游水位随时间变化，走过退水后露出的石阶。",
+    "kind": "intent_expressed",
+    "payload": {
+      "words": "我想沿井岸去看双闸水渠，亲手调进闸和排闸的开度，看上下游水位随时间变化，走过退水后露出的石阶。"
+    }
+  },
+  "words": "我想沿井岸去看双闸水渠，亲手调进闸和排闸的开度，看上下游水位随时间变化，走过退水后露出的石阶。",
+  "model": "gpt-6.1-terra",
+  "states": [
+    {
+      "operation": "inlet",
+      "value": 4,
+      "tick": 0,
+      "state": {
+        "inlet": 4,
+        "outlet": 2,
+        "upper": 20,
+        "lower": 20
+      },
+      "land": {},
+      "revision": 1
+    },
+    {
+      "operation": "outlet",
+      "value": 0,
+      "tick": 0,
+      "state": {
+        "inlet": 4,
+        "outlet": 0,
+        "upper": 20,
+        "lower": 20
+      },
+      "land": {},
+      "revision": 2
+    },
+    {
+      "sequence": "蓄水",
+      "tick": 1,
+      "state": {
+        "inlet": 4,
+        "outlet": 0,
+        "upper": 18,
+        "lower": 23
+      },
+      "land": {},
+      "ui": {
+        "status": "石阶被水淹没",
+        "trend": "上游下降，下游上涨",
+        "risk": "留意水位变化",
+        "meters": [
+          {
+            "key": "upper",
+            "label": "上游水位",
+            "value": 18,
+            "min": 0,
+            "max": 40
+          },
+          {
+            "key": "lower",
+            "label": "下游水位",
+            "value": 23,
+            "min": 0,
+            "max": 40
+          }
+        ]
+      },
+      "walkable": false
+    },
+    {
+      "operation": "inlet",
+      "value": 0,
+      "tick": 1,
+      "state": {
+        "inlet": 0,
+        "outlet": 0,
+        "upper": 18,
+        "lower": 23
+      },
+      "land": {},
+      "revision": 4
+    },
+    {
+      "operation": "outlet",
+      "value": 4,
+      "tick": 1,
+      "state": {
+        "inlet": 0,
+        "outlet": 4,
+        "upper": 18,
+        "lower": 23
+      },
+      "land": {},
+      "revision": 5
+    },
+    {
+      "sequence": "排水",
+      "tick": 4,
+      "state": {
+        "inlet": 0,
+        "outlet": 4,
+        "upper": 24,
+        "lower": 8
+      },
+      "land": {
+        "steps": "s"
+      },
+      "ui": {
+        "status": "石阶露出，可以通行",
+        "trend": "上游上涨，下游下降",
+        "risk": "留意水位变化",
+        "meters": [
+          {
+            "key": "upper",
+            "label": "上游水位",
+            "value": 24,
+            "min": 0,
+            "max": 40
+          },
+          {
+            "key": "lower",
+            "label": "下游水位",
+            "value": 8,
+            "min": 0,
+            "max": 40
+          }
+        ]
+      },
+      "walkable": true
+    }
+  ],
+  "samePageBeforeReload": true,
+  "reloadFromCache": true,
+  "gameTickBeforeReload": 5,
+  "gameTickAfterReload": 5,
+  "finalModule": {
+    "contentHash": "7b59d7d0a69882cf4212e2e46983b56bbc27034c7f1e72939430485e5b652e8a",
+    "codeHash": "3cca332cace311f2fb0f5d95a2f58085a369a2b0223178a22a0a2054a838e2b4",
+    "stateSchemaVersion": 1,
+    "revision": 9,
+    "lastAppliedGameTick": 5,
+    "state": {
+      "inlet": 0,
+      "outlet": 4,
+      "upper": 26,
+      "lower": 3
+    },
+    "land": {
+      "steps": "s"
+    },
+    "roads": {},
+    "chest": {
+      "grain": 0,
+      "herb": 0
+    },
+    "facts": {},
+    "receipts": {
+      "1805e73e-5416-412d-81e3-8c20ba6b885f": {
+        "action": {
+          "kind": "interact",
+          "targetId": "inlet",
+          "value": 4
+        },
+        "tick": 0,
+        "revision": 1,
+        "text": "石阶被水淹没"
+      },
+      "69fc61c2-a32b-4243-b291-d97aad954700": {
+        "action": {
+          "kind": "interact",
+          "targetId": "outlet",
+          "value": 0
+        },
+        "tick": 0,
+        "revision": 2,
+        "text": "石阶被水淹没"
+      },
+      "d881a5ff-e73d-4330-992a-30eceec99014": {
+        "action": {
+          "kind": "interact",
+          "targetId": "inlet",
+          "value": 0
+        },
+        "tick": 1,
+        "revision": 4,
+        "text": "石阶被水淹没"
+      },
+      "a3cdc097-e1eb-4da2-a7f1-f2ebc23edece": {
+        "action": {
+          "kind": "interact",
+          "targetId": "outlet",
+          "value": 4
+        },
+        "tick": 1,
+        "revision": 5,
+        "text": "石阶被水淹没"
+      }
+    },
+    "lastAdjustment": "864b612e-7fcc-4e25-b745-49a2516454c2:12",
+    "crossed": {
+      "steps": "864b612e-7fcc-4e25-b745-49a2516454c2:14"
+    },
+    "ui": {
+      "status": "石阶露出，可以通行",
+      "trend": "上游上涨，下游下降",
+      "risk": "留意水位变化",
+      "meters": [
+        {
+          "key": "upper",
+          "label": "上游水位",
+          "value": 26,
+          "min": 0,
+          "max": 40
+        },
+        {
+          "key": "lower",
+          "label": "下游水位",
+          "value": 3,
+          "min": 0,
+          "max": 40
+        }
+      ]
+    }
+  },
+  "controlError": "所交用例的 lower 应为 10，算得 20。",
+  "baseScripts": {
+    "index-BUyaCSyR.js": "35f3ead171ecf6894da671cb9bc28f0cce49c3d1c98b3cd8e817025b05780c5b",
+    "market-worker-CfVPFFz2.js": "120c4afb074d32a8ffb1b1a747dd21a2419b489611f5af97cce9b829d9798b72",
+    "mechanic-worker-xe7lo-VN.js": "620e214ad19c60d0a64de096ca07a8fe6df433cac3541b6c3953b0c5aa2d3ec3",
+    "module-ES6BEMUI-DtDrHF3o.js": "1a6e49c7b5625f92c631a65e586bb8966add788c169a230476a4b8fc6c01f754",
+    "phaser-DFK5Ua9d.js": "f9025c1a29bc3ae097dd886ce07717b297466da1ce8f032c8294252ce6cf5cdb"
+  },
+  "errors": []
+}

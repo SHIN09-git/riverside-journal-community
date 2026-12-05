@@ -1,0 +1,10 @@
+{
+  "issues": [
+    {
+      "path": "episode.site.people[2].text",
+      "kind": "fixture_conflict",
+      "quote": "围棚的外闩扣在槽里",
+      "fix": "成功拨闩后，固定描述和名称“扣着的棚门”仍称门闩扣着，与打开状态冲突。将名称和说明改为不预设状态的文字，或按门闩状态切换。"
+    }
+  ]
+}

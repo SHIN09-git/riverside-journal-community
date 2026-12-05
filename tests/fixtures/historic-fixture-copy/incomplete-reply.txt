@@ -1,0 +1,398 @@
+{
+  "proposal": {
+    "kind": "episode",
+    "causes": [
+      "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+    ],
+    "reads": [
+      {
+        "kind": "intent",
+        "actorId": "journey/goal",
+        "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+      },
+      {
+        "kind": "intent",
+        "actorId": "seed/white/ivy",
+        "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+      },
+      {
+        "kind": "entity-at",
+        "entityId": "seed/white/ivy",
+        "regionId": "whitebriar"
+      },
+      {
+        "kind": "entity-at",
+        "entityId": "seed/white/rowan",
+        "regionId": "whitebriar"
+      },
+      {
+        "kind": "connection",
+        "connectionId": "seed/link/whitebriar-banner-pass",
+        "open": true
+      }
+    ],
+    "content": {
+      "name": "旧哨所的外闩",
+      "english": "The Outpost Latch",
+      "arrival": "走木桥驿道到断旗关，从“出关”进入旧哨所路。入路后先看看车辙，再往北面的围棚找人。",
+      "basisIndex": 0,
+      "possibility": "旧路上也许留有可核对的行踪；找到人后，再决定如何帮忙。",
+      "episode": {
+        "playContract": {
+          "purpose": "objective",
+          "intentEventRefs": [
+            "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+          ],
+          "localGoal": "沿旧哨所路查找送粮人，设法让被困的人脱身。",
+          "promises": [],
+          "factsUsed": [
+            "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+          ],
+          "settlements": [],
+          "chapterEnds": [
+            {
+              "nodeId": "carrier-talk",
+              "choiceIndex": 0,
+              "state": "completed",
+              "nextGoals": [
+                {
+                  "words": "从断旗关的出关处再去查看旧哨所旁的粮车。",
+                  "anchorId": "seed/white/gate"
+                },
+                {
+                  "words": "回木桥村问守卫洛安，未交的粮该如何处理。",
+                  "anchorId": "seed/white/rowan"
+                }
+              ]
+            },
+            {
+              "nodeId": "cargo-talk",
+              "choiceIndex": 0,
+              "state": "completed",
+              "nextGoals": [
+                {
+                  "words": "从断旗关的出关处再去查看旧哨所旁的粮车。",
+                  "anchorId": "seed/white/gate"
+                },
+                {
+                  "words": "回木桥村问守卫洛安，未交的粮该如何处理。",
+                  "anchorId": "seed/white/rowan"
+                }
+              ]
+            }
+          ]
+        },
+        "route": null,
+        "changes": [
+          {
+            "node": "track",
+            "option": 0,
+            "kind": "evidence",
+            "key": "road-ruts",
+            "at": "local/ruts",
+            "text": "旧哨所路上的车辙从南面延至石旁的粮车，辙边散着几粒麦。"
+          },
+          {
+            "node": "cart-note",
+            "option": 0,
+            "kind": "evidence",
+            "key": "wagon-slip",
+            "at": "local/cart",
+            "text": "车沿折纸记着送粮人阿禾、目的地旧哨所；签收栏空着。"
+          }
+        ],
+        "choiceContract": "choice-actions/v1",
+        "anchor": "seed/white/gate",
+        "site": {
+          "width": 18,
+          "height": 14,
+          "ground": "g",
+          "open": true,
+          "passage": "旧哨所路",
+          "music": null,
+          "patches": [
+            {
+              "x": 8,
+              "y": 7,
+              "w": 3,
+              "h": 7,
+              "tile": "p"
+            },
+            {
+              "x": 7,
+              "y": 9,
+              "w": 5,
+              "h": 1,
+              "tile": "p"
+            }
+          ],
+          "people": [
+            {
+              "id": "ruts",
+              "name": "路上的车辙",
+              "role": "sign",
+              "x": 7,
+              "y": 9,
+              "text": "泥地上有几道车辙，辙边散着细小的颗粒。",
+              "persona": null,
+              "fixture": null
+            },
+            {
+              "id": "cart",
+              "name": "停着的粮车",
+              "role": "sign",
+              "x": 11,
+              "y": 9,
+              "text": "车轮抵着石头，车沿夹着一张折纸。",
+              "persona": null,
+              "fixture": {
+                "kind": "grain-cart",
+                "initial": "loaded",
+                "changes": []
+              }
+            },
+            {
+              "id": "door",
+              "name": "围棚的门",
+              "role": "sign",
+              "x": 9,
+              "y": 6,
+              "text": "围棚的木门上装着一道铁闩，门框上留着风雨的痕迹。",
+              "persona": null,
+              "fixture": {
+                "kind": "barred-door",
+                "initial": "closed",
+                "changes": []
+              }
+            },
+            {
+              "id": "yard",
+              "name": "棚前空地",
+              "role": "sign",
+              "x": 11,
+              "y": 8,
+              "text": "棚门前有一小块空地，能看见路边停着的车。",
+              "persona": null,
+              "fixture": null
+            }
+          ],
+          "encounters": [],
+          "props": [
+            {"kind": "fence", "x": 6, "y": 3, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 7, "y": 3, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 8, "y": 3, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 9, "y": 3, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 10, "y": 3, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 11, "y": 3, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 12, "y": 3, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 6, "y": 4, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 12, "y": 4, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 6, "y": 5, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 12, "y": 5, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 6, "y": 6, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 7, "y": 6, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 8, "y": 6, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 10, "y": 6, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 11, "y": 6, "variant": 0, "assetId": null},
+            {"kind": "fence", "x": 12, "y": 6, "variant": 0, "assetId": null},
+            {"kind": "rock", "x": 12, "y": 9, "variant": 0, "assetId": null},
+            {"kind": "ruin", "x": 4, "y": 4, "variant": 0, "assetId": null},
+            {"kind": "lantern", "x": 7, "y": 7, "variant": 0, "assetId": null},
+            {"kind": "roadside-grove", "x": 3, "y": 11, "variant": 0, "assetId": null}
+          ],
+          "scenery": null
+        },
+        "moments": [
+          {
+            "id": "ivy-directions",
+            "at": "seed/white/ivy",
+            "on": "choice",
+            "tile": null,
+            "text": "你已告诉伊芙，想去旧哨所找没回来的送粮人，先看看他走过的路。",
+            "choices": [
+              {
+                "label": "请她指明第一站的路",
+                "outcome": "伊芙指向村外：“走木桥驿道到断旗关，再从出关处往旧哨所去。你想先查路，就留意路上的痕迹。”",
+                "next": "track",
+                "pay": null,
+                "gain": null,
+                "open": false,
+                "land": null,
+                "witness": null,
+                "visitor": null,
+                "action": {"kind": "continue"}
+              }
+            ],
+            "reading": null
+          },
+          {
+            "id": "track",
+            "at": "local/ruts",
+            "on": "choice",
+            "tile": null,
+            "text": "旧哨所路上的泥地留着车辙，辙边有几粒浅色的东西。",
+            "choices": [
+              {
+                "label": "查看车辙和散粒",
+                "outcome": "车辙从南面延到石旁的车轮下，辙边散着几粒麦。车停在前方，北面是一间围棚。",
+                "next": "cart-note",
+                "pay": null,
+                "gain": null,
+                "open": false,
+                "land": null,
+                "witness": null,
+                "visitor": null,
+                "action": {"kind": "observe"}
+              }
+            ],
+            "reading": null
+          },
+          {
+            "id": "cart-note",
+            "at": "local/cart",
+            "on": "choice",
+            "tile": null,
+            "text": "粮车的轮子抵着石头。车沿下夹着一张折起的纸。",
+            "choices": [
+              {
+                "label": "翻看车沿的折纸",
+                "outcome": "纸上记着送粮人阿禾和目的地旧哨所，签收栏还是空的。",
+                "next": "read-note",
+                "pay": null,
+                "gain": null,
+                "open": false,
+                "land": null,
+                "witness": null,
+                "visitor": null,
+                "action": {"kind": "observe"}
+              }
+            ],
+            "reading": null
+          },
+          {
+            "id": "read-note",
+            "at": "local/cart",
+            "on": "choice",
+            "tile": null,
+            "text": "折纸上的字仍可辨认。",
+            "choices": [
+              {
+                "label": "放回纸，去看看围棚",
+                "outcome": "你把纸按回车沿。北边围棚的门关着。",
+                "next": "door-ask",
+                "pay": null,
+                "gain": null,
+                "open": false,
+                "land": null,
+                "witness": null,
+                "visitor": null,
+                "action": {"kind": "continue"}
+              }
+            ],
+            "reading": {
+              "title": "车沿折纸",
+              "paragraphs": [
+                "送粮人：阿禾。去处：旧哨所。",
+                "签收：________"
+              ]
+            }
+          },
+          {
+            "id": "door-ask",
+            "at": "local/door",
+            "on": "choice",
+            "tile": null,
+            "text": "棚门的外闩扣在槽里。木缝中传来几下轻敲。",
+            "choices": [
+              {
+                "label": "隔门问一声",
+                "outcome": "门里的人答：“我叫阿禾，送粮来的。轮子卡住了，我进棚拿垫木，风带上门，外闩落了槽。能替我拨开吗？”",
+                "next": "door-choice",
+                "pay": null,
+                "gain": null,
+                "open": false,
+                "land": null,
+                "witness": null,
+                "visitor": null,
+                "action": {"kind": "observe"}
+              }
+            ],
+            "reading": null
+          },
+          {
+            "id": "door-choice",
+            "at": "local/door",
+            "on": "choice",
+            "tile": null,
+            "text": "外闩的铁片扣在槽里，门内的阿禾等着你的答复。",
+            "choices": [
+              {
+                "next": "carrier-talk",
+                "open": false,
+                "land": null,
+                "witness": null,
+                "visitor": {
+                  "id": "carrier",
+                  "near": "local/yard",
+                  "name": "送粮人阿禾",
+                  "role": "worker",
+                  "text": "阿禾站在棚前空地上，手里拿着一块垫轮木。“多谢你开门，我能自己走。”",
+                  "persona": {
+                    "appearanceId": "headcloth",
+                    "bundleId": null,
+                    "occupation": "送粮人",
+                    "want": "自行回村报平安，再料理粮车。",
+                    "knowledge": "他送粮到旧哨所，进棚取垫木时被外闩困住。",
+                    "voice": "话不多，急着让村里等他的人安心。",
+                    "relationships": []
+                  }
+                },
+                "flavor": "门后的人推开门，走到棚前空地上：“可算出来了。”",
+                "action": {
+                  "kind": "fixture",
+                  "operation": "open-latch",
+                  "from": null,
+                  "cost": null,
+                  "followup": "同门外的人说话"
+                }
+              },
+              {
+                "label": "暂不拨闩，先离开",
+                "outcome": "你隔门说明暂时不动门闩。阿禾仍在棚里，门闩还扣着。要再来可从出关处入路，也可回木桥村向洛安询问。",
+                "next": null,
+                "pay": null,
+                "gain": null,
+                "open": false,
+                "land": null,
+                "witness": null,
+                "visitor": null,
+                "action": {"kind": "decision"}
+              }
+            ],
+            "reading": null
+          },
+          {
+            "id": "carrier-talk",
+            "at": "local/carrier",
+            "on": "choice",
+            "tile": null,
+            "text": "阿禾站在门外，拍掉衣上的木屑：“没伤着，我能自己回村。粮还在车上，回条没签。”你可以先告辞；以后可从出关处回来看车，或去木桥村问洛安。",
+            "choices": [
+              {
+                "label": "道别，暂不碰粮车",
+                "outcome": "你与阿禾道别。他说自己能回村，粮车仍留在路边。",
+                "next": null,
+                "pay": null,
+                "gain": null,
+                "open": false,
+                "land": null,
+                "witness": {
+                  "at": "local/carrier",
+                  "text": "阿禾从棚内脱身，人未受伤；车上的粮尚未签收。"
+                },
+                "visitor": null,
+                "action": {"kind": "decision"}
+              },
+              {
+                "label": "问问车轮的事",
+                "outcome": "阿禾说：“轮子卡在石边，我进棚就是拿垫木的。粮还在车上，没有交

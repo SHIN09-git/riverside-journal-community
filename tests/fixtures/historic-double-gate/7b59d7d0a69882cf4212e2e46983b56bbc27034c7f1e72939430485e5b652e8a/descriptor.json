@@ -1,0 +1,203 @@
+{
+  "manifest": {
+    "formatVersion": 1,
+    "packageId": "river/event-1b7228cdfe4e486f9434c6f9aacceab0",
+    "version": "1.0.0",
+    "mode": "append",
+    "hostApiVersion": 1,
+    "assetCatalogVersion": "riverside-seed-1",
+    "dependencies": [
+      "seed"
+    ],
+    "target": {
+      "worldId": "f6bc79c6-1ee0-488c-a212-10578a035c8f",
+      "branchId": "864b612e-7fcc-4e25-b745-49a2516454c2"
+    },
+    "candidate": {
+      "schemaVersion": 2,
+      "candidateId": "1b7228cd-fe4e-486f-9434-c6f9aacceab0",
+      "jobId": "1b7228cd-fe4e-486f-9434-c6f9aacceab0",
+      "target": {
+        "worldId": "f6bc79c6-1ee0-488c-a212-10578a035c8f",
+        "branchId": "864b612e-7fcc-4e25-b745-49a2516454c2"
+      },
+      "basedOnEventSeq": 3,
+      "causeEventIds": [
+        "864b612e-7fcc-4e25-b745-49a2516454c2:2"
+      ],
+      "readPredicates": [
+        {
+          "kind": "intent",
+          "actorId": "seed/town/elder",
+          "eventId": "864b612e-7fcc-4e25-b745-49a2516454c2:2"
+        },
+        {
+          "kind": "entity-at",
+          "entityId": "seed/river/ruler",
+          "regionId": "town"
+        }
+      ],
+      "affectedEntityIds": [
+        "seed/river/ruler",
+        "river/event-1b7228cdfe4e486f9434c6f9aacceab0/device"
+      ],
+      "affectedRegionIds": [
+        "river/event-1b7228cdfe4e486f9434c6f9aacceab0/scene",
+        "town"
+      ],
+      "requiredPackageHashes": [],
+      "requiredCapabilities": [
+        "map/v1",
+        "episode/v1",
+        "interaction/v1"
+      ],
+      "opportunity": {
+        "question": "到双闸石阶看双闸转轮。",
+        "actionFamily": "adjust-controls",
+        "playerCanDecline": true,
+        "expectedVisibleChanges": [
+          "分别调节进闸和排闸，等待水位变化。"
+        ]
+      },
+      "novelty": {
+        "operation": "adjust-controls",
+        "decision": "gate-order-and-timing",
+        "completion": "change-passability",
+        "space": "local-crossing",
+        "effects": [
+          "simulate-levels",
+          "change-passability"
+        ],
+        "rhythm": "observe-adjust-walk",
+        "relation": "new-and-old",
+        "structure": "d32cf0551a5f99882f6ffedf40f5bc885c6f00d6156b41284b55c5f1df682470"
+      },
+      "payload": {
+        "kind": "mechanic",
+        "entry": "rules/operate.ts",
+        "handler": "interaction/v1"
+      },
+      "provenance": {
+        "mode": "generated-code",
+        "authorVersion": "riverside-v02",
+        "promptVersion": "world-events-2",
+        "model": "gpt-6.1-terra",
+        "sourceHash": "05c9cda2a50f59c83128efa746192e91a4a39e86d4ae9ebc19bb6d4873c09946"
+      }
+    },
+    "attachment": {
+      "anchorId": "seed/river/ruler",
+      "entryRegionId": "river/event-1b7228cdfe4e486f9434c6f9aacceab0/scene",
+      "returnAnchorId": "river/event-1b7228cdfe4e486f9434c6f9aacceab0/return"
+    },
+    "requires": [
+      {
+        "kind": "entity-exists",
+        "entityId": "seed/river/ruler"
+      }
+    ],
+    "files": [
+      "regions/scene.json",
+      "rules/operate.ts",
+      "rules/operate.js",
+      "cases/operation.json"
+    ],
+    "mechanic": {
+      "handlerId": "interaction/v1",
+      "moduleId": "river/event-1b7228cdfe4e486f9434c6f9aacceab0/works",
+      "objectId": "river/event-1b7228cdfe4e486f9434c6f9aacceab0/device",
+      "sourceEntry": "rules/operate.ts",
+      "stateSchemaVersion": 1,
+      "stateSchema": [
+        {
+          "key": "inlet",
+          "min": 0,
+          "max": 4
+        },
+        {
+          "key": "outlet",
+          "min": 0,
+          "max": 4
+        },
+        {
+          "key": "upper",
+          "min": 0,
+          "max": 40
+        },
+        {
+          "key": "lower",
+          "min": 0,
+          "max": 40
+        }
+      ],
+      "initialState": {
+        "inlet": 2,
+        "outlet": 2,
+        "upper": 20,
+        "lower": 20
+      },
+      "controls": [
+        {
+          "key": "inlet",
+          "min": 0,
+          "max": 4,
+          "label": "进闸"
+        },
+        {
+          "key": "outlet",
+          "min": 0,
+          "max": 4,
+          "label": "排闸"
+        }
+      ],
+      "land": [
+        {
+          "id": "steps",
+          "x": 6,
+          "y": 5,
+          "w": 3,
+          "h": 1,
+          "initial": "w",
+          "allowed": [
+            "w",
+            "b",
+            "p",
+            "s"
+          ]
+        }
+      ],
+      "roads": [],
+      "items": [],
+      "facts": []
+    }
+  },
+  "payloadFiles": [
+    {
+      "path": "cases/operation.json",
+      "sizeBytes": 162,
+      "sha256": "6ffe8366cecaca0d6f37d9b0047bebb0be689f2aa36df20c5fa7d669018cd41a"
+    },
+    {
+      "path": "regions/scene.json",
+      "sizeBytes": 1909,
+      "sha256": "a6c0bd9287834b04e16a108960917503127e96627493036bfa7c0d8cbd876ede"
+    },
+    {
+      "path": "rules/operate.js",
+      "sizeBytes": 3093,
+      "sha256": "3cca332cace311f2fb0f5d95a2f58085a369a2b0223178a22a0a2054a838e2b4"
+    },
+    {
+      "path": "rules/operate.ts",
+      "sizeBytes": 2240,
+      "sha256": "05c9cda2a50f59c83128efa746192e91a4a39e86d4ae9ebc19bb6d4873c09946"
+    }
+  ],
+  "compiledRuleEntry": "rules/operate.js",
+  "contentHash": "7b59d7d0a69882cf4212e2e46983b56bbc27034c7f1e72939430485e5b652e8a",
+  "validation": {
+    "validatorVersion": "interaction-v1",
+    "testedBaseBuildId": "riverside-m3-e926dfc84092f850",
+    "passed": true
+  }
+}

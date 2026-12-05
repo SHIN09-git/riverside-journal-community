@@ -1,0 +1,2420 @@
+{
+ "tilePx": 16,
+ "sourceAssets": {
+  "covers": [
+   "src/client/assets/whitebriar-cover.webp",
+   "src/client/assets/river-dawn.webp"
+  ],
+  "interface": [
+   "src/client/assets/ui-frames/SOURCE.txt",
+   "src/client/assets/type/OFL.txt"
+  ],
+  "voices": [
+   "src/client/assets/ivy-first-stop.mp3"
+  ],
+  "synthesizedAudio": "src/client/audio.ts",
+  "sampledAudio": {
+   "source": "https://ci.itch.io/400-sounds-pack",
+   "files": "src/client/assets/sfx/",
+   "cueRegistry": "content/presentation/sound-v1.json",
+   "license": "CC0 1.0"
+  },
+  "combatFx": {
+   "source": "https://nerijs.itch.io/pvfx-foundry",
+   "license": "CC0 1.0（素材包 LICENSE.txt 所列导出图集和清单）",
+   "clipMetadata": "content/presentation/adventure-v1.json"
+  },
+  "approvedBitmapSources": "content/presentation/adventure-v1.json"
+ },
+ "units": {
+  "px": "宽、高",
+  "ink": "非透明像素边界 [左, 上, 右, 下]，不含右、下边线",
+  "blocks": "相对脚下的阻挡格 [x,y]"
+ },
+ "families": [
+  {
+   "purpose": "作者可以摆进新地图的门、粮车、粮架和乐器台",
+   "source": "Site_Fixtures.png，项目原创像素组件。粮架和麦穗由像素图形绘制。源图在 src/client/assets/adventure，合成源在 scripts/site-fixture-art.py。",
+   "collision": "每件占一格，从相邻格互动。门打开后可以穿过。",
+   "states": "门关闭或打开，车空载或装粮，粮架空或有粮，乐器台演奏或休息。演奏曲目 market-reel。触发条件是本段节点和选项，保存实际选择后可重放。",
+   "anchor": "下沿中央 (16,32)，按所在格脚底的纵坐标排序",
+   "assets": [
+    {
+     "id": "site-fixtures/barred-door/closed",
+     "px": [32, 32],
+     "ink": [2, 2, 31, 31],
+     "blocks": [
+      [0, 0]
+     ],
+     "sourceRect": [0, 0, 32, 32]
+    },
+    {
+     "id": "site-fixtures/barred-door/open",
+     "px": [32, 32],
+     "ink": [2, 2, 31, 31],
+     "blocks": [],
+     "sourceRect": [32, 0, 32, 32]
+    },
+    {
+     "id": "site-fixtures/grain-cart/empty",
+     "px": [32, 32],
+     "ink": [2, 12, 32, 31],
+     "blocks": [
+      [0, 0]
+     ],
+     "sourceRect": [0, 32, 32, 32]
+    },
+    {
+     "id": "site-fixtures/grain-cart/loaded",
+     "px": [32, 32],
+     "ink": [2, 5, 32, 31],
+     "blocks": [
+      [0, 0]
+     ],
+     "sourceRect": [32, 32, 32, 32]
+    },
+    {
+     "id": "site-fixtures/grain-sacks/empty",
+     "px": [32, 32],
+     "ink": [1, 19, 31, 31],
+     "blocks": [
+      [0, 0]
+     ],
+     "sourceRect": [0, 64, 32, 32]
+    },
+    {
+     "id": "site-fixtures/grain-sacks/stacked",
+     "px": [32, 32],
+     "ink": [1, 10, 31, 31],
+     "blocks": [
+      [0, 0]
+     ],
+     "sourceRect": [32, 64, 32, 32]
+    },
+    {
+     "id": "site-fixtures/music-stage/playing",
+     "px": [32, 32],
+     "ink": [2, 2, 31, 31],
+     "blocks": [
+      [0, 0]
+     ],
+     "sourceRect": [0, 96, 32, 32]
+    },
+    {
+     "id": "site-fixtures/music-stage/resting",
+     "px": [32, 32],
+     "ink": [2, 3, 31, 31],
+     "blocks": [
+      [0, 0]
+     ],
+     "sourceRect": [32, 96, 32, 32]
+    }
+   ],
+   "registry": "src/contracts/site-fixtures.ts",
+   "version": "site-fixtures/v2，whitebriar-adventure-v1。包清单固定 PNG 版本与 SHA-256。",
+   "licenseRef": "Riverside original",
+   "px": "图集 64 × 128，每帧 32 × 32"
+  },
+  {
+   "purpose": "冒险地图场景",
+   "source": "Riverside · 公开版地形、房屋、树、围栏、桥与装饰",
+   "collision": "与地图网格一致",
+   "states": "村庄、关卡和生成地图共用比例",
+   "anchor": "左上角",
+   "assets": [
+    {
+     "id": "adventure/whitebriar",
+     "px": [480, 320],
+     "ink": [0, 0, 480, 320]
+    },
+    {
+     "id": "adventure/banner-pass",
+     "px": [480, 320],
+     "ink": [0, 0, 480, 320]
+    }
+   ]
+  },
+  {
+   "purpose": "冒险角色与半身像",
+   "source": "Riverside · 玩家动作与村民",
+   "collision": "脚下 1 格",
+   "states": "玩家 3 个原生方向，左向镜像。居民固定站位。",
+   "anchor": "玩家 (16,25)，采集 (24,33)，白棘三人 (12,24)，旧版居民 (8,24)",
+   "assets": [
+    {
+     "id": "hero/idle/down",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/down/0",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/down/1",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/down/2",
+     "px": [32, 32],
+     "ink": [7, 2, 26, 27]
+    },
+    {
+     "id": "hero/walk/down/3",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/down/4",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/down/5",
+     "px": [32, 32],
+     "ink": [7, 2, 26, 27]
+    },
+    {
+     "id": "hero/attack/down/0",
+     "px": [32, 32],
+     "ink": [7, 1, 31, 27]
+    },
+    {
+     "id": "hero/attack/down/1",
+     "px": [32, 32],
+     "ink": [7, 2, 30, 27]
+    },
+    {
+     "id": "hero/attack/down/2",
+     "px": [32, 32],
+     "ink": [7, 0, 31, 29]
+    },
+    {
+     "id": "hero/attack/down/3",
+     "px": [32, 32],
+     "ink": [7, 0, 26, 27]
+    },
+    {
+     "id": "hero/idle/right",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/right/0",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/right/1",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/right/2",
+     "px": [32, 32],
+     "ink": [7, 2, 26, 27]
+    },
+    {
+     "id": "hero/walk/right/3",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/right/4",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/right/5",
+     "px": [32, 32],
+     "ink": [7, 2, 26, 27]
+    },
+    {
+     "id": "hero/attack/right/0",
+     "px": [32, 32],
+     "ink": [7, 1, 27, 27]
+    },
+    {
+     "id": "hero/attack/right/1",
+     "px": [32, 32],
+     "ink": [7, 2, 26, 27]
+    },
+    {
+     "id": "hero/attack/right/2",
+     "px": [32, 32],
+     "ink": [7, 0, 32, 27]
+    },
+    {
+     "id": "hero/attack/right/3",
+     "px": [32, 32],
+     "ink": [7, 0, 31, 27]
+    },
+    {
+     "id": "hero/idle/up",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/up/0",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/up/1",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/up/2",
+     "px": [32, 32],
+     "ink": [7, 2, 26, 27]
+    },
+    {
+     "id": "hero/walk/up/3",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/up/4",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/walk/up/5",
+     "px": [32, 32],
+     "ink": [7, 2, 26, 27]
+    },
+    {
+     "id": "hero/attack/up/0",
+     "px": [32, 32],
+     "ink": [7, 1, 26, 27]
+    },
+    {
+     "id": "hero/attack/up/1",
+     "px": [32, 32],
+     "ink": [7, 1, 29, 27]
+    },
+    {
+     "id": "hero/attack/up/2",
+     "px": [32, 32],
+     "ink": [7, 0, 26, 27]
+    },
+    {
+     "id": "hero/attack/up/3",
+     "px": [32, 32],
+     "ink": [7, 0, 26, 27]
+    },
+    {
+     "id": "hero/idle/left",
+     "px": [32, 32],
+     "ink": [6, 1, 25, 27]
+    },
+    {
+     "id": "hero/walk/left/0",
+     "px": [32, 32],
+     "ink": [6, 1, 25, 27]
+    },
+    {
+     "id": "hero/walk/left/1",
+     "px": [32, 32],
+     "ink": [6, 1, 25, 27]
+    },
+    {
+     "id": "hero/walk/left/2",
+     "px": [32, 32],
+     "ink": [6, 2, 25, 27]
+    },
+    {
+     "id": "hero/walk/left/3",
+     "px": [32, 32],
+     "ink": [6, 1, 25, 27]
+    },
+    {
+     "id": "hero/walk/left/4",
+     "px": [32, 32],
+     "ink": [6, 1, 25, 27]
+    },
+    {
+     "id": "hero/walk/left/5",
+     "px": [32, 32],
+     "ink": [6, 2, 25, 27]
+    },
+    {
+     "id": "hero/attack/left/0",
+     "px": [32, 32],
+     "ink": [5, 1, 25, 27]
+    },
+    {
+     "id": "hero/attack/left/1",
+     "px": [32, 32],
+     "ink": [6, 2, 25, 27]
+    },
+    {
+     "id": "hero/attack/left/2",
+     "px": [32, 32],
+     "ink": [0, 0, 25, 27]
+    },
+    {
+     "id": "hero/attack/left/3",
+     "px": [32, 32],
+     "ink": [1, 0, 25, 27]
+    },
+    {
+     "id": "hero/gather/0",
+     "px": [48, 48],
+     "ink": [15, 9, 34, 35]
+    },
+    {
+     "id": "hero/gather/1",
+     "px": [48, 48],
+     "ink": [15, 9, 34, 35]
+    },
+    {
+     "id": "person/elder",
+     "px": [16, 24],
+     "ink": [2, 5, 13, 24]
+    },
+    {
+     "id": "portrait/elder",
+     "px": [16, 16],
+     "ink": [2, 0, 13, 16]
+    },
+    {
+     "id": "person/merchant",
+     "px": [16, 24],
+     "ink": [2, 5, 13, 24]
+    },
+    {
+     "id": "portrait/merchant",
+     "px": [16, 16],
+     "ink": [2, 0, 13, 16]
+    },
+    {
+     "id": "person/ferryman",
+     "px": [16, 24],
+     "ink": [2, 5, 13, 24]
+    },
+    {
+     "id": "portrait/ferryman",
+     "px": [16, 16],
+     "ink": [2, 0, 13, 16]
+    },
+    {
+     "id": "person/headcloth",
+     "px": [16, 24],
+     "ink": [2, 5, 13, 24]
+    },
+    {
+     "id": "portrait/headcloth",
+     "px": [16, 16],
+     "ink": [2, 0, 13, 16]
+    },
+    {
+     "id": "person/braid",
+     "px": [16, 24],
+     "ink": [2, 5, 14, 24]
+    },
+    {
+     "id": "portrait/braid",
+     "px": [16, 16],
+     "ink": [2, 0, 14, 16]
+    },
+    {
+     "id": "person/reed-cape",
+     "px": [16, 24],
+     "ink": [2, 5, 14, 24]
+    },
+    {
+     "id": "portrait/reed-cape",
+     "px": [16, 16],
+     "ink": [2, 0, 14, 16]
+    },
+    {
+     "id": "person/red-satchel",
+     "px": [16, 24],
+     "ink": [2, 5, 14, 24]
+    },
+    {
+     "id": "portrait/red-satchel",
+     "px": [16, 16],
+     "ink": [2, 0, 14, 16]
+    },
+    {
+     "id": "person/ivy",
+     "px": [24, 24],
+     "ink": [4, 1, 20, 24]
+    },
+    {
+     "id": "portrait/ivy",
+     "px": [48, 48],
+     "ink": [2, 3, 48, 48]
+    },
+    {
+     "id": "person/rowan",
+     "px": [24, 24],
+     "ink": [4, 1, 22, 24]
+    },
+    {
+     "id": "portrait/rowan",
+     "px": [48, 48],
+     "ink": [2, 3, 48, 48]
+    },
+    {
+     "id": "person/mara",
+     "px": [24, 24],
+     "ink": [3, 1, 20, 24]
+    },
+    {
+     "id": "portrait/mara",
+     "px": [48, 48],
+     "ink": [2, 3, 48, 48]
+    }
+   ]
+  },
+  {
+   "purpose": "木桥村三位人物的动作与肖像",
+   "source": "Riverside 原创 · scripts/opening-pixel-art.py",
+   "collision": "原地站立，占脚下 1 格",
+   "states": "待机两帧、身份动作三帧、左右顾盼各一帧，三种对话表情。",
+   "anchor": "世界帧 (12,24)",
+   "assets": [
+    {
+     "id": "character/ivy/2/world/0",
+     "px": [24, 24],
+     "ink": [4, 1, 20, 24]
+    },
+    {
+     "id": "character/ivy/2/world/1",
+     "px": [24, 24],
+     "ink": [4, 1, 20, 24]
+    },
+    {
+     "id": "character/ivy/2/world/2",
+     "px": [24, 24],
+     "ink": [4, 1, 21, 24]
+    },
+    {
+     "id": "character/ivy/2/world/3",
+     "px": [24, 24],
+     "ink": [4, 1, 21, 24]
+    },
+    {
+     "id": "character/ivy/2/world/4",
+     "px": [24, 24],
+     "ink": [4, 1, 21, 24]
+    },
+    {
+     "id": "character/ivy/2/world/5",
+     "px": [24, 24],
+     "ink": [4, 1, 20, 24]
+    },
+    {
+     "id": "character/ivy/2/world/6",
+     "px": [24, 24],
+     "ink": [4, 1, 20, 24]
+    },
+    {
+     "id": "character/ivy/2/portrait/neutral",
+     "px": [48, 48],
+     "ink": [2, 3, 48, 48]
+    },
+    {
+     "id": "character/ivy/2/portrait/intent",
+     "px": [48, 48],
+     "ink": [2, 3, 48, 48]
+    },
+    {
+     "id": "character/ivy/2/portrait/resolve",
+     "px": [48, 48],
+     "ink": [2, 3, 48, 48]
+    },
+    {
+     "id": "character/rowan/2/world/0",
+     "px": [24, 24],
+     "ink": [4, 1, 22, 24]
+    },
+    {
+     "id": "character/rowan/2/world/1",
+     "px": [24, 24],
+     "ink": [4, 1, 22, 24]
+    },
+    {
+     "id": "character/rowan/2/world/2",
+     "px": [24, 24],
+     "ink": [4, 1, 24, 24]
+    },
+    {
+     "id": "character/rowan/2/world/3",
+     "px": [24, 24],
+     "ink": [4, 1, 23, 24]
+    },
+    {
+     "id": "character/rowan/2/world/4",
+     "px": [24, 24],
+     "ink": [4, 1, 23, 24]
+    },
+    {
+     "id": "character/rowan/2/world/5",
+     "px": [24, 24],
+     "ink": [4, 1, 22, 24]
+    },
+    {
+     "id": "character/rowan/2/world/6",
+     "px": [24, 24],
+     "ink": [4, 1, 22, 24]
+    },
+    {
+     "id": "character/rowan/2/portrait/neutral",
+     "px": [48, 48],
+     "ink": [2, 3, 48, 48]
+    },
+    {
+     "id": "character/rowan/2/portrait/intent",
+     "px": [48, 48],
+     "ink": [2, 3, 48, 48]
+    },
+    {
+     "id": "character/rowan/2/portrait/resolve",
+     "px": [48, 48],
+     "ink": [2, 3, 48, 48]
+    },
+    {
+     "id": "character/mara/2/world/0",
+     "px": [24, 24],
+     "ink": [3, 1, 20, 24]
+    },
+    {
+     "id": "character/mara/2/world/1",
+     "px": [24, 24],
+     "ink": [3, 1, 20, 24]
+    },
+    {
+     "id": "character/mara/2/world/2",
+     "px": [24, 24],
+     "ink": [3, 1, 20, 24]
+    },
+    {
+     "id": "character/mara/2/world/3",
+     "px": [24, 24],
+     "ink": [3, 1, 20, 24]
+    },
+    {
+     "id": "character/mara/2/world/4",
+     "px": [24, 24],
+     "ink": [3, 1, 20, 24]
+    },
+    {
+     "id": "character/mara/2/world/5",
+     "px": [24, 24],
+     "ink": [3, 1, 20, 24]
+    },
+    {
+     "id": "character/mara/2/world/6",
+     "px": [24, 24],
+     "ink": [3, 1, 20, 24]
+    },
+    {
+     "id": "character/mara/2/portrait/neutral",
+     "px": [48, 48],
+     "ink": [2, 3, 48, 48]
+    },
+    {
+     "id": "character/mara/2/portrait/intent",
+     "px": [48, 48],
+     "ink": [2, 3, 48, 48]
+    },
+    {
+     "id": "character/mara/2/portrait/resolve",
+     "px": [48, 48],
+     "ink": [2, 3, 48, 48]
+    }
+   ]
+  },
+  {
+   "purpose": "村庄及生成地区景物",
+   "source": "Riverside · 场景与室外物件",
+   "collision": "沿用物件阻挡格",
+   "states": "按实际不同像素登记",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "adventure/prop/pine/0",
+     "px": [28, 35],
+     "ink": [1, 1, 28, 35],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/pine/1",
+     "px": [44, 56],
+     "ink": [1, 1, 44, 56],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/oak/0",
+     "px": [44, 56],
+     "ink": [1, 1, 44, 56],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/oak/1",
+     "px": [28, 35],
+     "ink": [1, 1, 28, 35],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/entry-grove/0",
+     "px": [92, 56],
+     "ink": [1, 1, 68, 56],
+     "blocks": [
+      [-2, 0],
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/shelter-grove/0",
+     "px": [50, 56],
+     "ink": [1, 1, 48, 56],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/roadside-grove/0",
+     "px": [42, 35],
+     "ink": [8, 1, 38, 35],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/cottage/0",
+     "px": [70, 114],
+     "ink": [0, 6, 70, 113],
+     "blocks": [
+      [-2, -2],
+      [-1, -2],
+      [0, -2],
+      [1, -2],
+      [2, -2],
+      [-2, -1],
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+      [2, -1],
+      [-2, 0],
+      [-1, 0],
+      [0, 0],
+      [1, 0],
+      [2, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/lodge/0",
+     "px": [70, 114],
+     "ink": [0, 6, 70, 113],
+     "blocks": [
+      [-2, -2],
+      [-1, -2],
+      [0, -2],
+      [1, -2],
+      [2, -2],
+      [-2, -1],
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+      [2, -1],
+      [-2, 0],
+      [-1, 0],
+      [0, 0],
+      [1, 0],
+      [2, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/stall/0",
+     "px": [62, 49],
+     "ink": [3, 7, 61, 49],
+     "blocks": [
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/stall/1",
+     "px": [62, 49],
+     "ink": [3, 7, 61, 49],
+     "blocks": [
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/stall/2",
+     "px": [62, 49],
+     "ink": [3, 7, 61, 49],
+     "blocks": [
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/stall/3",
+     "px": [62, 49],
+     "ink": [3, 7, 61, 49],
+     "blocks": [
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/well/0",
+     "px": [56, 43],
+     "ink": [13, 7, 43, 41],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/fence/0",
+     "px": [28, 16],
+     "ink": [1, 1, 27, 16],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/rock/0",
+     "px": [16, 16],
+     "ink": [2, 2, 12, 10],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/rock/1",
+     "px": [16, 16],
+     "ink": [0, 2, 16, 14],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/barrel/0",
+     "px": [16, 16],
+     "ink": [1, 3, 15, 16],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/crate/0",
+     "px": [16, 16],
+     "ink": [1, 0, 15, 16],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/dock/0",
+     "px": [32, 16],
+     "ink": [0, 0, 32, 16],
+     "blocks": []
+    },
+    {
+     "id": "adventure/prop/garden/0",
+     "px": [56, 43],
+     "ink": [5, 28, 51, 40],
+     "blocks": [
+      [-1, 0],
+      [0, 0],
+      [1, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/log/0",
+     "px": [32, 16],
+     "ink": [0, 2, 32, 16],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/ruin/0",
+     "px": [56, 43],
+     "ink": [10, 6, 47, 39],
+     "blocks": [
+      [-1, 0],
+      [1, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/ruin/1",
+     "px": [56, 43],
+     "ink": [11, 11, 47, 39],
+     "blocks": [
+      [-1, 0],
+      [1, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/ruin/2",
+     "px": [56, 43],
+     "ink": [10, 6, 47, 39],
+     "blocks": [
+      [-1, 0],
+      [1, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/boat/0",
+     "px": [56, 43],
+     "ink": [8, 21, 47, 37],
+     "blocks": []
+    },
+    {
+     "id": "adventure/prop/lantern/0",
+     "px": [16, 48],
+     "ink": [0, 8, 16, 48],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/waypost/0",
+     "px": [24, 36],
+     "ink": [2, 3, 23, 36],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/waypost/1",
+     "px": [24, 36],
+     "ink": [2, 3, 23, 36],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/bench/0",
+     "px": [32, 20],
+     "ink": [1, 6, 31, 20],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/verge/0",
+     "px": [16, 16],
+     "ink": [1, 3, 16, 16],
+     "blocks": []
+    },
+    {
+     "id": "adventure/prop/verge/1",
+     "px": [16, 16],
+     "ink": [1, 3, 16, 16],
+     "blocks": []
+    },
+    {
+     "id": "adventure/prop/verge/2",
+     "px": [16, 16],
+     "ink": [1, 3, 16, 16],
+     "blocks": []
+    },
+    {
+     "id": "adventure/prop/broken-banner/0",
+     "px": [24, 40],
+     "ink": [1, 4, 22, 40],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/sparring-post/0",
+     "px": [24, 38],
+     "ink": [2, 3, 23, 38],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/prop/wall-fragment/0",
+     "px": [32, 32],
+     "ink": [0, 4, 32, 32],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "adventure/yard/inn",
+     "px": [70, 114],
+     "ink": [0, 6, 70, 113]
+    },
+    {
+     "id": "adventure/yard/watch",
+     "px": [70, 114],
+     "ink": [0, 6, 70, 113]
+    },
+    {
+     "id": "adventure/yard/granary",
+     "px": [70, 114],
+     "ink": [0, 6, 70, 113]
+    },
+    {
+     "id": "adventure/yard/chicken",
+     "px": [18, 17],
+     "ink": [2, 3, 13, 16]
+    },
+    {
+     "id": "adventure/yard/coop",
+     "px": [32, 30],
+     "ink": [3, 4, 30, 30]
+    },
+    {
+     "id": "adventure/yard/fence",
+     "px": [28, 16],
+     "ink": [1, 1, 27, 16]
+    },
+    {
+     "id": "adventure/yard/beds",
+     "px": [56, 43],
+     "ink": [5, 28, 51, 40]
+    },
+    {
+     "id": "adventure/yard/basket",
+     "px": [16, 16],
+     "ink": [1, 1, 16, 16]
+    },
+    {
+     "id": "adventure/yard/empty-sack",
+     "px": [16, 16],
+     "ink": [1, 2, 16, 16]
+    },
+    {
+     "id": "adventure/chest/false",
+     "px": [16, 16],
+     "ink": [0, 4, 16, 16]
+    },
+    {
+     "id": "adventure/grain/false",
+     "px": [16, 16],
+     "ink": [1, 1, 16, 15]
+    },
+    {
+     "id": "adventure/herb/false",
+     "px": [16, 16],
+     "ink": [1, 3, 14, 16]
+    },
+    {
+     "id": "adventure/chest/true",
+     "px": [16, 16],
+     "ink": [0, 1, 16, 16]
+    },
+    {
+     "id": "adventure/grain/true",
+     "px": [16, 16],
+     "ink": [5, 10, 12, 15]
+    },
+    {
+     "id": "adventure/herb/true",
+     "px": [16, 16],
+     "ink": [5, 10, 12, 15]
+    }
+   ]
+  },
+  {
+   "purpose": "林地遭遇",
+   "source": "Riverside · 林地怪物",
+   "collision": "活体 1 格",
+   "states": "史莱姆待机、腾跃。骷髅待机与受击；预警由宿主绘制。",
+   "anchor": "史莱姆 (16,32)，骷髅 (16,25)",
+   "assets": [
+    {
+     "id": "slime/idle/0",
+     "px": [32, 32],
+     "ink": [4, 19, 28, 32]
+    },
+    {
+     "id": "slime/idle/1",
+     "px": [32, 32],
+     "ink": [4, 18, 28, 32]
+    },
+    {
+     "id": "slime/idle/2",
+     "px": [32, 32],
+     "ink": [4, 18, 28, 32]
+    },
+    {
+     "id": "slime/idle/3",
+     "px": [32, 32],
+     "ink": [4, 20, 28, 32]
+    },
+    {
+     "id": "slime/jump/0",
+     "px": [32, 32],
+     "ink": [4, 19, 28, 32]
+    },
+    {
+     "id": "slime/jump/1",
+     "px": [32, 32],
+     "ink": [4, 15, 28, 32]
+    },
+    {
+     "id": "slime/jump/2",
+     "px": [32, 32],
+     "ink": [4, 9, 28, 32]
+    },
+    {
+     "id": "slime/jump/3",
+     "px": [32, 32],
+     "ink": [4, 7, 28, 32]
+    },
+    {
+     "id": "slime/jump/4",
+     "px": [32, 32],
+     "ink": [4, 5, 28, 32]
+    },
+    {
+     "id": "slime/jump/5",
+     "px": [32, 32],
+     "ink": [4, 8, 28, 32]
+    },
+    {
+     "id": "slime/jump/6",
+     "px": [32, 32],
+     "ink": [4, 14, 28, 32]
+    },
+    {
+     "id": "slime/jump/7",
+     "px": [32, 32],
+     "ink": [4, 20, 28, 32]
+    },
+    {
+     "id": "skeleton/idle/down/0",
+     "px": [32, 32],
+     "ink": [7, 3, 28, 28]
+    },
+    {
+     "id": "skeleton/idle/down/2",
+     "px": [32, 32],
+     "ink": [7, 4, 28, 28]
+    },
+    {
+     "id": "skeleton/idle/down/4",
+     "px": [32, 32],
+     "ink": [7, 3, 28, 28]
+    },
+    {
+     "id": "skeleton/idle/right/0",
+     "px": [32, 32],
+     "ink": [7, 3, 28, 28]
+    },
+    {
+     "id": "skeleton/idle/right/2",
+     "px": [32, 32],
+     "ink": [7, 4, 28, 28]
+    },
+    {
+     "id": "skeleton/idle/right/4",
+     "px": [32, 32],
+     "ink": [7, 3, 28, 28]
+    },
+    {
+     "id": "skeleton/idle/left/0",
+     "px": [32, 32],
+     "ink": [4, 3, 25, 28]
+    },
+    {
+     "id": "skeleton/idle/left/2",
+     "px": [32, 32],
+     "ink": [4, 4, 25, 28]
+    },
+    {
+     "id": "skeleton/idle/left/4",
+     "px": [32, 32],
+     "ink": [4, 3, 25, 28]
+    },
+    {
+     "id": "skeleton/idle/up/0",
+     "px": [32, 32],
+     "ink": [7, 3, 28, 28]
+    },
+    {
+     "id": "skeleton/idle/up/2",
+     "px": [32, 32],
+     "ink": [7, 4, 28, 28]
+    },
+    {
+     "id": "skeleton/idle/up/4",
+     "px": [32, 32],
+     "ink": [7, 3, 28, 28]
+    }
+   ]
+  },
+  {
+   "purpose": "白棘村残甲兵",
+   "source": "Riverside · 甲兵",
+   "collision": "活体 1 格",
+   "states": "横向面向，镜像左向。运行时用命中事件驱动后半段挥刀。",
+   "anchor": "源 (49,60)，裁切后 (24,28)",
+   "assets": [
+    {
+     "id": "soldier/idle/0",
+     "px": [48, 28],
+     "ink": [9, 1, 40, 28]
+    },
+    {
+     "id": "soldier/idle/2",
+     "px": [48, 28],
+     "ink": [9, 2, 40, 28]
+    },
+    {
+     "id": "soldier/walk/0",
+     "px": [48, 28],
+     "ink": [9, 1, 40, 28]
+    },
+    {
+     "id": "soldier/walk/1",
+     "px": [48, 28],
+     "ink": [9, 1, 40, 28]
+    },
+    {
+     "id": "soldier/walk/2",
+     "px": [48, 28],
+     "ink": [9, 2, 40, 28]
+    },
+    {
+     "id": "soldier/walk/3",
+     "px": [48, 28],
+     "ink": [9, 1, 40, 28]
+    },
+    {
+     "id": "soldier/walk/5",
+     "px": [48, 28],
+     "ink": [9, 2, 40, 28]
+    },
+    {
+     "id": "soldier/walk/6",
+     "px": [48, 28],
+     "ink": [9, 1, 40, 28]
+    },
+    {
+     "id": "soldier/walk/7",
+     "px": [48, 28],
+     "ink": [9, 1, 40, 28]
+    },
+    {
+     "id": "soldier/attack/0",
+     "px": [48, 28],
+     "ink": [9, 1, 39, 28]
+    },
+    {
+     "id": "soldier/attack/1",
+     "px": [48, 28],
+     "ink": [7, 1, 36, 28]
+    },
+    {
+     "id": "soldier/attack/2",
+     "px": [48, 28],
+     "ink": [6, 2, 36, 28]
+    },
+    {
+     "id": "soldier/attack/3",
+     "px": [48, 28],
+     "ink": [11, 1, 46, 28]
+    },
+    {
+     "id": "soldier/attack/4",
+     "px": [48, 28],
+     "ink": [11, 1, 47, 28]
+    },
+    {
+     "id": "soldier/attack/5",
+     "px": [48, 28],
+     "ink": [11, 2, 41, 28]
+    },
+    {
+     "id": "soldier/hurt/0",
+     "px": [48, 28],
+     "ink": [6, 1, 37, 28]
+    },
+    {
+     "id": "soldier/hurt/1",
+     "px": [48, 28],
+     "ink": [7, 1, 38, 28]
+    },
+    {
+     "id": "soldier/hurt/2",
+     "px": [48, 28],
+     "ink": [8, 2, 39, 28]
+    },
+    {
+     "id": "soldier/hurt/3",
+     "px": [48, 28],
+     "ink": [9, 1, 40, 28]
+    },
+    {
+     "id": "soldier/death/0",
+     "px": [48, 28],
+     "ink": [9, 1, 40, 28]
+    },
+    {
+     "id": "soldier/death/1",
+     "px": [48, 28],
+     "ink": [9, 4, 39, 28]
+    },
+    {
+     "id": "soldier/death/2",
+     "px": [48, 28],
+     "ink": [8, 16, 39, 28]
+    },
+    {
+     "id": "soldier/death/3",
+     "px": [48, 28],
+     "ink": [8, 16, 43, 28]
+    }
+   ]
+  },
+  {
+   "purpose": "断旗关专用场景与角色",
+   "source": "src/client/white-art.ts · 游戏程序绘制",
+   "collision": "沿用关卡碰撞",
+   "states": "关门和开门；重锤、回响与破绽动作",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "gate/false",
+     "px": [74, 68],
+     "ink": [1, 5, 73, 68]
+    },
+    {
+     "id": "gate/true",
+     "px": [74, 68],
+     "ink": [1, 5, 73, 68]
+    },
+    {
+     "id": "warden/false/idle",
+     "px": [62, 63],
+     "ink": [8, 5, 60, 63]
+    },
+    {
+     "id": "warden/false/windup",
+     "px": [62, 63],
+     "ink": [8, 2, 59, 63]
+    },
+    {
+     "id": "warden/false/impact",
+     "px": [62, 63],
+     "ink": [8, 5, 61, 63]
+    },
+    {
+     "id": "warden/false/echo",
+     "px": [62, 63],
+     "ink": [8, 2, 59, 63]
+    },
+    {
+     "id": "warden/false/stunned",
+     "px": [62, 63],
+     "ink": [8, 8, 60, 63]
+    },
+    {
+     "id": "warden/false/kneel",
+     "px": [62, 63],
+     "ink": [8, 17, 60, 63]
+    },
+    {
+     "id": "warden/true/idle",
+     "px": [62, 63],
+     "ink": [8, 5, 60, 63]
+    },
+    {
+     "id": "warden/true/windup",
+     "px": [62, 63],
+     "ink": [8, 2, 59, 63]
+    },
+    {
+     "id": "warden/true/impact",
+     "px": [62, 63],
+     "ink": [8, 5, 61, 63]
+    },
+    {
+     "id": "warden/true/echo",
+     "px": [62, 63],
+     "ink": [8, 2, 59, 63]
+    },
+    {
+     "id": "warden/true/stunned",
+     "px": [62, 63],
+     "ink": [8, 8, 60, 63]
+    },
+    {
+     "id": "warden/true/kneel",
+     "px": [62, 63],
+     "ink": [8, 17, 60, 63]
+    },
+    {
+     "id": "opening/wagon",
+     "px": [59, 36],
+     "ink": [2, 3, 58, 36]
+    },
+    {
+     "id": "opening/inscription",
+     "px": [26, 27],
+     "ink": [3, 4, 24, 27]
+    },
+    {
+     "id": "opening/seal",
+     "px": [26, 27],
+     "ink": [3, 10, 24, 27]
+    },
+    {
+     "id": "opening/gate",
+     "px": [23, 27],
+     "ink": [3, 6, 20, 27]
+    },
+    {
+     "id": "opening/bread-shelf",
+     "px": [32, 28],
+     "ink": [2, 7, 31, 28]
+    },
+    {
+     "id": "opening/bell-rope",
+     "px": [26, 27],
+     "ink": [3, 0, 24, 27]
+    },
+    {
+     "id": "opening/bread-crate",
+     "px": [19, 15],
+     "ink": [0, 1, 19, 14]
+    },
+    {
+     "id": "opening/flag",
+     "px": [26, 48],
+     "ink": [1, 3, 25, 48]
+    }
+   ]
+  },
+  {
+   "purpose": "玩家及居民",
+   "source": "src/client/assets/white-village/people.png",
+   "collision": "脚下 1 格。来访者允许同格。",
+   "states": "玩家四向各三帧，居民外观由身份档案指定。",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "hero-up0",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "hero-up1",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "hero-up2",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "hero-down0",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "hero-down1",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "hero-down2",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "hero-left0",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "hero-left1",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "hero-left2",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "hero-right0",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "hero-right1",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "hero-right2",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "person-elder",
+     "px": [24, 27],
+     "ink": [3, 2, 21, 27]
+    },
+    {
+     "id": "person-merchant",
+     "px": [24, 27],
+     "ink": [2, 3, 23, 27]
+    },
+    {
+     "id": "person-ferryman",
+     "px": [24, 27],
+     "ink": [2, 3, 23, 27]
+    },
+    {
+     "id": "person-headcloth",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "person-braid",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "person-reed-cape",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "person-red-satchel",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "person-ivy",
+     "px": [24, 27],
+     "ink": [3, 3, 21, 27]
+    },
+    {
+     "id": "person-rowan",
+     "px": [24, 27],
+     "ink": [3, 2, 21, 27]
+    },
+    {
+     "id": "person-mara",
+     "px": [24, 27],
+     "ink": [3, 2, 21, 27]
+    }
+   ]
+  },
+  {
+   "purpose": "林地生物和泥蟹",
+   "source": "src/client/characters.ts",
+   "collision": "活体 1 格。掉落可站立。",
+   "states": "追击或瞄准。危险格另由场景绘制。",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "foe-pursue",
+     "px": [25, 22],
+     "ink": [2, 2, 24, 22]
+    },
+    {
+     "id": "foe-mark",
+     "px": [25, 22],
+     "ink": [0, 3, 24, 22]
+    },
+    {
+     "id": "loot-herb",
+     "px": [30, 30],
+     "ink": [7, 11, 23, 27]
+    },
+    {
+     "id": "loot-grain",
+     "px": [30, 30],
+     "ink": [5, 4, 27, 28]
+    }
+   ]
+  },
+  {
+   "purpose": "采集点和地标",
+   "source": "src/client/village-sprites.ts、src/client/characters.ts",
+   "collision": "固定交互对象占 1 格，开放出口按连接记录通行。",
+   "states": "粮、药、木箱各有结算前后两种状态。",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "place-rest",
+     "px": [30, 30],
+     "ink": [4, 8, 26, 28]
+    },
+    {
+     "id": "place-grain",
+     "px": [24, 24],
+     "ink": [2, 2, 24, 23]
+    },
+    {
+     "id": "place-grain-spent",
+     "px": [24, 24],
+     "ink": [2, 11, 21, 23]
+    },
+    {
+     "id": "place-herb",
+     "px": [20, 20],
+     "ink": [1, 4, 18, 20]
+    },
+    {
+     "id": "place-herb-spent",
+     "px": [20, 20],
+     "ink": [8, 13, 14, 19]
+    },
+    {
+     "id": "place-chest",
+     "px": [16, 24],
+     "ink": [0, 10, 16, 24]
+    },
+    {
+     "id": "place-chest-spent",
+     "px": [16, 24],
+     "ink": [1, 3, 15, 24]
+    },
+    {
+     "id": "place-anchor",
+     "px": [30, 30],
+     "ink": [6, 7, 25, 28]
+    },
+    {
+     "id": "place-overlook",
+     "px": [30, 30],
+     "ink": [3, 9, 28, 28]
+    },
+    {
+     "id": "place-sign",
+     "px": [30, 30],
+     "ink": [5, 10, 25, 26]
+    }
+   ]
+  },
+  {
+   "purpose": "分水日可操作的实物",
+   "source": "src/client/river-art.ts",
+   "collision": "实物占脚下 1 格。碎石浅辙和泥地拖痕可踩上察看。杉木就位后开放桥格。",
+   "states": "分水槽决定闸杆朝向、轮中水色和药苗状态，磨轮通水后另有转动帧。",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "river-sluice-mill",
+     "px": [30, 30],
+     "ink": [3, 3, 28, 29]
+    },
+    {
+     "id": "river-sluice-nursery",
+     "px": [30, 30],
+     "ink": [3, 3, 28, 29]
+    },
+    {
+     "id": "river-sluice-undecided",
+     "px": [30, 30],
+     "ink": [3, 3, 28, 29]
+    },
+    {
+     "id": "river-watermark-mill",
+     "px": [30, 30],
+     "ink": [3, 3, 28, 29]
+    },
+    {
+     "id": "river-timber-mill",
+     "px": [30, 30],
+     "ink": [2, 11, 28, 29]
+    },
+    {
+     "id": "river-crate-mill",
+     "px": [30, 30],
+     "ink": [3, 7, 28, 29]
+    },
+    {
+     "id": "river-millwheel-mill",
+     "px": [30, 30],
+     "ink": [3, 4, 28, 29]
+    },
+    {
+     "id": "river-millwheel-nursery",
+     "px": [30, 30],
+     "ink": [3, 4, 28, 29]
+    },
+    {
+     "id": "river-seedbed-mill",
+     "px": [30, 30],
+     "ink": [3, 14, 28, 29]
+    },
+    {
+     "id": "river-seedbed-nursery",
+     "px": [30, 30],
+     "ink": [3, 11, 28, 29]
+    },
+    {
+     "id": "river-high-ruts-mill",
+     "px": [30, 30],
+     "ink": [3, 12, 28, 29]
+    },
+    {
+     "id": "river-tow-marks-mill",
+     "px": [30, 30],
+     "ink": [3, 9, 28, 29]
+    },
+    {
+     "id": "river-millwheel-running",
+     "px": [30, 30],
+     "ink": [3, 4, 28, 29]
+    }
+   ]
+  },
+  {
+   "purpose": "树木、建筑和器具",
+   "source": "src/client/village-sprites.ts、src/client/scenery.ts",
+   "collision": "每个种类的所有变体共用该条目的 blocks。",
+   "states": "较高的前景挡住人时淡出。",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "prop-pine0",
+     "px": [46, 55],
+     "ink": [7, 8, 43, 55],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-pine1",
+     "px": [46, 55],
+     "ink": [7, 13, 43, 55],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-pine2",
+     "px": [46, 55],
+     "ink": [7, 3, 43, 55],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-pine3",
+     "px": [46, 55],
+     "ink": [7, 10, 43, 55],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-oak0",
+     "px": [32, 32],
+     "ink": [4, 1, 28, 32],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-oak1",
+     "px": [26, 31],
+     "ink": [1, 1, 25, 31],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-cottage0",
+     "px": [80, 81],
+     "ink": [0, 5, 80, 81],
+     "blocks": [
+      [-2, -2],
+      [-1, -2],
+      [0, -2],
+      [1, -2],
+      [2, -2],
+      [-2, -1],
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+      [2, -1],
+      [-2, 0],
+      [-1, 0],
+      [0, 0],
+      [1, 0],
+      [2, 0]
+     ]
+    },
+    {
+     "id": "prop-lodge0",
+     "px": [100, 74],
+     "ink": [2, 2, 98, 74],
+     "blocks": [
+      [-2, -2],
+      [-1, -2],
+      [0, -2],
+      [1, -2],
+      [2, -2],
+      [-2, -1],
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+      [2, -1],
+      [-2, 0],
+      [-1, 0],
+      [0, 0],
+      [1, 0],
+      [2, 0]
+     ]
+    },
+    {
+     "id": "prop-stall0",
+     "px": [62, 49],
+     "ink": [3, 7, 61, 49],
+     "blocks": [
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-stall1",
+     "px": [62, 49],
+     "ink": [3, 7, 61, 49],
+     "blocks": [
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-stall2",
+     "px": [62, 49],
+     "ink": [3, 7, 61, 49],
+     "blocks": [
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-stall3",
+     "px": [62, 49],
+     "ink": [3, 7, 61, 49],
+     "blocks": [
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-well0",
+     "px": [56, 43],
+     "ink": [13, 7, 43, 41],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-fence0",
+     "px": [17, 16],
+     "ink": [1, 1, 17, 16],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-rock0",
+     "px": [16, 16],
+     "ink": [2, 2, 12, 10],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-rock1",
+     "px": [16, 16],
+     "ink": [0, 2, 16, 14],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-barrel0",
+     "px": [56, 43],
+     "ink": [21, 22, 38, 40],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-crate0",
+     "px": [16, 16],
+     "ink": [1, 0, 15, 16],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-dock0",
+     "px": [48, 16],
+     "ink": [2, 0, 45, 16],
+     "blocks": []
+    },
+    {
+     "id": "prop-garden0",
+     "px": [48, 26],
+     "ink": [2, 3, 48, 25],
+     "blocks": [
+      [-1, 0],
+      [0, 0],
+      [1, 0]
+     ]
+    },
+    {
+     "id": "prop-log0",
+     "px": [24, 18],
+     "ink": [0, 3, 24, 15],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-ruin0",
+     "px": [56, 43],
+     "ink": [10, 6, 47, 39],
+     "blocks": [
+      [-1, 0],
+      [1, 0]
+     ]
+    },
+    {
+     "id": "prop-ruin1",
+     "px": [56, 43],
+     "ink": [11, 11, 47, 39],
+     "blocks": [
+      [-1, 0],
+      [1, 0]
+     ]
+    },
+    {
+     "id": "prop-ruin2",
+     "px": [56, 43],
+     "ink": [10, 6, 47, 39],
+     "blocks": [
+      [-1, 0],
+      [1, 0]
+     ]
+    },
+    {
+     "id": "prop-ruin3",
+     "px": [56, 43],
+     "ink": [11, 11, 47, 39],
+     "blocks": [
+      [-1, 0],
+      [1, 0]
+     ]
+    },
+    {
+     "id": "prop-boat0",
+     "px": [56, 43],
+     "ink": [8, 21, 47, 37],
+     "blocks": []
+    },
+    {
+     "id": "prop-lantern0",
+     "px": [56, 43],
+     "ink": [21, 9, 37, 37],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-lantern1",
+     "px": [56, 43],
+     "ink": [21, 9, 37, 37],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-lantern2",
+     "px": [56, 43],
+     "ink": [21, 9, 37, 37],
+     "blocks": [
+      [0, 0]
+     ]
+    },
+    {
+     "id": "prop-lantern3",
+     "px": [56, 43],
+     "ink": [21, 9, 37, 37],
+     "blocks": [
+      [0, 0]
+     ]
+    }
+   ]
+  },
+  {
+   "purpose": "白棘村、镇、林地和北路的地面",
+   "source": "src/client/village-ground.ts、src/client/terrain-art.ts",
+   "collision": "水面与有阻挡标记的格子不可走。木桥、浅滩等按当前地图计算。",
+   "states": "初始地形和每种分水、架桥组合。",
+   "anchor": "左上角",
+   "assets": [
+    {
+     "id": "white-village-meadow",
+     "px": [480, 320],
+     "ink": [0, 0, 480, 320]
+    },
+    {
+     "id": "land-town",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-woods",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-road",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-town-mill-false",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-woods-mill-false",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-road-mill-false",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-town-mill-true",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-woods-mill-true",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-road-mill-true",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-town-nursery-false",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-woods-nursery-false",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-road-nursery-false",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-town-nursery-true",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-woods-nursery-true",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-road-nursery-true",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-town-undecided-false",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-woods-undecided-false",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-road-undecided-false",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-town-undecided-true",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-woods-undecided-true",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    },
+    {
+     "id": "land-road-undecided-true",
+     "px": [544, 336],
+     "ink": [0, 0, 544, 336]
+    }
+   ]
+  },
+  {
+   "purpose": "菜单、背包与状态图标",
+   "source": "src/client/icons.ts",
+   "collision": "无",
+   "states": "浅色、深色。已有专色的图标两种模式同色。",
+   "anchor": "图标中央",
+   "assets": [
+    {
+     "id": "icon/map/dark",
+     "px": [10, 10],
+     "ink": [0, 1, 10, 9]
+    },
+    {
+     "id": "icon/map/light",
+     "px": [10, 10],
+     "ink": [0, 1, 10, 9]
+    },
+    {
+     "id": "icon/bag/dark",
+     "px": [10, 10],
+     "ink": [1, 0, 9, 9]
+    },
+    {
+     "id": "icon/bag/light",
+     "px": [10, 10],
+     "ink": [1, 0, 9, 9]
+    },
+    {
+     "id": "icon/pause/dark",
+     "px": [10, 10],
+     "ink": [2, 1, 8, 8]
+    },
+    {
+     "id": "icon/pause/light",
+     "px": [10, 10],
+     "ink": [2, 1, 8, 8]
+    },
+    {
+     "id": "icon/pin/dark",
+     "px": [10, 10],
+     "ink": [1, 0, 9, 9]
+    },
+    {
+     "id": "icon/pin/light",
+     "px": [10, 10],
+     "ink": [1, 0, 9, 9]
+    },
+    {
+     "id": "icon/save/dark",
+     "px": [10, 10],
+     "ink": [1, 0, 9, 8]
+    },
+    {
+     "id": "icon/save/light",
+     "px": [10, 10],
+     "ink": [1, 0, 9, 8]
+    },
+    {
+     "id": "icon/book/dark",
+     "px": [10, 10],
+     "ink": [0, 1, 9, 9]
+    },
+    {
+     "id": "icon/book/light",
+     "px": [10, 10],
+     "ink": [0, 1, 9, 9]
+    },
+    {
+     "id": "icon/flag/dark",
+     "px": [10, 10],
+     "ink": [1, 0, 9, 8]
+    },
+    {
+     "id": "icon/flag/light",
+     "px": [10, 10],
+     "ink": [1, 0, 9, 8]
+    },
+    {
+     "id": "icon/coin/dark",
+     "px": [10, 10],
+     "ink": [0, 0, 10, 9]
+    },
+    {
+     "id": "icon/coin/light",
+     "px": [10, 10],
+     "ink": [0, 0, 10, 9]
+    },
+    {
+     "id": "icon/heart/dark",
+     "px": [10, 10],
+     "ink": [0, 1, 8, 8]
+    },
+    {
+     "id": "icon/heart/light",
+     "px": [10, 10],
+     "ink": [0, 1, 8, 8]
+    },
+    {
+     "id": "icon/grain/dark",
+     "px": [10, 10],
+     "ink": [1, 0, 9, 9]
+    },
+    {
+     "id": "icon/grain/light",
+     "px": [10, 10],
+     "ink": [1, 0, 9, 9]
+    },
+    {
+     "id": "icon/herb/dark",
+     "px": [10, 10],
+     "ink": [1, 0, 9, 9]
+    },
+    {
+     "id": "icon/herb/light",
+     "px": [10, 10],
+     "ink": [1, 0, 9, 9]
+    },
+    {
+     "id": "icon/sword/dark",
+     "px": [10, 10],
+     "ink": [1, 0, 10, 9]
+    },
+    {
+     "id": "icon/sword/light",
+     "px": [10, 10],
+     "ink": [1, 0, 10, 9]
+    },
+    {
+     "id": "icon/log/dark",
+     "px": [10, 10],
+     "ink": [1, 0, 8, 8]
+    },
+    {
+     "id": "icon/log/light",
+     "px": [10, 10],
+     "ink": [1, 0, 8, 8]
+    },
+    {
+     "id": "icon/pointer/dark",
+     "px": [10, 10],
+     "ink": [1, 0, 7, 9]
+    },
+    {
+     "id": "icon/pointer/light",
+     "px": [10, 10],
+     "ink": [1, 0, 7, 9]
+    },
+    {
+     "id": "icon/compass/dark",
+     "px": [10, 10],
+     "ink": [1, 0, 8, 8]
+    },
+    {
+     "id": "icon/compass/light",
+     "px": [10, 10],
+     "ink": [1, 0, 8, 8]
+    },
+    {
+     "id": "icon/close/dark",
+     "px": [10, 10],
+     "ink": [1, 1, 8, 8]
+    },
+    {
+     "id": "icon/close/light",
+     "px": [10, 10],
+     "ink": [1, 1, 8, 8]
+    },
+    {
+     "id": "icon/check/dark",
+     "px": [10, 10],
+     "ink": [1, 1, 9, 7]
+    },
+    {
+     "id": "icon/check/light",
+     "px": [10, 10],
+     "ink": [1, 1, 9, 7]
+    },
+    {
+     "id": "icon/fire/dark",
+     "px": [10, 10],
+     "ink": [1, 0, 9, 8]
+    },
+    {
+     "id": "icon/fire/light",
+     "px": [10, 10],
+     "ink": [1, 0, 9, 8]
+    },
+    {
+     "id": "icon/leaf/dark",
+     "px": [10, 10],
+     "ink": [1, 1, 9, 8]
+    },
+    {
+     "id": "icon/leaf/light",
+     "px": [10, 10],
+     "ink": [1, 1, 9, 8]
+    },
+    {
+     "id": "icon/sound/dark",
+     "px": [10, 10],
+     "ink": [0, 0, 10, 8]
+    },
+    {
+     "id": "icon/sound/light",
+     "px": [10, 10],
+     "ink": [0, 0, 10, 8]
+    },
+    {
+     "id": "icon/brand/dark",
+     "px": [36, 36],
+     "ink": [0, 0, 36, 36]
+    },
+    {
+     "id": "icon/brand/light",
+     "px": [36, 36],
+     "ink": [0, 0, 36, 36]
+    },
+    {
+     "id": "icon/portrait/dark",
+     "px": [36, 36],
+     "ink": [0, 0, 36, 36]
+    },
+    {
+     "id": "icon/portrait/light",
+     "px": [36, 36],
+     "ink": [0, 0, 36, 36]
+    }
+   ]
+  },
+  {
+   "purpose": "开屏原画",
+   "source": "src/client/assets/river-dawn.webp",
+   "collision": "无",
+   "states": "单幅",
+   "anchor": "画面中央",
+   "assets": [
+    {
+     "id": "opening/river-dawn",
+     "px": [1672, 941],
+     "ink": [0, 0, 1672, 941]
+    }
+   ]
+  },
+  {
+   "purpose": "北集灯串",
+   "source": "content/packs/north-fair/assets/lantern-line.png",
+   "collision": "无",
+   "states": "单幅",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "assets/lantern-line.png",
+     "px": [96, 24],
+     "ink": [0, 0, 96, 24]
+    }
+   ]
+  },
+  {
+   "purpose": "白棘村开场封面",
+   "source": "src/client/assets/whitebriar-cover.webp",
+   "collision": "无",
+   "states": "单幅",
+   "anchor": "画面中央",
+   "assets": [
+    {
+     "id": "opening/whitebriar-cover",
+     "px": [544, 340],
+     "ink": [0, 0, 544, 340]
+    }
+   ]
+  }
+ ],
+ "dynamic": [
+  {
+   "id": "woodland-edge",
+   "source": "src/client/scene.ts",
+   "px": [96, 80],
+   "ink": [0, 0, 96, 80],
+   "collision": "无",
+   "states": "仅在地图外可见"
+  },
+  {
+   "id": "quest-marker",
+   "source": "src/client/scene.ts",
+   "px": [11, 16],
+   "ink": [0, 0, 11, 13],
+   "collision": "无",
+   "states": "有委托且对象在当前地区时显示"
+  },
+  {
+   "id": "changed-{regionId}",
+   "source": "src/client/village-ground.ts、src/client/terrain-art.ts",
+   "px": "地图格数 × 16",
+   "ink": "整张地图",
+   "collision": "结算后重建的地形",
+   "states": "地面发生改变时重绘"
+  },
+  {
+   "id": "pack/{contentHash}/terrain",
+   "source": "内容包内的地区数据及 src/client/village-ground.ts",
+   "px": "地图格数 × 16",
+   "ink": "整张地图",
+   "collision": "已验证地形与阻挡表",
+   "states": "只绑定对应内容哈希"
+  },
+  {
+   "id": "pack/{contentHash}/assets/{file}.png",
+   "source": "逐文件核验的内容包 PNG",
+   "px": "按 PNG 的宽高",
+   "ink": "由文件透明通道决定",
+   "collision": "装饰无碰撞",
+   "states": "只绑定对应内容哈希"
+  }
+ ]
+}

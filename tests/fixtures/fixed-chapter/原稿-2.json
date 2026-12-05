@@ -1,0 +1,138 @@
+{
+  "proposal": {
+    "kind": "episode",
+    "causes": ["2b222ee8-2ddd-4c8c-b65b-28bb62ad1791:68"],
+    "reads": [
+      {
+        "kind": "intent",
+        "actorId": "journey/goal",
+        "eventId": "2b222ee8-2ddd-4c8c-b65b-28bb62ad1791:68"
+      }
+    ],
+    "content": {
+      "name": "给阿禾家留住麦种",
+      "english": "Saving Ahe's Seed Wheat",
+      "arrival": "断旗关的守卫洛安手里有张纸条。木桥村的阿禾想给家里找些粮。",
+      "basisIndex": 0,
+      "possibility": "去断旗关问洛安。要是愿意帮忙，就回木桥村找阿禾，亲手送给她一份背包里的粮。",
+      "episode": {
+        "playContract": {
+          "purpose": "objective",
+          "intentEventRefs": ["2b222ee8-2ddd-4c8c-b65b-28bb62ad1791:68"],
+          "localGoal": "在断旗关问守卫洛安。愿意帮忙的话，就沿木桥驿道回木桥村，亲手交给阿禾一份粮，看她把自家留着播种的麦子收好。",
+          "promises": [
+            {
+              "id": "save-ahe-seed",
+              "acceptedBy": {"nodeId": "ask-rowan", "choiceIndex": 0},
+              "completionNodeIds": ["give-grain"],
+              "targetRefs": ["seed/white/bread-neighbor"],
+              "payoffRefs": [
+                {
+                  "nodeId": "give-grain",
+                  "choiceIndex": 0,
+                  "expectedEffect": {"kind": "witness", "at": "seed/white/bread-neighbor"}
+                }
+              ],
+              "revisitRefs": ["seed/white/bread-neighbor"],
+              "allowPriorEvidence": false,
+              "defer": null
+            }
+          ],
+          "factsUsed": ["2b222ee8-2ddd-4c8c-b65b-28bb62ad1791:68"],
+          "settlements": [],
+          "chapterEnds": [
+            {
+              "nodeId": "give-grain",
+              "choiceIndex": 0,
+              "state": "completed",
+              "nextGoals": []
+            }
+          ]
+        },
+        "route": null,
+        "changes": [
+          {
+            "node": "give-grain",
+            "option": 0,
+            "kind": "evidence",
+            "key": "ahe-seed-jar",
+            "at": "seed/white/bread-neighbor",
+            "text": "阿禾家收下了你送的一份粮。阿禾把原本可能要煮掉的麦种装进罐里，盖好盖子，贴上写着「留着种」的纸条。"
+          }
+        ],
+        "anchor": "seed/white/rowan",
+        "site": null,
+        "moments": [
+          {
+            "id": "ask-rowan",
+            "at": "seed/white/rowan",
+            "on": "choice",
+            "tile": null,
+            "text": "洛安把纸条摊开：“是木桥村的阿禾写的。她家缺一份粮做晚饭。你愿意从背包里拿一份，亲手送给她吗？”",
+            "choices": [
+              {
+                "label": "答应送一份粮",
+                "outcome": "洛安说：“沿木桥驿道回木桥村，去找阿禾。到她跟前再把粮交给她。”",
+                "next": "give-grain",
+                "pay": null,
+                "gain": null,
+                "open": false,
+                "land": null,
+                "witness": null,
+                "visitor": null
+              },
+              {
+                "label": "先把粮留着",
+                "outcome": "你没有答应送粮，粮食还在背包里。",
+                "next": null,
+                "pay": null,
+                "gain": null,
+                "open": false,
+                "land": null,
+                "witness": null,
+                "visitor": null
+              }
+            ],
+            "reading": {
+              "title": "阿禾的纸条",
+              "paragraphs": [
+                "洛安，我家只剩一小袋留着播种的麦子。要是有人能送一份粮来做晚饭，我们就不用煮这袋麦子了。——木桥村，阿禾"
+              ]
+            }
+          },
+          {
+            "id": "give-grain",
+            "at": "seed/white/bread-neighbor",
+            "on": "choice",
+            "tile": null,
+            "text": "阿禾手边放着一小袋麦子和一只空罐。她说：“这袋麦子是我家留着播种的。今晚有别的粮下锅，我就能把它收进罐里，免得家里人拿错。”",
+            "choices": [
+              {
+                "label": "交给阿禾一份粮",
+                "outcome": "阿禾接过你递来的一份粮，放在一边：“这份够我家做今晚的饭。”她把自家的麦子倒进空罐，盖紧盖子，贴上写着「留着种」的纸条。",
+                "next": null,
+                "pay": {"item": "grain", "amount": 1},
+                "gain": null,
+                "open": false,
+                "land": null,
+                "witness": {
+                  "at": "seed/white/bread-neighbor",
+                  "text": "我家收了你送的一份粮做晚饭。贴着「留着种」的罐里，是我们原先那袋麦子。多亏你，我没把它煮掉。"
+                },
+                "visitor": null
+              }
+            ],
+            "reading": null
+          }
+        ]
+      },
+      "editorial": {
+        "sourceEventIds": ["2b222ee8-2ddd-4c8c-b65b-28bb62ad1791:68"],
+        "question": "背包里的一份粮能帮到哪户人家？除了做一顿晚饭，它还能保住什么？",
+        "decision": "玩家在洛安面前决定是否帮忙。答应后走现有的路回村，在阿禾面前确认交出一份粮。",
+        "consequence": "交粮时扣一份库存，阿禾当面收下并封好自家的麦种。回访阿禾能核对收粮的是她家，以及她留存的是哪袋麦子。",
+        "distinction": "不去粮摊买粮，也不用回关口交差。用现有口粮换下原本可能要下锅的麦种，交付和验看都在收粮人面前完成。"
+      }
+    }
+  }
+}

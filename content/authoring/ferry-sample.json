@@ -1,0 +1,50 @@
+{
+  "name": "潮生粮栈",
+  "english": "Tidewater Granary",
+  "arrival": "码头上晾着湿缆绳，绿布棚里传来木斗刮过米袋的沙沙声。",
+  "merchant": "粮商夏满",
+  "greeting": "先看看木斗，再问一份米的价。船上只剩这十二袋，卖出去一袋，下一斗得重新称。",
+  "donorGreeting": "桑婆婆托船捎了话，说你给渡口添过粮。这一斗按丰水时候的价给你。",
+  "guide": "船工阿竹",
+  "rumor": "我在南门系了白布条。想回北路，就朝挂白布条的南门走。",
+  "landscape": "quay",
+  "stallX": 17,
+  "landmarks": [
+    "barrel",
+    "crate",
+    "oak",
+    "garden",
+    "pine"
+  ],
+  "feature": "boat",
+  "light": "amber",
+  "featureName": "系着黄灯的平底船",
+  "featureText": "船舷上有一圈浅水留下的白印，黄灯下面还挂着一只装谷的木斗。",
+  "errand": {
+    "title": "木斗上的水印",
+    "request": "井边的人怕谷斗受了潮。替我看看船上的木斗，把水印的位置告诉桑婆婆。",
+    "task": "inspect",
+    "returnTo": "elder",
+    "finding": "水印留在斗底下面，谷子摸上去还是干的。",
+    "reply": "这下能放心叫船来收麦了。你跑了两岸，拿着这两枚金币，路上用。",
+    "onward": "还有一只盖蓝布的木斗被船捎去了上游，船工想打听它在哪一岸卸货。"
+  },
+  "priceExpression": "Math.max(2, Math.min(12, 5 + Math.ceil(Math.max(0, 12 - stock) / 3) - Math.floor(donated / 3)))",
+  "cases": [
+    {
+      "stock": 12,
+      "donated": 0,
+      "price": 5
+    },
+    {
+      "stock": 11,
+      "donated": 0,
+      "price": 6
+    },
+    {
+      "stock": 12,
+      "donated": 3,
+      "price": 4
+    }
+  ]
+}

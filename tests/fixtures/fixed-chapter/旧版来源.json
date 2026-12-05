@@ -1,0 +1,16 @@
+{
+  "buildId": "riverside-m3-6b723f75460bb3ac",
+  "jobId": "5b42889d-d13c-4cf6-a575-543862b3538e",
+  "attempts": [
+    {
+      "attempt": 1,
+      "zone": "candidate",
+      "sceneHash": "fa5a88edf1d8e7eff8a4072ea2c2021222fc67fb36b108d6aff1969257b744b0"
+    },
+    {
+      "attempt": 2,
+      "zone": "candidate-2",
+      "sceneHash": "f16804b741522791c23dc3e48d90cbbbc1f02b9ec810cc939c33eaf95c710e3e"
+    }
+  ]
+}

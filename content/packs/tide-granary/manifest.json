@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "packageId": "river/tide-granary",
+  "version": "1.0.0",
+  "mode": "append",
+  "hostApiVersion": 1,
+  "assetCatalogVersion": "riverside-seed-1",
+  "dependencies": [
+    "seed"
+  ],
+  "target": {
+    "worldId": "b1474161-3ac0-4f08-8698-050f4e740a87",
+    "branchId": "db8af8fe-f2e3-4c08-bfed-99af4a6aa31e"
+  },
+  "attachment": {
+    "anchorId": "seed/north-road/exit",
+    "entryRegionId": "river/tide-granary/landing",
+    "returnAnchorId": "river/tide-granary/south-gate"
+  },
+  "requires": [
+    {
+      "kind": "entity-exists",
+      "entityId": "seed/north-road/exit"
+    }
+  ],
+  "rule": {
+    "moduleId": "river/tide-granary/grain-price",
+    "merchantId": "river/tide-granary/keeper",
+    "sourceEntry": "rules/grain.ts",
+    "handlerId": "market/v1",
+    "stateSchemaVersion": 1,
+    "capabilities": [
+      "exchange"
+    ],
+    "initialGrain": 12
+  },
+  "files": [
+    "regions/landing.json",
+    "rules/grain.ts",
+    "rules/grain.js",
+    "cases/quotes.json",
+    "design-note.md"
+  ]
+}

@@ -1,0 +1,81 @@
+<main id="game" aria-label="河岸行记游戏画面">
+  <div id="field" tabindex="-1" aria-label="游戏区域">
+    <div id="phaser"></div>
+    <div class="world-shade" aria-hidden="true"></div>
+    <output id="field-label" hidden></output>
+    <div id="exits"></div>
+  </div>
+  <div class="hud-left">
+    <section class="player-hud" aria-label="玩家状态">
+      <button class="portrait-frame" data-panel="pause" aria-label="打开游戏菜单" title="游戏菜单"><img data-art="portrait" alt="旅人"></button>
+      <div class="player-info">
+        <div class="player-name"><strong>旅人</strong><span class="gold" id="gold"></span></div>
+        <div id="vitals"></div>
+      </div>
+    </section>
+    <details id="objective" class="quest-hud" open>
+      <summary><span class="quest-heading"><img data-art="flag" class="pixel-icon" alt="">行纪目标</span><span id="quest-tag"></span><i class="chevron"></i></summary>
+      <div id="quest" role="button" tabindex="0" aria-label="查看追踪目标的日志详情"></div>
+      <button id="quest-locate" class="action" hidden>地图定位</button>
+      <button id="chapter-summary" class="action" hidden>旅程目标</button>
+    </details>
+    <section id="navigation-hint" class="navigation-hint" aria-label="新手提示" hidden>
+      <p role="status">想查马车的位置？按 <kbd id="navigation-key"></kbd> 打开日志，选「追踪并定位」。</p>
+      <div><button id="navigation-open-log" class="action">打开日志</button><button id="navigation-dismiss" class="action">跳过提示</button></div>
+    </section>
+  </div>
+  <aside class="hud-right" aria-label="方位与见闻">
+    <button class="chart" data-panel="map" aria-label="打开旅行地图" title="旅行地图">
+      <span class="chart-paper"><canvas id="mini-terrain" aria-hidden="true"></canvas><span id="mini-quests"></span><i id="mini-target" hidden></i><i id="mini-you">▲</i><span class="north">北</span></span>
+      <span class="chart-caption"><img data-art="pin" class="pixel-icon" alt=""><strong id="region-name"></strong></span>
+    </button>
+    <details id="journal" class="journal">
+      <summary><img data-art="book" class="pixel-icon" alt="">旅途见闻<i class="chevron"></i></summary>
+      <button data-panel="journal" class="open-book">打开旅途日志</button>
+      <p id="author-note" hidden></p>
+      <div class="journal-tabs" aria-label="行纪分类"><button data-page="changes" aria-pressed="true">变化</button><button data-page="goals">线索</button><button data-page="evidence">证据</button></div>
+      <ol id="history"></ol>
+    </details>
+  </aside>
+  <section id="warden-status" aria-label="守门人战斗状态" hidden>
+    <div class="warden-summary">
+      <div class="warden-objective">
+        <strong id="warden-objective"></strong>
+        <span id="warden-phase"></span>
+      </div>
+      <div class="warden-health">
+        <span>旅人体力 <b id="warden-player-vitals"></b></span>
+        <span>守门人体力 <b id="warden-vitals"></b></span>
+      </div>
+      <nav aria-label="战斗面板">
+        <button data-combat-panel="map">地图</button>
+        <button data-combat-panel="journal">日志</button>
+        <button data-combat-panel="pause">菜单</button>
+      </nav>
+    </div>
+    <p id="warden-warning" class="combat-warning" role="status" hidden></p>
+  </section>
+  <div id="field-feedback"><div id="float-note" role="status"></div>
+    <div id="context" class="context"></div></div>
+  <button id="opening-generation" class="action" data-panel="generation" hidden></button>
+  <span id="save-status" role="status"></span>
+</main>
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <div class="dialog-head">
+    <div class="dialog-title" id="dialog-title"></div>
+    <button id="x-close" aria-label="关闭"><kbd aria-hidden="true">Esc</kbd><img class="pixel-icon" data-art="close" alt=""></button>
+  </div>
+  <div id="dialog-body"></div>
+  <details id="delivery" hidden>
+    <summary>内容投递</summary>
+    <div id="delivery-status" role="status"></div>
+    <div class="choices"><button class="action" data-act="deliver-granary">投递潮生粮栈</button><button class="action" data-act="deliver-market">投递北方集市</button><button class="action" data-act="check-deliveries">检查新内容</button></div>
+    <div id="journey-timing"></div>
+    <div id="director-status"></div>
+    <button class="action" data-act="toggle-director" id="toggle-director">暂停主动开发</button>
+    <button class="action" hidden data-act="cancel-letter" id="cancel-letter">撤回口信</button>
+    <small id="delivery-target"></small>
+  </details>
+  <input id="backup-file" type="file" accept=".json,application/json" hidden>
+  <div id="dialog-feedback" role="status"></div>
+</dialog>

@@ -1,0 +1,222 @@
+[
+  {
+    "id": "bridge",
+    "previous": {
+      "version": 1,
+      "contentHash": "af1760438ed067f3720feeb09f91d8efb6bf2574fe6e20527896f7119ea62e0a"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "a2851cc85b597fc6bf8e9671ed2a71b918989a04c8c70301fdba0aaaeb8f90c0"
+    }
+  },
+  {
+    "id": "chest",
+    "previous": {
+      "version": 1,
+      "contentHash": "631ab53e86cc6d1e7df462dbbab89477c14c7d63e43b54223942a3985061a620"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "0429572b63b5cccca1ddc60058a0ef0e6fc7f999c37af27c7f7cd2b2a8f6c3aa"
+    }
+  },
+  {
+    "id": "chicken",
+    "previous": {
+      "version": 1,
+      "contentHash": "6b5b9ee4e523053186a6eb673ecd6f7791cea950a40a34017a4ad4f1d0198c06"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "0762ea56b8747b8db54a23c547699ec1569f4022491e5394a284bb70278443cb"
+    }
+  },
+  {
+    "id": "cliff",
+    "previous": {
+      "version": 1,
+      "contentHash": "5a94736fee62b55174bfa60f67d6f1897f4115fd7d76d85b7f6ddee530dea97b"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "024b3e2e17212c039270a733a755f0a9256ea6f2ac86989655d6bac352117393"
+    }
+  },
+  {
+    "id": "decor",
+    "previous": {
+      "version": 1,
+      "contentHash": "104723d6db990686551d647920e761eb5a12526ddfce29a1b565bc075080ca16"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "aa46293600942df8b2ab054368bf6cfce7b00d4d32fadb4db1b6169c3b94d171"
+    }
+  },
+  {
+    "id": "fences",
+    "previous": {
+      "version": 1,
+      "contentHash": "8e23ba3a0d7ff9bfa93193da43f03cbb49159094ce7eef6e12184ebc1c79ebd9"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "eb0a4b50acb2a619c0f1d02b33089d2e96289b3c979a083439deb2d1b63673e4"
+    }
+  },
+  {
+    "id": "ground",
+    "previous": {
+      "version": 1,
+      "contentHash": "53d59e72da2de8dbe325f4bb7b77ae279b8e80eb0fd72ee35030233dfeb30fd3"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "005b5f1e086e357cb7e9cc74ed5e0f9eeab4ab7a516dcf4caa9a4e5e6d24478e"
+    }
+  },
+  {
+    "id": "house",
+    "previous": {
+      "version": 1,
+      "contentHash": "4746e837219fef8979cd62568a3f850bc0ec4f05d37f19dc013e55b54894656e"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "3647b5893af80fde9e7f2e376da05911c4a9e880376d9444e8a5b0f300bf7c33"
+    }
+  },
+  {
+    "id": "oak",
+    "previous": {
+      "version": 1,
+      "contentHash": "4e4477c0d08db95c0ff1e4cce84ce34f66ba29415eab788400532d1ab13f6369"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "394fa4a059f55a6de8f0a5f86ab10d4f6e9757e082325d8e204b28a68fd5ac9b"
+    }
+  },
+  {
+    "id": "player",
+    "previous": {
+      "version": 1,
+      "contentHash": "ed230a840a2f05046f567b114757f37d1b4b28573511e915c37d20bb318f9f7f"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "43f246812d25467fe8ef5836bf526ffe0cc39d2727409a294cc26fcbddd46d5c"
+    }
+  },
+  {
+    "id": "player-actions",
+    "previous": {
+      "version": 1,
+      "contentHash": "9230ed9335ee9582cfed64b8185a8bd5ac63bd4d7bb63af0a98de037d5bf7d4e"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "f83ec435a2bb36b98f63f494a264aede04ec752e38eb8e6c1a6a9277b1813698"
+    }
+  },
+  {
+    "id": "skeleton",
+    "previous": {
+      "version": 1,
+      "contentHash": "7b36a5f573ed108714ca15385e69836b0c6ab2565157d9819e7d1872ce907b8b"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "f4bdf396055886c5ac3f62248f545c16676e83720dbc061aec97289df0e3add9"
+    }
+  },
+  {
+    "id": "slime",
+    "previous": {
+      "version": 1,
+      "contentHash": "eb72e242a6a7b588a0bd0ac607f4db20bf96cbd56bf9db89b9bc62d326bd739d"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "95ebb1facae1001a18c303922f57da1b4bef8fe8879ddc89cd8f46bebbcd7c3a"
+    }
+  },
+  {
+    "id": "small-oak",
+    "previous": {
+      "version": 1,
+      "contentHash": "fe4c8028f05f5564d1a12d3dee07cf7608b9e244ffc5d083f3724f6588d5880f"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "f2697849b3139e0fa611e0107d5675a4502056bcabdde50ca2d32d7d5ab37f93"
+    }
+  },
+  {
+    "id": "soldier-attack",
+    "previous": {
+      "version": 1,
+      "contentHash": "907f5bd89b18492e7051ff3b1014a687fb8ffa501ac4486a24a1f58d198b4b20"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "9fd0ea1445abbde49d6490693f17fdd4d30fc8038b98ddfd58245f5a0d08e210"
+    }
+  },
+  {
+    "id": "soldier-death",
+    "previous": {
+      "version": 1,
+      "contentHash": "2968064e9692c43f7e4941a0106e5b370471f0e9beaedc5c40631d9daeb4c84e"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "412534281d20a723243b13534823275972302cca195987c0e9ef44b6b3a80a13"
+    }
+  },
+  {
+    "id": "soldier-hurt",
+    "previous": {
+      "version": 1,
+      "contentHash": "aaa0768cc7da2ce1fed3afd02ef7d8c9b2efeb4bdf797723f51c088bf729f1a6"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "769440802a2640787b487d44a718c85eaf2cb455a2e9e1c6e1555a9ee3e58587"
+    }
+  },
+  {
+    "id": "soldier-idle",
+    "previous": {
+      "version": 1,
+      "contentHash": "572776014e1b348e8386ce587855c53e3ebd84b8fbe9041f680a917a9d3b955a"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "3965597fa7acbeb9450853e5a91137dfd77f5332b2d55da537617ae805fecfc0"
+    }
+  },
+  {
+    "id": "soldier-walk",
+    "previous": {
+      "version": 1,
+      "contentHash": "47ad61833e22238123b591b11d985e08858bfb5098348adee496fecb41e54954"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "02ca263f5393434e47681b6d92606da5fde1bf54bc29a6c5f030bb185ac323e7"
+    }
+  },
+  {
+    "id": "site-fixtures",
+    "previous": {
+      "version": 1,
+      "contentHash": "48431f8bc210580272166e4e598e69450699314299902d721692b9c8080b2dbf"
+    },
+    "current": {
+      "version": 2,
+      "contentHash": "17cbbf7b65845edb440f95ed9e315edeb11f3fb67a557664411b799803820845"
+    }
+  }
+]

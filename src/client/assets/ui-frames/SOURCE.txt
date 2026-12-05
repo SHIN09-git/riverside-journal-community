@@ -1,0 +1,4 @@
+Riverside Journal interface frames
+
+The five pixel-art frames in this directory were drawn for this project.
+Source: scripts/render-ui-frames.py. The project license applies to these files.

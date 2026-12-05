@@ -1,0 +1,13 @@
+node_modules/
+build/
+/runtime/
+/local-music/
+本机续走位置.json
+/audit/context/experiment/**/*transcript*.json
+output/
+.playwright-cli/
+/素材包/
+*.log
+__pycache__/
+.env
+.env.*

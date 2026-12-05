@@ -1,0 +1,17 @@
+[
+  {
+    "stock": 12,
+    "donated": 0,
+    "price": 5
+  },
+  {
+    "stock": 11,
+    "donated": 0,
+    "price": 6
+  },
+  {
+    "stock": 12,
+    "donated": 3,
+    "price": 4
+  }
+]

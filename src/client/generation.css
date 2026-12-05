@@ -1,0 +1,14 @@
+.generation-now { padding: .35rem 0 1rem; border-bottom: 1px solid #b6a686; }
+.generation-now small { color: #526654; }
+.generation-now h3 { margin: .35rem 0; }
+.generation-now p { margin: .4rem 0; overflow-wrap: anywhere; }
+.generation-now progress { width: 100%; height: .75rem; accent-color: #556e45; }
+.generation-controls { margin: .65rem 0; display:flex; flex-wrap:wrap; gap:.4rem; }
+#journey-scope { font:inherit; padding:.25em .4em; max-width:100%; }
+.author-details { margin:.6rem 0; }
+.author-details summary { cursor:pointer; font-weight:600; }
+.author-details pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.85em; }
+.author-details label { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:.45rem 0; }
+.author-details select,.author-details button { font:inherit; max-width:100%; }
+.generation-choice { display: block; font-weight: 650; margin: .7rem 0 .35rem; }
+#generation-intent { box-sizing: border-box; width: 100%; font: inherit; color: #333e32; background: #fff7df; border: 1px solid #a3906a; padding: .55rem; margin: 0 0 .65rem; }

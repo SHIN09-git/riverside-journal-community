@@ -1,0 +1,267 @@
+{
+  "proposal": {
+    "kind": "episode",
+    "causes": [
+      "ade910c5-50c9-476f-9131-1eb7b92904a9:2"
+    ],
+    "reads": [
+      {
+        "kind": "intent",
+        "actorId": "journey/goal",
+        "eventId": "ade910c5-50c9-476f-9131-1eb7b92904a9:2"
+      },
+      {
+        "kind": "intent",
+        "actorId": "seed/white/ivy",
+        "eventId": "ade910c5-50c9-476f-9131-1eb7b92904a9:2"
+      }
+    ],
+    "content": {
+      "name": "关外一曲",
+      "english": "A Tune Beyond the Pass",
+      "arrival": "关外台口亮着暖灯，木台前摆着长凳。走近听众阿禾，可以坐下来听曲；南边的来路通回断旗关。",
+      "basisIndex": 0,
+      "possibility": "出关后，旅人能在关外台口坐下，听本地乐队演完一曲。",
+      "episode": {
+        "playContract": {
+          "purpose": "objective",
+          "intentEventRefs": [
+            "ade910c5-50c9-476f-9131-1eb7b92904a9:2"
+          ],
+          "localGoal": "在关外台口坐下来，听乐队演完一曲。",
+          "promises": [],
+          "factsUsed": [
+            "ade910c5-50c9-476f-9131-1eb7b92904a9:2"
+          ],
+          "settlements": [],
+          "chapterEnds": [
+            {
+              "nodeId": "listen",
+              "choiceIndex": 0,
+              "state": "completed",
+              "nextGoals": []
+            }
+          ]
+        },
+        "route": null,
+        "changes": [],
+        "choiceContract": "choice-actions/v1",
+        "anchor": "seed/white/gate",
+        "site": {
+          "width": 20,
+          "height": 14,
+          "ground": "g",
+          "open": true,
+          "passage": "关外台口",
+          "music": "market-reel",
+          "patches": [
+            {
+              "x": 9,
+              "y": 4,
+              "w": 2,
+              "h": 10,
+              "tile": "p"
+            }
+          ],
+          "people": [
+            {
+              "id": "stage",
+              "name": "音乐台",
+              "role": "sign",
+              "x": 10,
+              "y": 3,
+              "text": "供演出的木台。",
+              "persona": null,
+              "fixture": {
+                "kind": "music-stage",
+                "initial": "playing",
+                "changes": []
+              }
+            },
+            {
+              "id": "lan",
+              "name": "乐手岚",
+              "role": "worker",
+              "x": 8,
+              "y": 3,
+              "text": "一位拉琴的本地乐手。",
+              "persona": {
+                "appearanceId": "braid",
+                "bundleId": null,
+                "occupation": "乐手",
+                "want": "和同伴把曲子奏给过路人听。",
+                "knowledge": "熟悉台口常演的曲调，也熟悉同伴的鼓点。",
+                "voice": "说话轻快，习惯用节拍招呼人。",
+                "relationships": [
+                  "local/gu"
+                ]
+              },
+              "fixture": null
+            },
+            {
+              "id": "gu",
+              "name": "鼓手阿谷",
+              "role": "worker",
+              "x": 12,
+              "y": 3,
+              "text": "一位敲手鼓的本地乐手。",
+              "persona": {
+                "appearanceId": "headcloth",
+                "bundleId": null,
+                "occupation": "乐手",
+                "want": "和岚合奏，让台前的听众听得尽兴。",
+                "knowledge": "熟悉手鼓的节拍和两人合奏的曲子。",
+                "voice": "话不多，常用轻轻两下鼓点回应。",
+                "relationships": [
+                  "local/lan"
+                ]
+              },
+              "fixture": null
+            },
+            {
+              "id": "he",
+              "name": "听众阿禾",
+              "role": "traveller",
+              "x": 7,
+              "y": 8,
+              "text": "一位在台前听曲的旅人。",
+              "persona": {
+                "appearanceId": "red-satchel",
+                "bundleId": null,
+                "occupation": "过路旅人",
+                "want": "在赶路间隙听一支曲子。",
+                "knowledge": "听得出琴声与手鼓的节拍。",
+                "voice": "热情而轻声，不抢乐手的拍子。",
+                "relationships": []
+              },
+              "fixture": null
+            }
+          ],
+          "encounters": [],
+          "props": [
+            {
+              "kind": "bench",
+              "x": 6,
+              "y": 8,
+              "variant": 0,
+              "assetId": null
+            },
+            {
+              "kind": "bench",
+              "x": 13,
+              "y": 8,
+              "variant": 0,
+              "assetId": null
+            },
+            {
+              "kind": "lantern",
+              "x": 5,
+              "y": 5,
+              "variant": 0,
+              "assetId": null
+            },
+            {
+              "kind": "lantern",
+              "x": 15,
+              "y": 5,
+              "variant": 0,
+              "assetId": null
+            }
+          ],
+          "scenery": "recipe/inn-courtyard-v1"
+        },
+        "moments": [
+          {
+            "id": "listen",
+            "at": "local/he",
+            "on": "choice",
+            "tile": null,
+            "text": "阿禾指了指旁边的长凳：“想听的话，就坐这儿。”",
+            "choices": [
+              {
+                "label": "坐下听完一曲",
+                "outcome": "你坐定后，两位乐手相视点头，奏起一支新曲。手鼓沉沉落拍，琴声绕着鼓点升起来。阿禾轻敲膝头，直到最后一个音落下，才和你一起鼓掌。乐手致意后，又接上了下一段节拍。",
+                "next": "after-song",
+                "pay": null,
+                "gain": null,
+                "open": false,
+                "land": null,
+                "witness": {
+                  "at": "local/he",
+                  "text": "你在我旁边坐下，从头到尾听完了那支曲子。"
+                },
+                "visitor": null,
+                "action": {
+                  "kind": "decision"
+                }
+              },
+              {
+                "label": "这次先不听",
+                "outcome": "阿禾向你点点头，让开通路。沿南边的来路，可以回到断旗关。",
+                "next": null,
+                "pay": null,
+                "gain": null,
+                "open": false,
+                "land": null,
+                "witness": null,
+                "visitor": null,
+                "action": {
+                  "kind": "decision"
+                }
+              }
+            ],
+            "reading": null
+          },
+          {
+            "id": "after-song",
+            "at": "local/stage",
+            "on": "choice",
+            "tile": null,
+            "text": "一曲听完了。你可以请乐手稍作歇息，也可以不打断他们，从南边回关。",
+            "choices": [
+              {
+                "next": null,
+                "open": false,
+                "land": null,
+                "witness": null,
+                "visitor": null,
+                "flavor": "岚收住琴弓，阿谷把鼓槌搁在鼓边，两人笑着向听众点头。",
+                "action": {
+                  "kind": "fixture",
+                  "operation": "rest-stage",
+                  "from": null,
+                  "cost": null,
+                  "followup": null
+                }
+              },
+              {
+                "label": "暂不歇台，自己离开",
+                "outcome": "你向台上的乐手点点头；循南边来路便能回到断旗关。",
+                "next": null,
+                "pay": null,
+                "gain": null,
+                "open": false,
+                "land": null,
+                "witness": null,
+                "visitor": null,
+                "action": {
+                  "kind": "decision"
+                }
+              }
+            ],
+            "reading": null
+          }
+        ]
+      },
+      "editorial": {
+        "sourceEventIds": [
+          "ade910c5-50c9-476f-9131-1eb7b92904a9:2"
+        ],
+        "question": "旅人想找有乐队演出的地方，过关后能否坐下来听完一曲？",
+        "decision": "在听众旁选择听完或先走；曲终可去音乐台请乐手歇息，也可自行回关。",
+        "consequence": "听完全曲才结章，听众留下见证；歇台后可回来看见舞台歇息，不歇台则演奏继续。",
+        "distinction": "目前只记录了想听演出的意向，还没有到场经历；本场让旅人亲自到关外完成旁听。"
+      }
+    }
+  }
+}

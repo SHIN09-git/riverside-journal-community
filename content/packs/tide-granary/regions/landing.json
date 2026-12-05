@@ -1,0 +1,199 @@
+{
+  "id": "river/tide-granary/landing",
+  "name": "潮生粮栈",
+  "english": "Tidewater Granary",
+  "note": "码头上晾着湿缆绳，绿布棚里传来木斗刮过米袋的沙沙声。",
+  "seed": 15114376,
+  "width": 34,
+  "height": 21,
+  "terrain": [
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "wwwwwwwwwggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggg",
+    "ggggggccccccccccccccccccccccgggggg",
+    "ggggggccccccccccccccccccccccgggggg",
+    "ggggggccccccccccccccccccccccgggggg",
+    "ggggggccccccccccccccccccccccgggggg",
+    "ggggggcccccccccpppccccccccccgggggg",
+    "ggggggcccccccccpppccccccccccgggggg",
+    "ggggggcccccccccpppccccccccccgggggg",
+    "ggggggcccccccccpppccccccccccgggggg",
+    "ggggggggppppppppppppppppppgggggggg",
+    "gggggggggggggggpppgggggggggggggggg",
+    "gggggggggggggggpppgggggggggggggggg",
+    "gggggggggggggggpppgggggggggggggggg",
+    "gggggggggggggggpppgggggggggggggggg",
+    "gggggggggggggggpppgggggggggggggggg"
+  ],
+  "blocked": [
+    "1111111111111111111111111111111111",
+    "1111111111111111111111111111111111",
+    "1111111111111111111111111111111111",
+    "1111111110000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1000000000000000000000000000000001",
+    "1111111111111111111111111111111111"
+  ],
+  "spawn": {
+    "x": 16,
+    "y": 17
+  },
+  "exits": [
+    {
+      "id": "river/tide-granary/south-gate",
+      "x": 16,
+      "y": 19,
+      "direction": "down"
+    }
+  ],
+  "props": [
+    {
+      "kind": "cottage",
+      "x": 11,
+      "y": 6,
+      "variant": 0
+    },
+    {
+      "kind": "lodge",
+      "x": 23,
+      "y": 6,
+      "variant": 1
+    },
+    {
+      "kind": "stall",
+      "x": 17,
+      "y": 10,
+      "variant": 1
+    },
+    {
+      "kind": "well",
+      "x": 7,
+      "y": 13,
+      "variant": 0
+    },
+    {
+      "kind": "crate",
+      "x": 19,
+      "y": 11,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 11,
+      "y": 17,
+      "variant": 0
+    },
+    {
+      "kind": "fence",
+      "x": 21,
+      "y": 17,
+      "variant": 0
+    },
+    {
+      "kind": "boat",
+      "x": 17,
+      "y": 3,
+      "variant": 0
+    },
+    {
+      "kind": "lantern",
+      "x": 18,
+      "y": 3,
+      "variant": 1
+    },
+    {
+      "kind": "barrel",
+      "x": 7,
+      "y": 6,
+      "variant": 0
+    },
+    {
+      "kind": "crate",
+      "x": 27,
+      "y": 8,
+      "variant": 1
+    },
+    {
+      "kind": "oak",
+      "x": 5,
+      "y": 16,
+      "variant": 2
+    },
+    {
+      "kind": "garden",
+      "x": 28,
+      "y": 15,
+      "variant": 0
+    },
+    {
+      "kind": "pine",
+      "x": 23,
+      "y": 18,
+      "variant": 1
+    }
+  ],
+  "places": [
+    {
+      "id": "river/tide-granary/keeper",
+      "kind": "merchant",
+      "name": "粮商夏满",
+      "x": 17,
+      "y": 11,
+      "text": "先看看木斗，再问一份米的价。船上只剩这十二袋，卖出去一袋，下一斗得重新称。",
+      "byOutcome": {
+        "donated": "桑婆婆托船捎了话，说你给渡口添过粮。这一斗按丰水时候的价给你。"
+      }
+    },
+    {
+      "id": "river/tide-granary/guide",
+      "kind": "speaker",
+      "appearance": "ferryman",
+      "name": "摆秤人阿竹",
+      "x": 12,
+      "y": 14,
+      "text": "我在南门系了白布条。赶晚船的人循着它走，就能回北路。"
+    },
+    {
+      "id": "river/tide-granary/landmark",
+      "kind": "sign",
+      "name": "系着黄灯的平底船",
+      "x": 17,
+      "y": 4,
+      "text": "船舷上有一圈浅水留下的白印，黄灯下面还挂着一只装谷的木斗。"
+    },
+    {
+      "id": "river/tide-granary/notice",
+      "kind": "sign",
+      "name": "埠头木牌",
+      "x": 18,
+      "y": 15,
+      "text": "码头上晾着湿缆绳，绿布棚里传来木斗刮过米袋的沙沙声。"
+    },
+    {
+      "id": "river/tide-granary/herbs",
+      "kind": "herb",
+      "name": "岸边青叶草",
+      "x": 25,
+      "y": 16
+    }
+  ],
+  "decorations": []
+}

@@ -1,0 +1,69 @@
+{
+  "buildId": "riverside-m3-4790d7f83f6fd170",
+  "authorRuntimeRevision": "2fd9a84a285cc24e3416a9565a7e13a79b900d56466595a3b5b6378cab97b21c",
+  "jobId": "d769f71a-ddde-4f14-b612-b1df49328a5f",
+  "requestId": "d769f71a-ddde-4f14-b612-b1df49328a5f",
+  "attemptPolicy": {
+    "perUnit": 2,
+    "total": 2,
+    "designReplans": 1,
+    "providerCalls": 4
+  },
+  "budget": {
+    "profile": "standard",
+    "requestStartedAt": 1796487124232,
+    "softLimitMs": 240000,
+    "initialLimitMs": 600000,
+    "approvedProductionLimitMs": 600000,
+    "productionBudgetUsedMs": 600000,
+    "chargedSince": null,
+    "extensions": [],
+    "settledUnits": [],
+    "unitStartedAtMs": 0,
+    "plannedUnits": 1,
+    "legacyLimits": {
+      "content": 600000,
+      "code": 600000
+    },
+    "softExceededAt": 1796487364246,
+    "savedAt": 1796487724286
+  },
+  "stage": "timed_out",
+  "sourceFiles": {
+    "draft.json": {
+      "sha256": "2325499dd770738a8193fd1e2ad3821fd02ee740f96870cfc382d75a947f0a26",
+      "originalPath": "attempt-0f5dd352-64e4-41c6-9fb1-ad4de1b595b9/draft-1.json"
+    },
+    "review.json": {
+      "sha256": "ebe35725952542193a136ba07766a314cbf919ad096b72675d196d612a055f5c",
+      "originalPath": "review-0f5dd352-64e4-41c6-9fb1-ad4de1b595b9.json"
+    },
+    "incomplete-reply.txt": {
+      "sha256": "738506cb3dc8e92d118b4012fe5eedbe0a691f8cc2e439181f00b363d04fe7e8",
+      "originalPath": "attempt-25dcaf3d-122b-4e79-82aa-02b849e74db2/partial-051dd3b8-db4d-4f38-9dc4-793eb7c092a6.txt"
+    },
+    "rejection.json": {
+      "sha256": "aa339136a78049f325e006ea9360215dd2664f8c62dc3aa1e660743ce66aef00",
+      "originalPath": "attempt-0f5dd352-64e4-41c6-9fb1-ad4de1b595b9/validation-0d389ef0-3bf1-4f61-8023-0c0022d8183d.json"
+    }
+  },
+  "originalRepair": {
+    "kind": "full",
+    "baseDraftHash": "2325499dd770738a8193fd1e2ad3821fd02ee740f96870cfc382d75a947f0a26",
+    "paths": [],
+    "errors": [
+      {
+        "code": "fixture_conflict",
+        "pointer": "episode.site.people[2].text",
+        "message": "成功拨闩后，固定描述和名称“扣着的棚门”仍称门闩扣着，与打开状态冲突。将名称和说明改为不预设状态的文字，或按门闩状态切换。",
+        "designScope": {
+          "nodeIds": [
+            null
+          ]
+        }
+      }
+    ],
+    "report": "episode.site.people[2].text「围棚的外闩扣在槽里」：成功拨闩后，固定描述和名称“扣着的棚门”仍称门闩扣着，与打开状态冲突。将名称和说明改为不预设状态的文字，或按门闩状态切换。"
+  },
+  "repairComplete": false
+}

@@ -1,0 +1,92 @@
+{
+  "source": {
+    "sha256": "0d6d9da5705455bbb8a6c6d11d68bb7cef47d1f2634cededf9fea00de1cdaea0"
+  },
+  "buildId": "riverside-m3-b09fdd1b1fdfde81",
+  "target": {
+    "worldId": "8bf1c6bc-5e62-490d-afa3-6220f1cdbc52",
+    "branchId": "5bdb9188-1a91-4e88-94cf-46d57b41a297"
+  },
+  "schemaVersion": 2,
+  "stateRevision": 285,
+  "eventSeq": 26,
+  "gameTick": 605,
+  "player": {
+    "x": 25,
+    "y": 11,
+    "region": "banner-pass",
+    "facing": "down",
+    "hp": 6,
+    "gold": 5,
+    "bag": {
+      "grain": 1,
+      "herb": 0
+    }
+  },
+  "activePackages": [],
+  "whitebriar": {
+    "alarm": true,
+    "sword": true,
+    "medicine": "given",
+    "used": false,
+    "inscription": true,
+    "seal": true,
+    "deferred": false,
+    "soldiers": [
+      {
+        "x": 24,
+        "y": 12,
+        "hp": 0
+      },
+      {
+        "x": 25,
+        "y": 13,
+        "hp": 0
+      }
+    ],
+    "boss": {
+      "pose": "kneel",
+      "ticks": 3,
+      "targets": [],
+      "bellUsed": true,
+      "struck": true,
+      "rulesVersion": 2,
+      "hp": 0,
+      "phase": "second",
+      "nextPattern": "shock",
+      "facing": "up"
+    },
+    "interview": {
+      "version": 1,
+      "greeted": true
+    },
+    "event": {
+      "id": 20,
+      "kind": "victory"
+    },
+    "guardEvent": "5bdb9188-1a91-4e88-94cf-46d57b41a297:6",
+    "evaded": true,
+    "bellEvent": "5bdb9188-1a91-4e88-94cf-46d57b41a297:17",
+    "victory": "5bdb9188-1a91-4e88-94cf-46d57b41a297:24",
+    "destination": {
+      "words": "我想去城门边的面包铺，自己选给赶夜路的人留什么吃的。",
+      "eventId": "5bdb9188-1a91-4e88-94cf-46d57b41a297:25"
+    }
+  },
+  "intentEvents": {
+    "seed/white/ivy": "5bdb9188-1a91-4e88-94cf-46d57b41a297:25",
+    "journey/goal": "5bdb9188-1a91-4e88-94cf-46d57b41a297:25"
+  },
+  "chapters": [
+    {
+      "rootEventId": "5bdb9188-1a91-4e88-94cf-46d57b41a297:25",
+      "intentEventId": "5bdb9188-1a91-4e88-94cf-46d57b41a297:25",
+      "goal": "我想去城门边的面包铺，自己选给赶夜路的人留什么吃的。",
+      "kind": "opening",
+      "anchorId": "seed/white/gate",
+      "sourceRegion": "banner-pass",
+      "profile": "standard"
+    }
+  ],
+  "pendingAuthorEvents": []
+}

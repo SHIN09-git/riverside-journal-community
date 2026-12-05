@@ -1,0 +1,13 @@
+# Build identities, published maps and recorded author drafts are hashed as bytes.
+src/** -text
+content/** -text
+index.html -text
+docs/** -text
+tests/fixtures/** -text
+# Keep the remaining files copied verbatim into a player download byte-identical.
+LICENSE -text
+package-lock.json -text
+tsconfig.json -text
+scripts/build.mjs -text
+scripts/play.mjs -text
+*.html -text

@@ -1,0 +1,1391 @@
+{
+  "target": {
+    "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+    "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b"
+  },
+  "latest": {
+    "snapshotStateRevision": 166,
+    "snapshotEventSeq": 27,
+    "worldSummary": {
+      "world": {
+        "availableActivities": [
+          {
+            "id": "seed/white/ability",
+            "title": "向洛安学招式",
+            "action": "去查看守卫洛安。"
+          }
+        ],
+        "chapter": {
+          "rootEventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+          "intentEventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+          "goal": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+          "kind": "opening",
+          "anchorId": "seed/white/gate",
+          "sourceRegion": "banner-pass",
+          "profile": "standard",
+          "paused": false,
+          "regions": []
+        },
+        "frontier": {
+          "destination": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+          "sword": true,
+          "medicine": "given",
+          "used": false,
+          "guardEvent": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:7",
+          "inscription": true,
+          "seal": true,
+          "passport": true,
+          "victory": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:25"
+        },
+        "promises": [],
+        "localEvidence": [],
+        "region": "banner-pass",
+        "seq": 26,
+        "people": [
+          {
+            "appearanceId": "rowan",
+            "occupation": "河谷居民",
+            "want": "尚未说起自己的打算。",
+            "knowledge": "尚无现场证词。",
+            "voice": "按已有的现场台词交谈。",
+            "relationships": [],
+            "entityId": "seed/white/rowan",
+            "name": "守卫洛安",
+            "homeRegion": "banner-pass",
+            "currentRegion": "banner-pass",
+            "movable": false,
+            "capabilities": [
+              "交谈"
+            ],
+            "witnessed": [
+              "72104e91-3e48-4824-ac9b-6f3979b8fa3b:7"
+            ]
+          },
+          {
+            "appearanceId": "mara",
+            "occupation": "河谷居民",
+            "want": "尚未说起自己的打算。",
+            "knowledge": "尚无现场证词。",
+            "voice": "按已有的现场台词交谈。",
+            "relationships": [],
+            "entityId": "seed/white/mara",
+            "name": "旅店掌柜玛菈",
+            "homeRegion": "whitebriar",
+            "currentRegion": "whitebriar",
+            "movable": false,
+            "capabilities": [
+              "交谈"
+            ],
+            "witnessed": []
+          },
+          {
+            "appearanceId": "ivy",
+            "occupation": "河谷居民",
+            "want": "尚未说起自己的打算。",
+            "knowledge": "尚无现场证词。",
+            "voice": "按已有的现场台词交谈。",
+            "relationships": [],
+            "entityId": "seed/white/ivy",
+            "name": "引路人伊芙",
+            "homeRegion": "whitebriar",
+            "currentRegion": "whitebriar",
+            "movable": false,
+            "capabilities": [
+              "交谈"
+            ],
+            "witnessed": [
+              "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+            ]
+          }
+        ],
+        "work": [],
+        "ports": [],
+        "roads": [
+          {
+            "id": "seed/link/whitebriar-banner-pass",
+            "from": "whitebriar",
+            "to": "banner-pass",
+            "bidirectional": true,
+            "open": true,
+            "name": "木桥驿道",
+            "sourceHash": "seed"
+          }
+        ],
+        "areas": [
+          {
+            "id": "banner-pass",
+            "name": "断旗关",
+            "actions": [
+              "enter"
+            ],
+            "crops": []
+          },
+          {
+            "id": "whitebriar",
+            "name": "木桥村",
+            "actions": [
+              "enter"
+            ],
+            "crops": []
+          }
+        ],
+        "encounters": [],
+        "places": [
+          {
+            "id": "seed/white/gate",
+            "region": "banner-pass",
+            "area": "断旗关",
+            "name": "出关",
+            "kind": "sign"
+          },
+          {
+            "id": "seed/white/inscription",
+            "region": "banner-pass",
+            "area": "断旗关",
+            "name": "残破的军令碑",
+            "kind": "sign"
+          },
+          {
+            "id": "seed/white/seal",
+            "region": "banner-pass",
+            "area": "断旗关",
+            "name": "墙脚的小匣",
+            "kind": "sign"
+          },
+          {
+            "id": "seed/white/bell-rope",
+            "region": "banner-pass",
+            "area": "断旗关",
+            "name": "侧墙上的铃绳",
+            "kind": "sign"
+          },
+          {
+            "id": "seed/white/rowan",
+            "region": "banner-pass",
+            "area": "断旗关",
+            "name": "守卫洛安",
+            "kind": "speaker"
+          },
+          {
+            "id": "seed/white/mara",
+            "region": "whitebriar",
+            "area": "木桥村",
+            "name": "旅店掌柜玛菈",
+            "kind": "speaker"
+          },
+          {
+            "id": "seed/white/ivy",
+            "region": "whitebriar",
+            "area": "木桥村",
+            "name": "引路人伊芙",
+            "kind": "speaker"
+          },
+          {
+            "id": "seed/white/bread-sack",
+            "region": "whitebriar",
+            "area": "木桥村",
+            "name": "落在路边的面包袋",
+            "kind": "sign"
+          },
+          {
+            "id": "seed/white/rope-trace",
+            "region": "whitebriar",
+            "area": "木桥村",
+            "name": "瞭望楼下的旧绳",
+            "kind": "sign"
+          },
+          {
+            "id": "seed/white/wagon",
+            "region": "whitebriar",
+            "area": "木桥村",
+            "name": "商队马车",
+            "kind": "sign"
+          }
+        ],
+        "resources": {
+          "grain": 1,
+          "herb": 0,
+          "gold": 5
+        },
+        "memories": [],
+        "ongoing": []
+      },
+      "region": "断旗关",
+      "donated": 0,
+      "quest": "available",
+      "known": [],
+      "leads": [
+        {
+          "origin": "whitebriar",
+          "place": "木桥村",
+          "speaker": "引路人伊芙",
+          "detail": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+          "choice": "custom"
+        }
+      ],
+      "position": {
+        "x": 25,
+        "y": 11
+      },
+      "gameTick": 55,
+      "candidateFacts": {
+        "medicineReceipt": {
+          "decision": "given",
+          "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:7"
+        },
+        "target": {
+          "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+          "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b"
+        },
+        "intents": {
+          "seed/white/ivy": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+          "journey/goal": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+        },
+        "locations": {
+          "seed/white/mara": "whitebriar",
+          "seed/white/ivy": "whitebriar",
+          "seed/white/bread-sack": "whitebriar",
+          "seed/white/rope-trace": "whitebriar",
+          "seed/white/wagon": "whitebriar",
+          "seed/white/inscription": "banner-pass",
+          "seed/white/seal": "banner-pass",
+          "seed/white/gate": "banner-pass",
+          "seed/white/bell-rope": "banner-pass",
+          "seed/white/rowan": "banner-pass"
+        },
+        "packages": {},
+        "choices": {},
+        "resources": {
+          "herb": 0,
+          "grain": 1,
+          "gold": 5
+        },
+        "declined": [],
+        "capabilities": [
+          "map/v1",
+          "episode/v1",
+          "market/v1",
+          "interaction/v1",
+          "field-work/v1",
+          "field-work/v2",
+          "route-choice/v1",
+          "site-fixtures/v1",
+          "site-fixtures/v2",
+          "choice-actions/v1"
+        ],
+        "supplies": "available",
+        "connections": {
+          "seed/link/whitebriar-banner-pass": true
+        },
+        "freePorts": [],
+        "work": [],
+        "encounters": {
+          "whitebriar": [],
+          "banner-pass": []
+        }
+      },
+      "experiences": [],
+      "resolvedHashes": []
+    },
+    "observedAt": 1796487179974,
+    "buildId": "riverside-m3-4790d7f83f6fd170",
+    "installedPlay": []
+  },
+  "events": [
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+      "eventSeq": 2,
+      "gameTick": 0,
+      "recordedAt": 1796487124207,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/ivy"
+      ],
+      "origin": "player",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.interview.draft.step",
+        "whitebriar.interview.draft.words",
+        "whitebriar.interview.draft.previous.step",
+        "whitebriar.interview.draft.previous.interest",
+        "whitebriar.interview.farewell",
+        "whitebriar.destination.words",
+        "whitebriar.destination.eventId",
+        "intentEvents.seed/white/ivy",
+        "intentEvents.journey/goal",
+        "chapters"
+      ],
+      "category": "quest",
+      "text": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+      "kind": "intent_expressed",
+      "payload": {
+        "words": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+        "inputSource": "suggested",
+        "chapter": {
+          "rootEventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+          "anchorId": "seed/white/gate",
+          "sourceRegion": "banner-pass",
+          "kind": "opening",
+          "profile": "standard"
+        }
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:3",
+      "eventSeq": 3,
+      "gameTick": 0,
+      "recordedAt": 1796487124274,
+      "actorId": "world",
+      "targetIds": [
+        "seed/white/wagon",
+        "seed/white/rowan",
+        "seed/white/warden"
+      ],
+      "origin": "world",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.alarm",
+        "whitebriar.interview.farewell",
+        "whitebriar.event.id",
+        "whitebriar.event.kind"
+      ],
+      "category": "quest",
+      "text": "铜钟一响，商队的马车猛地停住。守门人举起钟锤。“国王留下的命令：谁都不准出关！谁敢闯过去，就当成逃跑的士兵！” 洛安扶着肩退回来，两副会动的盔甲已经冲进村口。去旅店找玛菈拿剑。",
+      "kind": "frontier_action",
+      "payload": {
+        "action": "alarm"
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:4",
+      "eventSeq": 4,
+      "gameTick": 0,
+      "recordedAt": 1796487125359,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/mara"
+      ],
+      "origin": "player",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.sword"
+      ],
+      "category": "quest",
+      "text": "玛菈把最后一个孩子推进屋，才从柜台下抽出短剑和一包伤药：“小心剑刃。马车旁那两副盔甲就交给你了。”",
+      "kind": "frontier_action",
+      "payload": {
+        "action": "sword"
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:5",
+      "eventSeq": 5,
+      "gameTick": 0,
+      "recordedAt": 1796487127541,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/soldier-1",
+        "whitebriar"
+      ],
+      "origin": "player",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.soldiers",
+        "whitebriar.event.id",
+        "whitebriar.event.kind"
+      ],
+      "category": "battle",
+      "text": "两片残甲撞在石路上，散成一堆铁片。",
+      "kind": "combat_resolved",
+      "payload": {
+        "hpBefore": 2,
+        "hpAfter": 0,
+        "rescued": false
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:6",
+      "eventSeq": 6,
+      "gameTick": 5,
+      "recordedAt": 1796487127922,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/soldier-2",
+        "whitebriar"
+      ],
+      "origin": "player",
+      "causeEventIds": [],
+      "factsChanged": [
+        "player.facing",
+        "whitebriar.soldiers",
+        "whitebriar.event.id"
+      ],
+      "category": "battle",
+      "text": "两片残甲撞在石路上，散成一堆铁片。 村口安静下来。伊芙扶正车轮，洛安靠着墙喘气。",
+      "kind": "combat_resolved",
+      "payload": {
+        "hpBefore": 2,
+        "hpAfter": 0,
+        "rescued": false
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:7",
+      "eventSeq": 7,
+      "gameTick": 5,
+      "recordedAt": 1796487128824,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/rowan"
+      ],
+      "origin": "player",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.medicine",
+        "whitebriar.guardEvent"
+      ],
+      "category": "quest",
+      "text": "你替洛安绑紧肩膀。他试了试手臂：“我能走城墙那条梯子。等你打裂守门人的胸甲，我敲一次钟，让它停手。”",
+      "kind": "frontier_action",
+      "payload": {
+        "action": "give"
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:8",
+      "eventSeq": 8,
+      "gameTick": 5,
+      "recordedAt": 1796487129841,
+      "actorId": "player",
+      "targetIds": [
+        "banner-pass",
+        "seed/link/whitebriar-banner-pass"
+      ],
+      "origin": "player",
+      "causeEventIds": [],
+      "factsChanged": [
+        "player.x",
+        "player.region",
+        "player.facing",
+        "facts.visited"
+      ],
+      "category": "travel",
+      "text": "沿木桥驿道进入断旗关。",
+      "kind": "region_entered",
+      "payload": {
+        "from": "whitebriar",
+        "to": "banner-pass",
+        "connectionId": "seed/link/whitebriar-banner-pass"
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:9",
+      "eventSeq": 9,
+      "gameTick": 5,
+      "recordedAt": 1796487131291,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/inscription"
+      ],
+      "origin": "player",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.inscription"
+      ],
+      "category": "find",
+      "text": "你拨开灰土，看清石碑最后一行字：“听见停战的钟声，就停止攻击。”旁边的深沟里，一道锤印压着另一道。这里不止被砸过一次。",
+      "kind": "frontier_action",
+      "payload": {
+        "action": "read"
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:10",
+      "eventSeq": 10,
+      "gameTick": 5,
+      "recordedAt": 1796487132522,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/seal"
+      ],
+      "origin": "player",
+      "causeEventIds": [],
+      "factsChanged": [
+        "player.bag.grain",
+        "whitebriar.seal"
+      ],
+      "category": "find",
+      "text": "断旗下面有一份干粮。封蜡上的王冠与伊芙带回的通行印相同。你收起干粮。",
+      "kind": "frontier_action",
+      "payload": {
+        "action": "seal"
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:11",
+      "eventSeq": 11,
+      "gameTick": 10,
+      "recordedAt": 1796487135355,
+      "actorId": "world",
+      "targetIds": [
+        "seed/white/warden",
+        "banner-pass"
+      ],
+      "origin": "world",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.boss.pose",
+        "whitebriar.boss.targets",
+        "whitebriar.boss.aim.x",
+        "whitebriar.boss.aim.y",
+        "whitebriar.boss.actionId",
+        "whitebriar.event.id",
+        "whitebriar.event.kind",
+        "whitebriar.evaded"
+      ],
+      "category": "battle",
+      "text": "你让开了锤头。重锤落在地上。",
+      "kind": "combat_evaded",
+      "payload": {
+        "region": "banner-pass",
+        "tile": {
+          "x": 18,
+          "y": 11
+        }
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:12",
+      "eventSeq": 12,
+      "gameTick": 10,
+      "recordedAt": 1796487136904,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/warden",
+        "banner-pass"
+      ],
+      "origin": "player",
+      "causeEventIds": [],
+      "factsChanged": [
+        "player.facing",
+        "whitebriar.boss.struck",
+        "whitebriar.boss.hp",
+        "whitebriar.boss.phase",
+        "whitebriar.event.id",
+        "whitebriar.event.kind"
+      ],
+      "category": "battle",
+      "text": "你从卡住的锤边切入，击碎一枚护甲钉。",
+      "kind": "combat_resolved",
+      "payload": {
+        "hpBefore": 12,
+        "hpAfter": 10,
+        "rescued": false
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:13",
+      "eventSeq": 13,
+      "gameTick": 15,
+      "recordedAt": 1796487142238,
+      "actorId": "world",
+      "targetIds": [
+        "seed/white/warden",
+        "banner-pass"
+      ],
+      "origin": "world",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.boss.pose",
+        "whitebriar.boss.targets",
+        "whitebriar.boss.struck",
+        "whitebriar.boss.aim.x",
+        "whitebriar.boss.aim.y",
+        "whitebriar.boss.actionId",
+        "whitebriar.event.id",
+        "whitebriar.event.kind"
+      ],
+      "category": "battle",
+      "text": "你跑出了圆点范围，震击落在空地上。",
+      "kind": "combat_evaded",
+      "payload": {
+        "region": "banner-pass",
+        "tile": {
+          "x": 18,
+          "y": 11
+        }
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:14",
+      "eventSeq": 14,
+      "gameTick": 20,
+      "recordedAt": 1796487144139,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/warden",
+        "banner-pass"
+      ],
+      "origin": "player",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.boss.struck",
+        "whitebriar.boss.hp",
+        "whitebriar.event.id",
+        "whitebriar.event.kind"
+      ],
+      "category": "battle",
+      "text": "你从卡住的锤边切入，击碎一枚护甲钉。",
+      "kind": "combat_resolved",
+      "payload": {
+        "hpBefore": 10,
+        "hpAfter": 8,
+        "rescued": false
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:15",
+      "eventSeq": 15,
+      "gameTick": 25,
+      "recordedAt": 1796487149121,
+      "actorId": "world",
+      "targetIds": [
+        "seed/white/warden",
+        "banner-pass"
+      ],
+      "origin": "world",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.boss.pose",
+        "whitebriar.boss.targets",
+        "whitebriar.boss.struck",
+        "whitebriar.boss.aim.x",
+        "whitebriar.boss.aim.y",
+        "whitebriar.boss.actionId",
+        "whitebriar.event.id",
+        "whitebriar.event.kind"
+      ],
+      "category": "battle",
+      "text": "你让开了锤头。重锤落在地上。",
+      "kind": "combat_evaded",
+      "payload": {
+        "region": "banner-pass",
+        "tile": {
+          "x": 19,
+          "y": 10
+        }
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:16",
+      "eventSeq": 16,
+      "gameTick": 25,
+      "recordedAt": 1796487150637,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/warden",
+        "banner-pass"
+      ],
+      "origin": "player",
+      "causeEventIds": [],
+      "factsChanged": [
+        "player.facing",
+        "whitebriar.boss.struck",
+        "whitebriar.boss.hp",
+        "whitebriar.boss.phase",
+        "whitebriar.event.id",
+        "whitebriar.event.kind"
+      ],
+      "category": "battle",
+      "text": "胸甲裂开了，守门人换了招。洛安在墙上握住了钟绳。",
+      "kind": "combat_resolved",
+      "payload": {
+        "hpBefore": 8,
+        "hpAfter": 6,
+        "rescued": false
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:17",
+      "eventSeq": 17,
+      "gameTick": 30,
+      "recordedAt": 1796487156004,
+      "actorId": "world",
+      "targetIds": [
+        "seed/white/warden",
+        "banner-pass"
+      ],
+      "origin": "world",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.boss.pose",
+        "whitebriar.boss.targets",
+        "whitebriar.boss.struck",
+        "whitebriar.boss.aim.x",
+        "whitebriar.boss.aim.y",
+        "whitebriar.boss.actionId",
+        "whitebriar.event.id",
+        "whitebriar.event.kind"
+      ],
+      "category": "battle",
+      "text": "你跑出了圆点范围，震击落在空地上。",
+      "kind": "combat_evaded",
+      "payload": {
+        "region": "banner-pass",
+        "tile": {
+          "x": 20,
+          "y": 11
+        }
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:18",
+      "eventSeq": 18,
+      "gameTick": 30,
+      "recordedAt": 1796487156988,
+      "actorId": "world",
+      "targetIds": [
+        "seed/white/rowan",
+        "seed/white/warden"
+      ],
+      "origin": "world",
+      "causeEventIds": [
+        "72104e91-3e48-4824-ac9b-6f3979b8fa3b:7"
+      ],
+      "factsChanged": [
+        "whitebriar.boss.pose",
+        "whitebriar.boss.ticks",
+        "whitebriar.boss.bellUsed",
+        "whitebriar.boss.bellOpening",
+        "whitebriar.event.id",
+        "whitebriar.event.kind",
+        "whitebriar.bellEvent"
+      ],
+      "category": "battle",
+      "text": "洛安在墙上敲响军钟。守门人放下重锤，你可以趁现在反击。",
+      "kind": "frontier_action",
+      "payload": {
+        "action": "bell"
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:19",
+      "eventSeq": 19,
+      "gameTick": 30,
+      "recordedAt": 1796487157903,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/warden",
+        "banner-pass"
+      ],
+      "origin": "player",
+      "causeEventIds": [],
+      "factsChanged": [
+        "player.facing",
+        "whitebriar.boss.struck",
+        "whitebriar.boss.hp",
+        "whitebriar.event.id",
+        "whitebriar.event.kind"
+      ],
+      "category": "battle",
+      "text": "你趁守门人放下重锤，击碎一枚护甲钉。",
+      "kind": "combat_resolved",
+      "payload": {
+        "hpBefore": 6,
+        "hpAfter": 4,
+        "rescued": false
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:20",
+      "eventSeq": 20,
+      "gameTick": 40,
+      "recordedAt": 1796487163871,
+      "actorId": "world",
+      "targetIds": [
+        "seed/white/warden",
+        "banner-pass"
+      ],
+      "origin": "world",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.boss.pose",
+        "whitebriar.boss.targets",
+        "whitebriar.boss.struck",
+        "whitebriar.boss.aim.x",
+        "whitebriar.boss.aim.y",
+        "whitebriar.boss.actionId",
+        "whitebriar.event.id",
+        "whitebriar.event.kind"
+      ],
+      "category": "battle",
+      "text": "你跑出了圆点范围，震击落在空地上。",
+      "kind": "combat_evaded",
+      "payload": {
+        "region": "banner-pass",
+        "tile": {
+          "x": 20,
+          "y": 11
+        }
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:21",
+      "eventSeq": 21,
+      "gameTick": 40,
+      "recordedAt": 1796487166820,
+      "actorId": "world",
+      "targetIds": [
+        "seed/white/warden",
+        "banner-pass"
+      ],
+      "origin": "world",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.boss.pose",
+        "whitebriar.boss.targets",
+        "whitebriar.boss.aim.x",
+        "whitebriar.boss.aim.y",
+        "whitebriar.boss.actionId",
+        "whitebriar.event.id"
+      ],
+      "category": "battle",
+      "text": "你让开了第二锤。",
+      "kind": "combat_evaded",
+      "payload": {
+        "region": "banner-pass",
+        "tile": {
+          "x": 19,
+          "y": 10
+        }
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:22",
+      "eventSeq": 22,
+      "gameTick": 45,
+      "recordedAt": 1796487168586,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/warden",
+        "banner-pass"
+      ],
+      "origin": "player",
+      "causeEventIds": [],
+      "factsChanged": [
+        "player.facing",
+        "whitebriar.boss.struck",
+        "whitebriar.boss.hp",
+        "whitebriar.event.id",
+        "whitebriar.event.kind"
+      ],
+      "category": "battle",
+      "text": "你从卡住的锤边切入，击碎一枚护甲钉。",
+      "kind": "combat_resolved",
+      "payload": {
+        "hpBefore": 4,
+        "hpAfter": 2,
+        "rescued": false
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:23",
+      "eventSeq": 23,
+      "gameTick": 50,
+      "recordedAt": 1796487173704,
+      "actorId": "world",
+      "targetIds": [
+        "seed/white/warden",
+        "banner-pass"
+      ],
+      "origin": "world",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.boss.pose",
+        "whitebriar.boss.targets",
+        "whitebriar.boss.struck",
+        "whitebriar.boss.aim.x",
+        "whitebriar.boss.aim.y",
+        "whitebriar.boss.actionId",
+        "whitebriar.event.id",
+        "whitebriar.event.kind"
+      ],
+      "category": "battle",
+      "text": "你跑出了圆点范围，震击落在空地上。",
+      "kind": "combat_evaded",
+      "payload": {
+        "region": "banner-pass",
+        "tile": {
+          "x": 20,
+          "y": 11
+        }
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:24",
+      "eventSeq": 24,
+      "gameTick": 50,
+      "recordedAt": 1796487176653,
+      "actorId": "world",
+      "targetIds": [
+        "seed/white/warden",
+        "banner-pass"
+      ],
+      "origin": "world",
+      "causeEventIds": [],
+      "factsChanged": [
+        "whitebriar.boss.pose",
+        "whitebriar.boss.targets",
+        "whitebriar.boss.aim.x",
+        "whitebriar.boss.aim.y",
+        "whitebriar.boss.actionId",
+        "whitebriar.event.id"
+      ],
+      "category": "battle",
+      "text": "你让开了第二锤。",
+      "kind": "combat_evaded",
+      "payload": {
+        "region": "banner-pass",
+        "tile": {
+          "x": 19,
+          "y": 10
+        }
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:25",
+      "eventSeq": 25,
+      "gameTick": 55,
+      "recordedAt": 1796487178587,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/warden",
+        "banner-pass",
+        "seed/white/gate"
+      ],
+      "origin": "player",
+      "causeEventIds": [
+        "72104e91-3e48-4824-ac9b-6f3979b8fa3b:7",
+        "72104e91-3e48-4824-ac9b-6f3979b8fa3b:18"
+      ],
+      "factsChanged": [
+        "player.facing",
+        "whitebriar.boss.pose",
+        "whitebriar.boss.struck",
+        "whitebriar.boss.hp",
+        "whitebriar.event.id",
+        "whitebriar.event.kind",
+        "whitebriar.victory"
+      ],
+      "category": "battle",
+      "text": "“封关的命令撤销。现在可以过关了。” 守门人身上最后一个发光的记号熄了。它单膝跪下，两扇大门向内敞开。伊芙把盖过章的通行证交给你。",
+      "kind": "combat_resolved",
+      "payload": {
+        "hpBefore": 2,
+        "hpAfter": 0,
+        "rescued": false
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:26",
+      "eventSeq": 26,
+      "gameTick": 55,
+      "recordedAt": 1796487179871,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/gate"
+      ],
+      "origin": "player",
+      "causeEventIds": [
+        "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+      ],
+      "factsChanged": [],
+      "category": "find",
+      "text": "你在关门前照着路引找出发的路。",
+      "kind": "news_inquired",
+      "payload": {
+        "subjectEventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+      }
+    },
+    {
+      "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+      "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b",
+      "schemaVersion": 2,
+      "eventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:27",
+      "eventSeq": 27,
+      "gameTick": 55,
+      "recordedAt": 1796487179937,
+      "actorId": "player",
+      "targetIds": [
+        "seed/white/gate"
+      ],
+      "origin": "player",
+      "causeEventIds": [
+        "72104e91-3e48-4824-ac9b-6f3979b8fa3b:26"
+      ],
+      "factsChanged": [],
+      "category": "find",
+      "text": "你在原地等回音。",
+      "kind": "news_wait_started",
+      "payload": {
+        "inquiryId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:26",
+        "beganAt": 1796487179923
+      }
+    }
+  ],
+  "accepted": {
+    "snapshotStateRevision": 11,
+    "snapshotEventSeq": 2,
+    "observedAt": 1796487124227,
+    "buildId": "riverside-m3-4790d7f83f6fd170",
+    "worldSummary": {
+      "world": {
+        "availableActivities": [
+          {
+            "id": "seed/white/chapter",
+            "title": "出村前再说两句",
+            "action": "听伊芙说完，收好第一站的路引。"
+          }
+        ],
+        "chapter": {
+          "rootEventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+          "intentEventId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+          "goal": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+          "kind": "opening",
+          "anchorId": "seed/white/gate",
+          "sourceRegion": "banner-pass",
+          "profile": "standard",
+          "paused": false,
+          "regions": []
+        },
+        "frontier": {
+          "destination": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+          "sword": false,
+          "medicine": "undecided",
+          "used": false,
+          "inscription": false,
+          "seal": false,
+          "passport": false
+        },
+        "promises": [],
+        "localEvidence": [],
+        "region": "whitebriar",
+        "seq": 2,
+        "people": [
+          {
+            "appearanceId": "mara",
+            "occupation": "河谷居民",
+            "want": "尚未说起自己的打算。",
+            "knowledge": "尚无现场证词。",
+            "voice": "按已有的现场台词交谈。",
+            "relationships": [],
+            "entityId": "seed/white/mara",
+            "name": "旅店掌柜玛菈",
+            "homeRegion": "whitebriar",
+            "currentRegion": "whitebriar",
+            "movable": false,
+            "capabilities": [
+              "交谈"
+            ],
+            "witnessed": []
+          },
+          {
+            "appearanceId": "ivy",
+            "occupation": "河谷居民",
+            "want": "尚未说起自己的打算。",
+            "knowledge": "尚无现场证词。",
+            "voice": "按已有的现场台词交谈。",
+            "relationships": [],
+            "entityId": "seed/white/ivy",
+            "name": "引路人伊芙",
+            "homeRegion": "whitebriar",
+            "currentRegion": "whitebriar",
+            "movable": false,
+            "capabilities": [
+              "交谈"
+            ],
+            "witnessed": [
+              "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+            ]
+          },
+          {
+            "appearanceId": "rowan",
+            "occupation": "河谷居民",
+            "want": "尚未说起自己的打算。",
+            "knowledge": "尚无现场证词。",
+            "voice": "按已有的现场台词交谈。",
+            "relationships": [],
+            "entityId": "seed/white/rowan",
+            "name": "守卫洛安",
+            "homeRegion": "whitebriar",
+            "currentRegion": "whitebriar",
+            "movable": false,
+            "capabilities": [
+              "交谈"
+            ],
+            "witnessed": []
+          }
+        ],
+        "work": [],
+        "ports": [],
+        "roads": [
+          {
+            "id": "seed/link/whitebriar-banner-pass",
+            "from": "whitebriar",
+            "to": "banner-pass",
+            "bidirectional": true,
+            "open": true,
+            "name": "木桥驿道",
+            "sourceHash": "seed"
+          }
+        ],
+        "areas": [
+          {
+            "id": "whitebriar",
+            "name": "木桥村",
+            "actions": [
+              "enter"
+            ],
+            "crops": []
+          },
+          {
+            "id": "banner-pass",
+            "name": "断旗关",
+            "actions": [
+              "enter"
+            ],
+            "crops": []
+          }
+        ],
+        "encounters": [],
+        "places": [
+          {
+            "id": "seed/white/gate",
+            "region": "banner-pass",
+            "area": "断旗关",
+            "name": "出关",
+            "kind": "sign"
+          },
+          {
+            "id": "seed/white/mara",
+            "region": "whitebriar",
+            "area": "木桥村",
+            "name": "旅店掌柜玛菈",
+            "kind": "speaker"
+          },
+          {
+            "id": "seed/white/ivy",
+            "region": "whitebriar",
+            "area": "木桥村",
+            "name": "引路人伊芙",
+            "kind": "speaker"
+          },
+          {
+            "id": "seed/white/rowan",
+            "region": "whitebriar",
+            "area": "木桥村",
+            "name": "守卫洛安",
+            "kind": "speaker"
+          },
+          {
+            "id": "seed/white/bread-sack",
+            "region": "whitebriar",
+            "area": "木桥村",
+            "name": "落在路边的面包袋",
+            "kind": "sign"
+          },
+          {
+            "id": "seed/white/rope-trace",
+            "region": "whitebriar",
+            "area": "木桥村",
+            "name": "瞭望楼下的旧绳",
+            "kind": "sign"
+          },
+          {
+            "id": "seed/white/wagon",
+            "region": "whitebriar",
+            "area": "木桥村",
+            "name": "商队马车",
+            "kind": "sign"
+          },
+          {
+            "id": "seed/white/inscription",
+            "region": "banner-pass",
+            "area": "断旗关",
+            "name": "残破的军令碑",
+            "kind": "sign"
+          },
+          {
+            "id": "seed/white/seal",
+            "region": "banner-pass",
+            "area": "断旗关",
+            "name": "墙脚的小匣",
+            "kind": "sign"
+          },
+          {
+            "id": "seed/white/bell-rope",
+            "region": "banner-pass",
+            "area": "断旗关",
+            "name": "侧墙上的铃绳",
+            "kind": "sign"
+          }
+        ],
+        "resources": {
+          "grain": 0,
+          "herb": 0,
+          "gold": 5
+        },
+        "memories": [],
+        "ongoing": []
+      },
+      "region": "木桥村",
+      "donated": 0,
+      "quest": "available",
+      "known": [],
+      "leads": [
+        {
+          "origin": "whitebriar",
+          "place": "木桥村",
+          "speaker": "引路人伊芙",
+          "detail": "去旧哨所找没回来的送粮人，先看看他走过的路。",
+          "choice": "custom"
+        }
+      ],
+      "position": {
+        "x": 8,
+        "y": 12
+      },
+      "gameTick": 0,
+      "candidateFacts": {
+        "target": {
+          "worldId": "1e935917-d7de-4b58-8666-d5ee7713c7c3",
+          "branchId": "72104e91-3e48-4824-ac9b-6f3979b8fa3b"
+        },
+        "intents": {
+          "seed/white/ivy": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2",
+          "journey/goal": "72104e91-3e48-4824-ac9b-6f3979b8fa3b:2"
+        },
+        "locations": {
+          "seed/white/mara": "whitebriar",
+          "seed/white/ivy": "whitebriar",
+          "seed/white/rowan": "whitebriar",
+          "seed/white/bread-sack": "whitebriar",
+          "seed/white/rope-trace": "whitebriar",
+          "seed/white/wagon": "whitebriar",
+          "seed/white/inscription": "banner-pass",
+          "seed/white/seal": "banner-pass",
+          "seed/white/gate": "banner-pass",
+          "seed/white/bell-rope": "banner-pass"
+        },
+        "packages": {},
+        "choices": {},
+        "resources": {
+          "herb": 0,
+          "grain": 0,
+          "gold": 5
+        },
+        "declined": [],
+        "capabilities": [
+          "map/v1",
+          "episode/v1",
+          "market/v1",
+          "interaction/v1",
+          "field-work/v1",
+          "field-work/v2",
+          "route-choice/v1",
+          "site-fixtures/v1",
+          "site-fixtures/v2",
+          "choice-actions/v1"
+        ],
+        "supplies": "available",
+        "connections": {
+          "seed/link/whitebriar-banner-pass": true
+        },
+        "freePorts": [],
+        "work": [],
+        "encounters": {
+          "whitebriar": [],
+          "banner-pass": []
+        }
+      },
+      "experiences": [],
+      "resolvedHashes": []
+    }
+  },
+  "acceptedSnapshotNote": "世界、事实、地区、事件序号与状态版本来自原后台受理请求；原请求未持久化玩家坐标和游戏时钟，回放使用木桥村控制起点。"
+}

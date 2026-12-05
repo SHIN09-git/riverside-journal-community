@@ -1,0 +1,20 @@
+{
+  "formatVersion": 1,
+  "packageId": "river/north-fair",
+  "version": "1.0.0",
+  "mode": "append",
+  "hostApiVersion": 1,
+  "assetCatalogVersion": "riverside-seed-1",
+  "dependencies": ["seed"],
+  "target": {
+    "worldId": "ce870742-86ab-4dc5-ae54-88ced8e930f5",
+    "branchId": "0db6b3f2-a678-4444-9c9d-c7bd796bd542"
+  },
+  "attachment": {
+    "anchorId": "seed/north-road/exit",
+    "entryRegionId": "river/north-fair/court",
+    "returnAnchorId": "river/north-fair/south-gate"
+  },
+  "requires": [{"kind": "entity-exists", "entityId": "seed/north-road/exit"}],
+  "files": ["regions/court.json", "assets/lantern-line.png", "design-note.md"]
+}

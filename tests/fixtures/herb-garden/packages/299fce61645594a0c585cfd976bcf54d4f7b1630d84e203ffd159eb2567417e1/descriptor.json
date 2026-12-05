@@ -1,0 +1,120 @@
+{
+  "manifest": {
+    "formatVersion": 1,
+    "packageId": "river/event-f5f3d3926dad4d4e91edb1117cc62810",
+    "version": "1.0.0",
+    "mode": "append",
+    "hostApiVersion": 1,
+    "assetCatalogVersion": "riverside-seed-1",
+    "dependencies": [
+      "seed"
+    ],
+    "target": {
+      "worldId": "f1aebb56-1604-4f62-bb8b-68aeaa63cdfb",
+      "branchId": "f42ebc38-8f1c-48d4-b156-32e78c2451f4"
+    },
+    "candidate": {
+      "schemaVersion": 2,
+      "candidateId": "f5f3d392-6dad-4d4e-91ed-b1117cc62810",
+      "jobId": "f5f3d392-6dad-4d4e-91ed-b1117cc62810",
+      "target": {
+        "worldId": "f1aebb56-1604-4f62-bb8b-68aeaa63cdfb",
+        "branchId": "f42ebc38-8f1c-48d4-b156-32e78c2451f4"
+      },
+      "basedOnEventSeq": 5,
+      "causeEventIds": [
+        "f42ebc38-8f1c-48d4-b156-32e78c2451f4:4",
+        "f42ebc38-8f1c-48d4-b156-32e78c2451f4:5"
+      ],
+      "readPredicates": [
+        {
+          "kind": "intent",
+          "actorId": "seed/town/elder",
+          "eventId": "f42ebc38-8f1c-48d4-b156-32e78c2451f4:4"
+        },
+        {
+          "kind": "intent",
+          "actorId": "seed/town/elder",
+          "eventId": "f42ebc38-8f1c-48d4-b156-32e78c2451f4:4"
+        },
+        {
+          "kind": "entity-at",
+          "entityId": "seed/river/grower",
+          "regionId": "woods"
+        }
+      ],
+      "affectedEntityIds": [
+        "seed/river/grower"
+      ],
+      "affectedRegionIds": [
+        "woods"
+      ],
+      "requiredPackageHashes": [],
+      "requiredCapabilities": [
+        "map/v1",
+        "episode/v1"
+      ],
+      "opportunity": {
+        "question": "何青拨开一片叶子，说：“畦边高处有一小块干地，我可以借出来。药根移过去后仍要有人照看。”她愿意接手照料，但需要一份草药作移栽用的药料。",
+        "actionFamily": "choice",
+        "playerCanDecline": true,
+        "expectedVisibleChanges": [
+          "你把一份草药交给何青，她答应借出畦边的干地并接手照看药根。",
+          "何青答应借出畦边的干地；药根的照料人还没有定下来。"
+        ]
+      },
+      "novelty": {
+        "operation": "choice",
+        "decision": "resource-tradeoff",
+        "completion": "choice",
+        "space": "one-old-area",
+        "effects": [
+          "spend-herb",
+          "testimony"
+        ],
+        "rhythm": "old-consequence",
+        "relation": "old-place",
+        "structure": "b1f9ee90c0cfb2775a22c0c0f6e88940cc59367baa2e9f9b502aab84437fb387"
+      },
+      "payload": {
+        "kind": "episode",
+        "entry": "regions/scene.json"
+      },
+      "provenance": {
+        "mode": "generated-data",
+        "authorVersion": "riverside-v02",
+        "promptVersion": "world-events-2",
+        "model": "gpt-6.1-terra",
+        "sourceHash": "7d2102e8cbbbf733f403c21f5dd08d02b859909108b422ea1a4251ef816e2885"
+      }
+    },
+    "attachment": {
+      "anchorId": "seed/river/grower",
+      "entryRegionId": "river/event-f5f3d3926dad4d4e91edb1117cc62810/scene",
+      "returnAnchorId": "river/event-f5f3d3926dad4d4e91edb1117cc62810/return"
+    },
+    "requires": [
+      {
+        "kind": "entity-exists",
+        "entityId": "seed/river/grower"
+      }
+    ],
+    "files": [
+      "regions/scene.json"
+    ]
+  },
+  "payloadFiles": [
+    {
+      "path": "regions/scene.json",
+      "sizeBytes": 1860,
+      "sha256": "7d2102e8cbbbf733f403c21f5dd08d02b859909108b422ea1a4251ef816e2885"
+    }
+  ],
+  "compiledRuleEntry": null,
+  "contentHash": "299fce61645594a0c585cfd976bcf54d4f7b1630d84e203ffd159eb2567417e1",
+  "validation": {
+    "validatorVersion": "map-v1",
+    "testedBaseBuildId": "riverside-m3-b7c884f4e34b3ba5",
+    "passed": true
+  }
+}
