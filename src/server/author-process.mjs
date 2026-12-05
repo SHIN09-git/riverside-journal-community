@@ -43,6 +43,7 @@ export function readLocalCommand(cli, args, {cwd, signal, timeout = 8000} = {}) 
 
 export function safeAuthorError(message) {
   return String(message ?? '').replace(/\b(?:Bearer\s+|sk-(?:proj-)?|api[_-]?key[=:]\s*)[\w.\-/+]+/gi,'[凭证]')
+    .replace(/\b(?:AIza[\w-]{30,}|ya29\.[\w.-]+|1\/\/[\w.-]+)/g,'[凭证]')
     .replace(/https?:\/\/[^\s"']+/gi,'[服务地址]').slice(0,300);
 }
 
@@ -83,12 +84,21 @@ export function openAuthorPeer(cli, args, cwd, protocol, handle) {
   proc.subscribe(line => {
     let packet;
     try { packet = JSON.parse(line); } catch { return; }
+    if (!packet || typeof packet !== 'object') return;
     const response = protocol === 'acp' ? packet.id !== undefined && !packet.method : packet.type === 'response';
     const waiting = response && pending.get(packet.id);
     if (waiting) {
       pending.delete(packet.id);
-      if (packet.error || packet.success === false) waiting.reject(Error(safeAuthorError(packet.error?.message ?? packet.error ?? '作者拒绝了请求。')));
-      else waiting.resolve(protocol === 'acp' ? packet.result : packet.data);
+      if (packet.error || packet.success === false) {
+        const {error} = packet;
+        const message = error?.message ?? (typeof error === 'string' ? error : '作者拒绝了请求。');
+        const data = protocol === 'acp' ? error?.data : undefined;
+        const detail = [data,data?.message,data?.details,data?.error?.message,data?.error]
+          .find(value => typeof value === 'string' && value.trim() && value !== message);
+        const failure = Error(safeAuthorError(detail ? message+' '+detail : message));
+        if (Number.isInteger(error?.code)) failure.code = error.code;
+        waiting.reject(failure);
+      } else waiting.resolve(protocol === 'acp' ? packet.result : packet.data);
     } else handle(packet,proc.send);
   });
   void proc.ended.then(result => {

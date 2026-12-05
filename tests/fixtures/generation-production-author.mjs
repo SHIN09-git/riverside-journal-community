@@ -4,7 +4,8 @@ import {episodeShapeFor} from '../../src/contracts/episode.ts';
 
 export const scenarios = new Map();
 export const agentKind = 'fixture';
-export const snapshotAuthorSettings = () => ({route:'fixture',providerId:'local-fixture',fingerprint:'local-fixture'});
+export const launchAuthor = {current:{route:'fixture',providerId:'local-fixture',fingerprint:'local-fixture'}};
+export const snapshotAuthorSettings = () => ({...launchAuthor.current});
 export const authors = {
   prepare() {}, release() {}, status() {},
   finishInterrupt(target) {

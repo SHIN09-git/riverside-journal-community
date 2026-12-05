@@ -140,8 +140,9 @@ export function checkPlayContract(e:Episode,places?:WorldContext['places']) {
       if(!matchesPayoff(e,r,r.expectedEffect))
         fail('节点 '+r.nodeId+' 的物品、数量或世界变化与约定不符。');
     }
-    if(milestones.some(id=>!p.payoffRefs.some(payoff=>payoff.nodeId===id)))
-      fail('每个完成或分期节点至少要有一个实际效果。');
+    const unpaid=milestones.find(id=>!p.payoffRefs.some(payoff=>payoff.nodeId===id));
+    if(unpaid)
+      fail('节点 '+unpaid+' 缺少实际结算效果。若战斗只是领赏前的步骤，只把领赏节点写进 completionNodeIds，targetRefs 填领赏所用的人物或地点，allowPriorEvidence 填 false。若胜利时立即领赏，把收益和可回访记录放在胜利节点。');
     if(new Set(p.payoffRefs.map(r=>JSON.stringify(r))).size!==p.payoffRefs.length)
       fail('同一效果只登记一次。');
     if(p.defer && 'at' in p.defer.finalEffect && !p.revisitRefs.includes(p.defer.finalEffect.at))
@@ -154,7 +155,8 @@ export function checkPlayContract(e:Episode,places?:WorldContext['places']) {
         fail('战斗承诺需要本站唯一且明确绑定的实际敌人。');
     } else {
       const tied=(ref:string)=>milestones.some(id=>node(id)?.at===ref);
-      if(p.targetRefs.some(ref=>!tied(ref))) fail('目标必须绑定完成或分期节点实际使用的人物、地点或操作。');
+      const unbound=p.targetRefs.find(ref=>!tied(ref));
+      if(unbound) fail('targetRefs 中的 '+unbound+' 未在实际结算节点使用。若向管事领赏，只填该结算所用的人物或地点，allowPriorEvidence 填 false。');
     }
     if(p.allowPriorEvidence && (!combat || milestones.some(id=>node(id)?.on!=='victory')))
       fail('只有本站唯一战斗目标的提前胜利可用于接取后的结算。');

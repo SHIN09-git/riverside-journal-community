@@ -1,7 +1,10 @@
+import { existsSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { authorCli, sceneCli } from './author-cli.mjs';
 import { checkAuthorAccount, openSceneStream } from './author-session.mjs';
-import { authorConnectionFingerprint,authorRoute,capabilitiesFor,rememberAuthorCapabilities,snapshotAuthorSettings } from './author-settings.mjs';
+import { authorConnectionFingerprint,authorRoute,authorTurnIdentity,capabilitiesFor,rememberAuthorCapabilities,snapshotAuthorSettings } from './author-settings.mjs';
 import { localAuthorCommand, readLocalCommand, safeAuthorError } from './author-process.mjs';
 import { authorTransportWriter } from './author-writer.mjs';
 import { deepSeekConfig, deepSeekWriter } from './deepseek-author.mjs';
@@ -9,6 +12,7 @@ import { claudeConnection, claudeTransport } from './claude-author.mjs';
 import { openAcpAuthor, openPiAuthor } from './rpc-authors.mjs';
 import { t3Connection, t3EffortOption, t3ModelCapabilities, t3Transport } from './t3-author.mjs';
 import { devinConnection, devinTransport } from './devin-author.mjs';
+import { hostAuthorTransport } from './host-author.mjs';
 
 const bins = {claude:'claude','claude-desktop':'claude','deepseek-via-claude':'claude',antigravity:'agy',
   'deepseek-harness':'dsh',pi:'pi',t3:'t3'};
@@ -39,8 +43,13 @@ export async function reconcileAuthorRun(dir,config,run,options) {
 
 async function commandFor(route,env = process.env) {
   if (codex(route.id)) return authorCli();
-  const selection = env['RIVERSIDE_'+route.envPrefix+'_BIN'] || route.id === 'deepseek-via-claude' && env.RIVERSIDE_CLAUDE_BIN || bins[route.id];
-  return localAuthorCommand(selection,{...env},{desktopT3:route.id === 't3'});
+  const override = env['RIVERSIDE_'+route.envPrefix+'_BIN'] || route.id === 'deepseek-via-claude' && env.RIVERSIDE_CLAUDE_BIN;
+  const cli = await localAuthorCommand(override || bins[route.id],{...env},{desktopT3:route.id === 't3'});
+  if (route.id === 'antigravity' && !override && process.platform === 'win32' && !path.isAbsolute(cli.exe) && env.LOCALAPPDATA) {
+    const installed = path.join(env.LOCALAPPDATA,'agy','bin','agy.exe');
+    if (existsSync(installed)) return {...cli,exe:installed};
+  }
+  return cli;
 }
 
 const modelEfforts = config => Object.keys(config.nativeEfforts ?? {});
@@ -58,7 +67,26 @@ async function t3Capabilities(config,connection,runtimeVersion,signal) {
   return {models,capabilitySource:models.length?'versioned_registration':null};
 }
 
-export async function probeAuthor(id = authorRoute().id) {
+async function checkAntigravityAcp(cli,signal) {
+  const {stdout,stderr} = await readLocalCommand(cli,['acp','--help'],{signal});
+  if (!/Agent Client Protocol|ACP stdio/i.test(stdout+'\n'+stderr))
+    throw Error('当前 Antigravity CLI 未列出 ACP 服务，请更新 agy。');
+}
+
+async function probeAntigravity(cli,config) {
+  const signal = AbortSignal.timeout(15000);
+  await checkAntigravityAcp(cli,signal);
+  const dir = await mkdtemp(path.join(tmpdir(),'riverside-acp-'));
+  try {
+    const session = await openAcpAuthor(cli,dir,config,signal);
+    try {
+      authorTurnIdentity(config,'author',session.details);
+      return capabilitiesFor(config.route);
+    } finally { await session.close(); }
+  } finally { await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100}); }
+}
+
+export async function probeAuthor(id = authorRoute().id,config = snapshotAuthorSettings(undefined,id)) {
   const route = authorRoute(id);
   const transport = route.transport;
   const before = capabilitiesFor(id);
@@ -69,9 +97,10 @@ export async function probeAuthor(id = authorRoute().id) {
     state:error.authorEvent === 'waiting_auth' ? 'login_required' : installed === false ? 'not_installed' : 'not_connected',
     authState:error.authorEvent === 'waiting_auth' ? 'login_required' : 'unknown',detail:safeAuthorError(error.message)});
   if (id === 'mock') return rememberAuthorCapabilities(id,{...local,state:'local_mock',authState:'ready',start:'supported'});
+  if (id === 'host') return rememberAuthorCapabilities(id,{...local,state:'configured',start:'supported'});
   if (id === 'deepseek' || id === 'devin') {
     try {
-      const connection = id === 'deepseek' ? await deepSeekConfig(process.env,snapshotAuthorSettings(undefined,id).model) : await devinConnection();
+      const connection = id === 'deepseek' ? await deepSeekConfig(process.env,config.model) : await devinConnection();
       return rememberAuthorCapabilities(id,{...local,state:'configured',endpointIdentity:connection.endpointIdentity,
         nativeCostLimit:id === 'devin' ? 'supported' : 'unknown',
         ...(id === 'deepseek' && {model:connection.model,models:[{id:connection.model,
@@ -89,26 +118,30 @@ export async function probeAuthor(id = authorRoute().id) {
       if (!['start','send','show'].every(subcommand => new RegExp('^\\s*'+subcommand+'\\s','m').test(help.stdout)))
         throw Error('当前 T3 未列出 thread start、send 和 show。');
       const connection = t3Connection();
-      Object.assign(local,await t3Capabilities(snapshotAuthorSettings(undefined,id),connection,local.runtimeVersion,AbortSignal.timeout(5000)),
-        {providerId:snapshotAuthorSettings(undefined,id).providerId});
+      Object.assign(local,await t3Capabilities(config,connection,local.runtimeVersion,AbortSignal.timeout(5000)),{providerId:config.providerId});
       local.cancelTurn = connection.endpoint ? 'unknown' : 'unsupported';
       local.state = 'configured';
     } else if (claude(id)) {
       await claudeConnection(id);
       local.state = 'configured';
     } else if (id === 'antigravity') {
-      await readLocalCommand(cli,['acp','--help']);
+      Object.assign(local,await probeAntigravity(cli,config),{start:'supported'});
     } else if (id === 'deepseek-harness' && process.env.RIVERSIDE_DSH_VERSION && local.runtimeVersion !== process.env.RIVERSIDE_DSH_VERSION) {
       throw Error('DeepSeek Harness 版本与 RIVERSIDE_DSH_VERSION 不一致。');
     }
     return rememberAuthorCapabilities(id,{...local,detail:null,
       ...(local.runtimeVersion === before?.runtimeVersion && before?.state === 'connected' && {state:before.state,authState:before.authState})});
-  } catch(error) { return fail(error,error.code === 'ENOENT' && error.syscall?.startsWith('spawn') ? false : cli ? true : null); }
+  } catch(error) {
+    const installed = error.code === 'ENOENT' && error.syscall?.startsWith('spawn') ? false : cli ? true : null;
+    if (id === 'antigravity' && installed === false)
+      return fail(Error('找不到 Antigravity CLI（agy）。请安装 CLI，或用 RIVERSIDE_ANTIGRAVITY_BIN 指定 agy 的路径。'),false);
+    return fail(error,installed);
+  }
 }
 
 export async function checkConfiguredAuthor(config = snapshotAuthorSettings()) {
   if (codex(config.route)) return checkAuthorAccount(config);
-  const probe = await probeAuthor(config.route);
+  const probe = await probeAuthor(config.route,config);
   if (['not_installed','not_connected','login_required'].includes(probe.state))
     throw Error(probe.detail || '当前后台作者尚未配置。');
   return probe;
@@ -119,6 +152,7 @@ export async function openConfiguredAuthor(dir,config,signal,{meter,providerSess
   if (config.connectionFingerprint && config.connectionFingerprint !== authorConnectionFingerprint(route))
     throw Error('原作者的连接配置已更改。请用当前作者设置继续保留的草稿。');
   if (config.route === 'mock') throw Error('本地模拟作者直接使用游戏测试稿。');
+  if (config.route === 'host') return authorTransportWriter(config,hostAuthorTransport(config),meter);
   if (codex(config.route)) return openSceneStream(dir,await sceneCli(),signal,{meter,config,providerSessionId});
   if (config.route === 'deepseek') return deepSeekWriter(await deepSeekConfig(process.env,config.model),meter,fetch,config);
   const cli = bins[config.route] && await commandFor(route);
@@ -127,8 +161,9 @@ export async function openConfiguredAuthor(dir,config,signal,{meter,providerSess
     const connection = await claudeConnection(config.route);
     transport = claudeTransport({...cli,env:connection.env},dir,config,connection,{providerSessionId});
   } else if (config.route === 'deepseek-harness' || config.route === 'antigravity') {
+    if (config.route === 'antigravity') await checkAntigravityAcp(cli,signal);
     if (config.route === 'deepseek-harness' && process.env.RIVERSIDE_DSH_VERSION &&
-        (await probeAuthor(config.route)).runtimeVersion !== process.env.RIVERSIDE_DSH_VERSION)
+        (await probeAuthor(config.route,config)).runtimeVersion !== process.env.RIVERSIDE_DSH_VERSION)
       throw Error('DeepSeek Harness 版本与 RIVERSIDE_DSH_VERSION 不一致。');
     transport = await openAcpAuthor(cli,dir,config,signal,{providerSessionId});
   } else if (config.route === 'pi') transport = await openPiAuthor(cli,dir,config,signal,{providerSessionId});

@@ -2201,9 +2201,15 @@ export class GameUI {
     const openingTitle=opening && (opening.title==='正在准备第一站'?'正在写作':opening.title);
     const title=openingTitle || production?.title || view.title;
     if (heading.textContent!==title) heading.textContent=title;
-    el('generation-author').textContent=(job?.source ?? status?.mode)==='mock'?'本地模拟作者':'本机作者';
+    const author=job?.authorConfig, identity=job?.runIdentity;
+    const authorName=author?.route==='host' ? author.providerId : author?.route ?? job?.source ?? status?.mode;
+    const model=identity?.modelReported ?? author?.model, effort=identity?.effortConfirmed ?? author?.explicitEffort;
+    el('generation-author').textContent=authorName==='mock'?'本地模拟作者':
+      ['本次作者',authorName,model,effort].filter(Boolean).join(' · ');
     el('generation-subject').textContent=wish?.words || job?.story?.detail || job?.intent || job?.basis?.text || '';
-    el('generation-time').textContent=(opening && opening.title!=='正在准备第一站' && opening.detail) || production?.detail || view.detail;
+    const promiseFailed=job?.stage==='failed' && job.checkpoint?.errors?.some(e=>e.code==='unbound_promise');
+    el('generation-time').textContent=promiseFailed ? '草稿里的任务承诺还没有对应的游戏结果。重试当前路引，作者会再写一稿。' :
+      (opening && opening.title!=='正在准备第一站' && opening.detail) || production?.detail || view.detail;
     el('generation-scope').textContent=job && !old && !delayed?'先交付一处能进入的地点，在现场完成与你的目标有关的活动。'+
       (job.scope?.plannedUnits && job.scope.plannedUnits>1?'本次约定分 '+job.scope.plannedUnits+' 段。':''):'';
     el('generation-artifact').textContent=production?'最近成果　'+production.artifact+(job?.lastMilestone?.at?' · '+new Date(job.lastMilestone.at).toLocaleTimeString():''):'';

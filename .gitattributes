@@ -10,4 +10,8 @@ package-lock.json -text
 tsconfig.json -text
 scripts/build.mjs -text
 scripts/play.mjs -text
+scripts/author-probe.mjs -text
+scripts/host-author.mjs -text
+scripts/install-player.mjs -text
+PLAY.md -text
 *.html -text

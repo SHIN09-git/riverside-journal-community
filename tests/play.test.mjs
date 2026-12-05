@@ -29,7 +29,7 @@ test('已建到一半的版本目录可由并行启动补齐，最后才出现�
   assert.equal(await readFile(path.join(destination,label),'utf8'),'identity');
 });
 
-test('重复启动复用同一份游戏，原端口被别的服务接管时保留存档地址', async () => {
+test('在原端口继承启动作者，运行中的任务沿用原作者设置', async () => {
   const runtime = await mkdtemp(path.join(tmpdir(), 'riverside-play-'));
   let foreignIdentity={app:'riverside-journal',instanceId:'other',status:'ok'};
   const other = createServer((_req, res) => {
@@ -46,24 +46,53 @@ test('重复启动复用同一份游戏，原端口被别的服务接管时保�
   const url = 'http://127.0.0.1:' + port + '/';
   const cli = path.join(runtime, 'author.mjs');
   const login = path.join(runtime, 'signed-in');
+  const turnFile = path.join(runtime,'active-turn.json');
+  const priorSettings = {route:'pi',models:{codex:'old-model',pi:'old-pi'},allowDefaultFallback:true,
+    profiles:[{route:'codex',providerId:'openai',model:'fixture',phase:'author',effort:'low'}]};
+  const settingsFile = path.join(runtime,'author-settings.json');
+  await writeFile(settingsFile,JSON.stringify(priorSettings));
   await writeFile(login, 'yes');
   await writeFile(cli, [
-    "import { existsSync } from 'node:fs';",
+    "import { existsSync, writeFileSync } from 'node:fs';",
     "import { createInterface } from 'node:readline';",
+    "if (process.argv.includes('--version')) { console.log('fixture 1.0.0'); process.exit(0); }",
     "for await (const line of createInterface({input:process.stdin})) {",
     "  const msg = JSON.parse(line);",
     "  if (msg.id === undefined) continue;",
-    "  if (!['initialize', 'account/read'].includes(msg.method)) process.exit(2);",
-    "  const result = msg.method === 'initialize' ? {} : {requiresOpenaiAuth:true, account:existsSync('signed-in') ? {type:'chatgpt', email:null, planType:'plus'} : null};",
+    "  const signedIn = existsSync(process.env.RIVERSIDE_TEST_LOGIN);",
+    "  const results = {initialize:{}, 'account/read':{requiresOpenaiAuth:true, account:signedIn ? {type:'chatgpt'} : null},",
+    "    'model/list':{data:[{id:'fixture',model:'fixture',supportedReasoningEfforts:[{reasoningEffort:'high'}]}]},",
+    "    'thread/start':{thread:{id:'fixture-thread'},model:msg.params?.model,reasoningEffort:'high'}, 'turn/start':{turn:{id:'fixture-turn'}}};",
+    "  const result = results[msg.method];",
+    "  if (!result) process.exit(2);",
     "  console.log(JSON.stringify({id:msg.id,result}));",
+    "  if (msg.method === 'turn/start') writeFileSync(process.env.RIVERSIDE_TEST_TURN,JSON.stringify(msg.params));",
     "}"
   ].join('\n'));
   const env = { ...process.env, RIVERSIDE_RUNTIME_DIR: runtime, RIVERSIDE_PORT: String(port),
-    RIVERSIDE_AGENT: 'codex', RIVERSIDE_AUTONOMY: 'on', RIVERSIDE_CODEX_BIN: cli, RIVERSIDE_CODEX_MODEL: 'fixture' };
-  const service = spawn(process.execPath, ['src/server/start.mjs'], { cwd: root, env, windowsHide: true, stdio: 'ignore' });
+    RIVERSIDE_AGENT: 'codex', RIVERSIDE_AUTONOMY: 'on', RIVERSIDE_CODEX_BIN: cli, RIVERSIDE_CODEX_MODEL: 'fixture',
+    RIVERSIDE_CODEX_EFFORT:'high', RIVERSIDE_PI_BIN:cli, RIVERSIDE_TEST_LOGIN:login, RIVERSIDE_TEST_TURN:turnFile };
+  const service = spawn(process.execPath, ['src/server/start.mjs','--author','codex'], { cwd: root, env, windowsHide: true, stdio: 'ignore' });
   const ended = once(service, 'exit');
-  const play = () => promisify(execFile)(process.execPath, ['scripts/play.mjs'], { cwd: root, env, timeout: 30000 });
+  const run = (script,args,environment = env) => promisify(execFile)(process.execPath,[script,...args],
+    { cwd:root, env:environment, timeout:30000 });
+  const play = (...args) => run('scripts/play.mjs',args);
+  const get = route => fetch(url+'api/'+route).then(response=>response.json());
+  const makeJourney = async () => {
+    const target = {worldId:crypto.randomUUID(),branchId:crypto.randomUUID()};
+    const res = await fetch(url+'api/journey/start',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({target,intent:'去看看桥边的红灯。',donated:0,quest:'available'})});
+    assert.equal(res.status,200);
+    return res.json();
+  };
   try {
+    const withoutAuthor = {...env};
+    delete withoutAuthor.RIVERSIDE_AGENT;
+    for (const script of ['scripts/play.mjs','src/server/start.mjs'])
+      await assert.rejects(run(script,[],withoutAuthor), e => !e.stdout.trim() && e.stderr.includes('--author'));
+    await assert.rejects(play('--author','host'), e => e.stderr.includes('--host'));
+    await assert.rejects(play('--author','host','--host','current-agent'), e => e.stderr.includes('--worker'));
+    await assert.rejects(play('--author','codex','--host','other'), e => e.stderr.includes('--host'));
     const deadline = Date.now() + 45000;
     while (!(await fetch(url + 'api/health').then(r => r.ok).catch(() => false))) {
       assert.ok(service.exitCode === null && Date.now() < deadline, '测试游戏应能启动');
@@ -71,7 +100,8 @@ test('重复启动复用同一份游戏，原端口被别的服务接管时保�
     }
     const starts = await Promise.all([play(), play()]);
     for (const result of starts) assert.equal(result.stdout.trim(), url);
-    const identity=await fetch(url+'api/health').then(r=>r.json());
+    const identity = await get('health');
+    assert.equal(identity.agent,'codex');
     // An old pulse checks decoding and the world contract without requesting a model turn.
     const world = {region:'woods',seq:80,resources:{gold:4,grain:2,herb:1},memories:['药田边的引水刻度：' + '草'.repeat(100)],ongoing:[],
       places:Array.from({length:100}, (_,i) => ({id:'river/event-' + i + '/local',region:'woods',area:'林地',kind:'speaker',name:'居民' + i}))};
@@ -81,8 +111,41 @@ test('重复启动复用同一份游戏，原端口被别的服务接管时保�
     const accepted = await fetch(url + 'api/journey/activity',{method:'POST',headers:{'content-type':'application/json'},body:activity});
     assert.equal(accepted.status,200);
     assert.equal((await accepted.json()).total,0);
+
+    const oldJob = await makeJourney();
+    assert.equal(oldJob.authorConfig.route,'codex');
+    assert.equal(oldJob.authorConfig.model,'fixture');
+    assert.equal(oldJob.authorConfig.explicitEffort,'high');
+    let wire;
+    for (let i=0; i<100 && !wire; i++) {
+      wire = await readFile(turnFile,'utf8').then(JSON.parse).catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+      });
+      if (!wire) await wait(100);
+    }
+    assert.equal(wire?.effort,'high');
     await unlink(login);
-    await assert.rejects(play(), e => !e.stdout.trim() && e.stderr.includes('需要登录'));
+    await assert.rejects(play('--author','codex','--model','unavailable'), e => !e.stdout.trim() && e.stderr.includes('需要登录'));
+    assert.equal((await get('author/settings')).launchAuthor.model,'fixture');
+    await assert.rejects(run('scripts/play.mjs',['--author','pi'],{...env,RIVERSIDE_PI_BIN:cli+'-other'}),
+      e => !e.stdout.trim() && e.stderr.includes('本次作者的连接配置与当前游戏进程不同'));
+    assert.equal((await get('health')).agent,'codex');
+
+    const switched = await play('--author','pi','--model','fixture-pi','--effort','medium');
+    assert.equal(switched.stdout.trim(),url);
+    const after = await get('health');
+    assert.equal(after.agent,'pi');
+    assert.equal(after.pid,identity.pid);
+    const newJob = await makeJourney();
+    assert.equal(newJob.authorConfig.route,'pi');
+    assert.equal(newJob.authorConfig.model,'fixture-pi');
+    assert.equal(newJob.authorConfig.explicitEffort,'medium');
+    const stillWriting = await get('journey?'+new URLSearchParams(oldJob.target));
+    assert.equal(stillWriting.stage,'running');
+    assert.deepEqual(stillWriting.authorConfig,oldJob.authorConfig);
+    assert.notEqual(stillWriting.authorConfig.fingerprint,newJob.authorConfig.fingerprint);
+    assert.deepEqual(JSON.parse(await readFile(settingsFile,'utf8')),priorSettings);
+
     service.kill();
     await ended;
     await listen(port);

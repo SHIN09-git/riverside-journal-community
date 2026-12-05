@@ -122,10 +122,10 @@ test('模型配置变化开启新的缓存条目，未知和回退档位分别�
   assert.equal(fallback.fallbackReason,'unsupported_effort');
   assert.throws(()=>authorTurnIdentity({...config,allowDefaultFallback:false},'author',{}),{code:'effort_capability_unknown'});
   rememberAuthorCapabilities('codex',{models,runtimeVersion:'0.163.0'});
-  const before = snapshotAuthorSettings();
+  const before = snapshotAuthorSettings(undefined,'codex');
   await assert.rejects(saveAuthorSettings({profiles:[{route:'codex',providerId:'openai',model:'fixture-model',phase:'repair',effort:'max'}]}),/未显示/);
   await saveAuthorSettings({preference:'careful',models:{codex:'fixture-model'}});
-  const after = snapshotAuthorSettings();
+  const after = snapshotAuthorSettings(undefined,'codex');
   assert.notEqual(before.fingerprint,after.fingerprint);
   const openings = [];
   const authors = new Authors(async (_target,_signal,settings) => {
@@ -156,7 +156,8 @@ test('Claude CLI、桌面桥接和兼容实验各自重放 stream-json 和准确
 test('Antigravity 与 DSH 重放 ACP 模型、档位、会话及取消；思考内容不保存为稿',async () => {
   for (const route of ['antigravity','deepseek-harness']) {
     const dir = await workspace(),config=selected(route,{model:'fixture-model',explicitEffort:'high',profiles:[]});
-    const transport = await openAcpAuthor(cli('acp'),dir,config,signal(),{providerSessionId:'fixture-acp'});
+    const fixture = cli('acp',{PEER_ACP_SCENARIO:route === 'antigravity' ? 'load' : ''});
+    const transport = await openAcpAuthor(fixture,dir,config,signal(),{providerSessionId:'fixture-acp'});
     const writer = authorTransportWriter(config,transport,meter), events = [], artifacts = [];
     try {
       assert.deepEqual(await writer.draft(dir,shape,'第一段',signal(),event=>events.push(event)),candidate);
@@ -169,6 +170,60 @@ test('Antigravity 与 DSH 重放 ACP 模型、档位、会话及取消；思考�
       assert.deepEqual(writer.interruption,{state:'confirmed_stopped',providerSessionResumable:true});
       assert.deepEqual(artifacts,[{kind:'partial',text:'{"ready":',complete:false}]);
     } finally { writer.close(); }
+  }
+});
+
+test('Antigravity 启动检查读取所选模型，写作使用自己会话确认的档位',async () => {
+  const {checkConfiguredAuthor,openConfiguredAuthor} = await import('../src/server/author-adapters.mjs');
+  const dir = await workspace(), transcript = path.join(dir,'acp.jsonl');
+  const env = {RIVERSIDE_ANTIGRAVITY_BIN:peer,RIVERSIDE_PEER:'acp',PEER_ACP_TRANSCRIPT:transcript};
+  const before = Object.fromEntries(Object.keys(env).map(key=>[key,process.env[key]]));
+  const readTranscript = async () => (await readFile(transcript,'utf8')).trim().split('\n').map(JSON.parse);
+  Object.assign(process.env,env);
+  let writer, other;
+  try {
+    const config = selected('antigravity',{model:'fixture-alternate',explicitEffort:'xhigh',profiles:[]});
+    const probe = await checkConfiguredAuthor(config);
+    assert.equal(probe.state,'connected');
+    assert.equal(probe.authState,'unknown');
+    assert.deepEqual(probe.models.find(model=>model.id===config.model).supportedEfforts,['medium','xhigh']);
+    assert.deepEqual((await readTranscript()).map(call=>call.method),
+      ['initialize','session/new','session/set_config_option','session/set_config_option','session/close']);
+
+    writer = await openConfiguredAuthor(dir,config,signal(),{meter});
+    other = await openAcpAuthor(cli('acp',{PEER_ACP_TRANSCRIPT:''}),dir,
+      selected('antigravity',{model:'fixture-model',explicitEffort:null,profiles:[]}),signal());
+    const events = [];
+    assert.deepEqual(await writer.draft(dir,shape,'第一稿',signal(),event=>events.push(event)),candidate);
+    const sent = (await readTranscript()).find(call=>call.method==='session/prompt');
+    assert.deepEqual(sent,{method:'session/prompt',model:'fixture-alternate',effort:'xhigh',mode:'default'});
+    const identity = events.find(event=>event.authorEvent==='accepted').runIdentity;
+    assert.equal(identity.modelReported,'fixture-alternate');
+    assert.equal(identity.effortConfirmed,'xhigh');
+  } finally {
+    writer?.close();
+    await other?.close();
+    for (const [key,value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+test('Antigravity 保留 ACP 配额和登录原因，并拒绝没有正文的回复',async () => {
+  const dir = await workspace(), config = selected('antigravity',{model:null,explicitEffort:null,profiles:[]});
+  await assert.rejects(openAcpAuthor(cli('acp',{PEER_ACP_SCENARIO:'auth'}),dir,config,signal()),error=>
+    error.code === -32000 && error.authorEvent === 'waiting_auth' && error.message.includes('agy acp --login'));
+  for (const scenario of ['quota','empty']) {
+    const transport = await openAcpAuthor(cli('acp',{PEER_ACP_SCENARIO:scenario}),dir,config,signal());
+    try {
+      await assert.rejects(transport.run({prompt:'第一稿',signal:signal(),report:()=>{}}),error=>{
+        if (scenario === 'empty') return error.message.includes('未返回正文');
+        assert.match(error.message,/RESOURCE_EXHAUSTED/);
+        assert.doesNotMatch(error.message,/example\.invalid|test-token/);
+        return error.code === -32603;
+      });
+    } finally { await transport.close(); }
   }
 });
 

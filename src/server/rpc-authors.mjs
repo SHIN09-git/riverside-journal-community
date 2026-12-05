@@ -6,13 +6,26 @@ import { authAwareError, tokenUsage } from './author-writer.mjs';
 
 const choices = option => (option?.options ?? []).flatMap(value => typeof value?.value === 'string' ?
   [value.value] : (value?.options ?? []).map(choice => choice.value).filter(id => typeof id === 'string'));
-const findOption = (options,category) => options.find(option => option.category === category && option.type === 'select');
+const findOption = (options,category) => options.find(option => option.category === category && option.type === 'select') ??
+  options.find(option => !option.category && option.id === category && option.type === 'select');
 const runtimeEnded = (peer, message) => peer.ended.then(() => { throw Error(message); });
+
+function acpError(error,isHarness) {
+  const failure = authAwareError(safeAuthorError(error.message));
+  failure.code = error.code;
+  if (error.code === -32000) failure.authorEvent = 'waiting_auth';
+  if (failure.authorEvent === 'waiting_auth' && !isHarness)
+    failure.message = 'Antigravity CLI 需要登录。可运行 agy acp --login。'+failure.message;
+  return failure;
+}
 
 export async function openAcpAuthor(cli,dir,settings,signal,{providerSessionId} = {}) {
   const isHarness = settings.route === 'deepseek-harness';
   const args = isHarness ? ['--profile','acp'] : ['acp'];
   let active,sessionId,closed = false;
+  let options = [],legacyModel,baseEffort,sessionSupport,version,details,resumed = false;
+  const option = category => findOption(options,category);
+  const currentModel = () => option('model')?.currentValue ?? legacyModel;
   const peer = openAuthorPeer(cli,args,dir,'acp',(packet,send) => {
     if (packet.method && packet.id !== undefined) {
       if (packet.method === 'session/request_permission') {
@@ -21,9 +34,10 @@ export async function openAcpAuthor(cli,dir,settings,signal,{providerSessionId} 
       } else send({jsonrpc:'2.0',id:packet.id,error:{code:-32601,message:'Game writer does not expose client file or terminal tools.'}});
       return;
     }
-    if (!active || packet.method !== 'session/update' || packet.params?.sessionId !== sessionId) return;
+    if (packet.method !== 'session/update' || !sessionId || packet.params?.sessionId !== sessionId) return;
     const update = packet.params.update;
-    if (update?.sessionUpdate === 'agent_message_chunk' && update.content?.type === 'text' && typeof update.content.text === 'string') {
+    if (update?.sessionUpdate === 'config_option_update' && Array.isArray(update.configOptions)) options = update.configOptions;
+    if (active && update?.sessionUpdate === 'agent_message_chunk' && update.content?.type === 'text' && typeof update.content.text === 'string') {
       active.text += update.content.text;
       active.report({authorEvent:'activity',text:active.text});
     }
@@ -31,87 +45,129 @@ export async function openAcpAuthor(cli,dir,settings,signal,{providerSessionId} 
   const stop = () => { closed = true; peer.stop(); };
   void peer.ended.then(() => { closed = true; });
   signal.addEventListener('abort',stop,{once:true});
-  let options,model,baseEffort,sessionSupport,version,resumed = false;
   async function set(configId,value,turnSignal) {
     const response = await peer.request('session/set_config_option',{sessionId,configId,value},turnSignal);
     if (!Array.isArray(response?.configOptions)) throw Error('作者未返回当前 ACP 会话选项。');
     options = response.configOptions;
   }
+  function recordOptions() {
+    const model = currentModel(), effort = option('thought_level');
+    const ids = new Set(choices(option('model')));
+    if (model) ids.add(model);
+    const models = [...ids].map(id => ({id,providerId:settings.providerId,
+      supportedEfforts:id === model && effort ? choices(effort) : null,
+      defaultEffort:id === model ? effort?.currentValue ?? null : null}));
+    rememberAuthorCapabilities(settings.route,{runtimeVersion:version,installed:true,authState:'unknown',state:'connected',detail:null,
+      capabilitySource:'acp_session_options',resumeSession:sessionSupport.resume || sessionSupport.load ? 'supported' : 'unknown',models});
+    return {model,models,runtimeVersion:version ?? null,authMode:isHarness ? 'acp_profile' : 'official_harness'};
+  }
+  async function restore(method,params) {
+    try { return await peer.request(method,{...params,sessionId},signal); }
+    catch(error) {
+      signal.throwIfAborted();
+      if (acpError(error,isHarness).authorEvent === 'waiting_auth') throw error;
+      return null;
+    }
+  }
   try {
+    signal.throwIfAborted();
     const handshake = await peer.request('initialize',{protocolVersion:1,clientCapabilities:{},
       clientInfo:{name:'riverside-author',version:'1'}},signal);
     if (handshake?.protocolVersion !== 1) throw Error('当前作者未协商到 ACP 协议版本 1。');
     version = handshake.agentInfo?.version;
-    sessionSupport = handshake.agentCapabilities?.sessionCapabilities ?? {};
+    const capabilities = handshake.agentCapabilities ?? {};
+    sessionSupport = {...capabilities.sessionCapabilities,load:capabilities.loadSession || capabilities.sessionCapabilities?.load};
     const params = {cwd:dir,mcpServers:[]};
-    const prior = providerSessionId && sessionSupport.resume && await peer.request('session/resume',{...params,sessionId:providerSessionId},signal)
-      .catch(() => { signal.throwIfAborted(); return null; });
+    let prior;
+    if (providerSessionId) {
+      sessionId = providerSessionId;
+      if (sessionSupport.resume) prior = await restore('session/resume',params);
+      if (!prior && sessionSupport.load) prior = await restore('session/load',params);
+    }
+    if (!prior) { sessionId = undefined; options = []; }
     const session = prior || await peer.request('session/new',params,signal);
     resumed = Boolean(prior);
     sessionId = prior ? providerSessionId : session?.sessionId;
     if (typeof sessionId !== 'string' || !sessionId) throw Error('作者未回报 ACP 会话编号。');
-    options = session?.configOptions ?? [];
-    let modelOption = findOption(options,'model');
-    if (settings.model && modelOption?.currentValue !== settings.model) {
-      if (!choices(modelOption).includes(settings.model)) throw Error('当前 ACP 会话未列出所选模型。');
+    options = session?.configOptions ?? options;
+    legacyModel = session?.models?.currentModelId;
+    const mode = option('mode'), modes = choices(mode);
+    const writerMode = modes.includes('read-only') ? 'read-only' : !isHarness && modes.includes('default') ? 'default' : null;
+    if (writerMode && mode.currentValue !== writerMode) await set(mode.id,writerMode,signal);
+    if (settings.model && currentModel() !== settings.model) {
+      const modelOption = option('model');
+      if (!choices(modelOption).includes(settings.model)) {
+        recordOptions();
+        throw Error('当前 ACP 会话未列出所选模型 '+safeAuthorError(settings.model)+'。');
+      }
       await set(modelOption.id,settings.model,signal);
-      modelOption = findOption(options,'model');
-      if (modelOption?.currentValue !== settings.model) throw Error('ACP 会话未确认选定模型。');
+      if (currentModel() !== settings.model) throw Error('ACP 会话未确认选定模型。');
     }
-    const mode = findOption(options,'mode');
-    if (mode && choices(mode).includes('read-only') && mode.currentValue !== 'read-only') await set(mode.id,'read-only',signal);
-    model = modelOption?.currentValue ?? session?.models?.currentModelId;
-    const effortOption = findOption(options,'thought_level');
-    baseEffort = effortOption?.currentValue;
-    const allModels = choices(modelOption);
-    if (model && !allModels.includes(model)) allModels.push(model);
-    rememberAuthorCapabilities(settings.route,{runtimeVersion:version,installed:true,authState:'unknown',state:'connected',
-      capabilitySource:'acp_session_options',resumeSession:sessionSupport.resume ? 'supported' : 'unknown',
-      models:allModels.map(id => ({id,providerId:settings.providerId,
-        supportedEfforts:id === model && effortOption ? choices(effortOption) : null,defaultEffort:id === model ? baseEffort ?? null : null}))});
+    details = recordOptions();
+    baseEffort = option('thought_level')?.currentValue;
   } catch(error) {
     stop();
+    await peer.ended;
     signal.throwIfAborted();
-    throw authAwareError(safeAuthorError(error.message));
+    throw acpError(error,isHarness);
   } finally { signal.removeEventListener('abort',stop); }
 
   return {
     get sessionId() { return sessionId; },
     get closed() { return closed; },
-    details:{model,runtimeVersion:version ?? null,authMode:isHarness ? 'acp_profile' : 'official_harness'},
-    close() {
-      if (sessionSupport.close && !closed) void peer.request('session/close',{sessionId},AbortSignal.timeout(700)).catch(() => {}).finally(stop);
-      else stop();
+    details,
+    async close() {
+      if (!closed) {
+        closed = true;
+        if (sessionSupport.close) await peer.request('session/close',{sessionId},AbortSignal.timeout(700)).catch(() => {});
+        stop();
+      }
+      await peer.ended;
     },
     async run({prompt,signal,effort,report}) {
       signal.throwIfAborted();
-      const effortOption = findOption(options,'thought_level');
-      const nextEffort = effort ?? baseEffort;
-      if (effort && !choices(effortOption).includes(effort)) throw Error('当前 ACP 会话未公布这个档位。');
-      if (nextEffort && effortOption?.currentValue !== nextEffort) await set(effortOption.id,nextEffort,signal);
-      const confirmed = findOption(options,'thought_level')?.currentValue;
-      if (effort && confirmed !== effort) throw Error('ACP 会话未确认选定档位。');
-      signal.throwIfAborted();
       let grace;
       const interrupt = () => {
+        if (grace) return;
         peer.send({jsonrpc:'2.0',method:'session/cancel',params:{sessionId}});
         grace = setTimeout(stop,1500).unref();
       };
-      active = {report,text:''};
-      signal.addEventListener('abort',interrupt,{once:true});
+      const cancelConfirmed = () => report({authorEvent:'cancel_ack',cancelReceipt:{state:'confirmed_stopped',
+        providerSessionResumable:sessionSupport.resume || sessionSupport.load ? true : null}});
       try {
+        const model = currentModel();
+        if (settings.model && model !== settings.model) throw Error('ACP 会话已切换模型。请重新连接作者。');
+        const effortOption = option('thought_level');
+        const nextEffort = effort ?? (model === details.model ? baseEffort : undefined);
+        if (nextEffort && effortOption?.currentValue !== nextEffort) {
+          if (!choices(effortOption).includes(nextEffort)) throw Error('当前 ACP 会话未公布档位 '+safeAuthorError(nextEffort)+'。');
+          await set(effortOption.id,nextEffort,signal);
+        }
+        const confirmed = option('thought_level')?.currentValue;
+        if (effort && confirmed !== effort) throw Error('ACP 会话未确认选定档位。');
+        signal.throwIfAborted();
+        active = {report,text:''};
+        signal.addEventListener('abort',interrupt,{once:true});
         const pending = peer.request('session/prompt',{sessionId,prompt:[{type:'text',text:prompt}]});
-        report({authorEvent:'accepted',sessionId,modelReported:model,effortApplied:nextEffort,effortConfirmed:confirmed,
+        report({authorEvent:'accepted',sessionId,modelReported:currentModel(),effortApplied:nextEffort,effortConfirmed:confirmed,
           turnStarted:Date.now(),...(providerSessionId && {providerResume:resumed ? 'resumed' : 'new_session'})});
         if (signal.aborted) interrupt();
         const result = await pending;
-        if (signal.aborted) {
-          report({authorEvent:'cancel_ack',cancelReceipt:{state:'confirmed_stopped',providerSessionResumable:sessionSupport.resume ? true : null}});
-          signal.throwIfAborted();
-        }
-        if (result?.stopReason !== 'end_turn') throw Error('ACP 作者未正常完成本轮。'+safeAuthorError(result?.stopReason));
+        if (signal.aborted && result?.stopReason === 'cancelled') cancelConfirmed();
+        signal.throwIfAborted();
+        if (result?.stopReason !== 'end_turn') throw Error('ACP 作者未正常完成本轮（'+safeAuthorError(result?.stopReason ?? '未返回结束原因')+'）。');
+        const completedModel = currentModel(), completedEffort = option('thought_level')?.currentValue;
+        if (completedModel !== model || completedEffort !== confirmed)
+          report({modelReported:completedModel,effortConfirmed:completedEffort});
+        if (settings.model && completedModel !== settings.model) throw Error('ACP 作者在本轮切换了模型。');
+        if (effort && completedEffort !== effort) throw Error('ACP 作者在本轮切换了推理档位。');
+        if (!active.text.trim()) throw Error('ACP 作者本轮未返回正文。');
         return {text:active.text,usage:tokenUsage(result.usage,{input_tokens:'inputTokens',output_tokens:'outputTokens',cached_input_tokens:'cachedReadTokens'})};
-      } catch(error) { signal.throwIfAborted(); throw authAwareError(safeAuthorError(error.message)); }
+      } catch(error) {
+        if (signal.aborted && error.code === -32800) cancelConfirmed();
+        signal.throwIfAborted();
+        throw acpError(error,isHarness);
+      }
       finally { clearTimeout(grace); signal.removeEventListener('abort',interrupt); active = undefined; }
     }
   };

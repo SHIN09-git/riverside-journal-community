@@ -15,7 +15,7 @@ import {assetVersions} from '../src/contracts/assets.ts';
 import {whiteBattle} from '../src/world/whitebriar.ts';
 import {sampleFrontier} from '../content/authoring/sample-frontier.mjs';
 import {productionReadout} from '../src/client/generation.ts';
-import {scenarios,destinationSchema} from './fixtures/generation-production-author.mjs';
+import {scenarios,destinationSchema,launchAuthor} from './fixtures/generation-production-author.mjs';
 import {generationClock,newProductionBudget,nextUnitBudget,productionLeft,productionUsed,stageUnit,startProduction} from '../src/server/generation-budget.mjs';
 
 const json=async file=>JSON.parse(await readFile(file,'utf8'));
@@ -41,7 +41,7 @@ function virtualClock(t) {
 async function waitFor(read,predicate) {
   let last;
   for(let i=0;i<200;i++) {
-    last=read();
+    last=await read();
     if(last && predicate(last)) return last;
     await delay(10);
   }
@@ -63,13 +63,13 @@ function worldFixture(api,initial=newAdventure('test')) {
   const persist=async(_before,_after,batch)=>events.push(...batch.map(event=>({...event,recordedAt:Date.now()})));
   const game=new WorldStore(initial,seedCatalog,persist);
   const target={worldId:initial.worldId,branchId:initial.branchId};
-  const pulse=async (server=api)=>{
+  const pulse=async (server=api,{retryId,buildId='test'}={})=>{
     const s=game.state;
-    return server.playerActivity({schemaVersion:2,target,events:events.splice(0),observedAt:Date.now(),playing:true,
+    return server.playerActivity({schemaVersion:2,target,events:events.splice(0),observedAt:Date.now(),playing:true,retryId,
       snapshotStateRevision:s.stateRevision,snapshotEventSeq:s.eventSeq,worldSummary:{world:authorWorld(s,game.catalog),
         candidateFacts:factsForCandidate(s,game.catalog),region:game.catalog.get(s.player.region).name,
         position:{x:s.player.x,y:s.player.y},quest:s.quest.stage,donated:s.facts.donated,known:[],
-        leads:game.storyLeads(),gameTick:s.gameTick}},'test');
+        leads:game.storyLeads(),gameTick:s.gameTick}},buildId);
   };
   const ask=async()=>{
     assert.ok((await game.perform(d=>d.changeDestination(firstStops[0]))).ok);
@@ -95,6 +95,32 @@ function openingDraft(request,proposalEnvelope=false) {
   const raw=proposalEnvelope?{proposal:{kind:'episode',causes:[request.triggerEventId],reads:[],content:draft}}:draft;
   const result=destinationSchema(request).safeParse(raw);
   assert.equal(result.success,true,result.error?.message);
+  return raw;
+}
+
+function wellBountyDraft(request) {
+  const raw=openingDraft(request,true), {episode}=raw.proposal.content;
+  const clerk='local/clerk', gain={item:'gold',amount:4};
+  const pick=(label,outcome,next,effects={})=>({label,outcome,next,pay:null,gain:null,open:false,land:null,witness:null,visitor:null,...effects});
+  episode.site.encounters[0].id='well-slime';
+  episode.changes=[];
+  episode.moments=[
+    {id:'offer',at:clerk,on:'choice',tile:null,text:'井边有只史莱姆。管事请旅人把它赶走，再回柜台领四枚金币。',choices:[
+      pick('接下悬赏','管事在悬赏簿上写下旅人的名字。','clear-well'),
+      pick('谢绝悬赏','管事合上悬赏簿。',null)
+    ]},
+    {id:'clear-well',at:'site',on:'victory',tile:null,text:'赶走井边的史莱姆。',choices:[
+      pick('清出井口','史莱姆从井边退走。可以回柜台领赏。','claim')
+    ]},
+    {id:'claim',at:clerk,on:'choice',tile:null,text:'管事把四枚金币放到柜台上。',choices:[
+      pick('领四枚金币','管事付清赏钱，把到账记录写进簿子。',null,{gain,witness:{at:clerk,text:'井口已经清开，四枚金币已付。'}})
+    ]}
+  ];
+  episode.playContract.localGoal='赶走井边的史莱姆并回柜台领赏';
+  episode.playContract.promises=[{id:'well-bounty',acceptedBy:{nodeId:'offer',choiceIndex:0},completionNodeIds:['claim'],
+    targetRefs:[clerk],payoffRefs:[{nodeId:'claim',choiceIndex:0,expectedEffect:{kind:'gain',...gain}}],
+    revisitRefs:[clerk],allowPriorEvidence:false,defer:null}];
+  episode.playContract.chapterEnds=[{nodeId:'claim',choiceIndex:0,state:'completed',nextGoals:[]}];
   return raw;
 }
 
@@ -851,6 +877,81 @@ test('本地制作流程故障回放',async t=>{
           oldDependencies:before.production.checkpoint.dependencies,newDependencies:after.production.checkpoint.dependencies,
           events:(await events(done.id)).filter(row=>['suspend_requested','stopped','resumed','checks_revoked'].includes(row.event.kind))});
       } finally {assetVersions.delete('fixture/changed-dependencies');}
+    });
+    await t.test('悬赏检查拒绝无收益的结算点，原地重试保留拒稿，升级后可重新设计',async ()=>{
+      const w=worldFixture(api), read=w.latest;
+      const pointer='/proposal/content/episode/playContract/promises/0';
+      let playable;
+      const scenario=setScenario(w.target,({request,recovery})=>{
+        playable ??= wellBountyDraft(request);
+        if (scenario.turns===3) {
+          assert.equal(request.authorConfig.route,'antigravity');
+          assert.equal(recovery.providerSessionId,undefined);
+          assert.equal(recovery.designReplan.reasonCode,'unbound_promise');
+          assert.deepEqual(recovery.designReplan.scope.nodeIds,['offer','clear-well','claim']);
+          return playable;
+        }
+        const bad=structuredClone(playable), promise=bad.proposal.content.episode.playContract.promises[0];
+        promise.allowPriorEvidence=true;
+        promise.targetRefs=['local/well-slime'];
+        if (scenario.turns===1) promise.completionNodeIds.unshift('clear-well');
+        else promise.targetRefs.push('local/clerk');
+        return bad;
+      },{proposalEnvelope:true});
+      await w.ask();
+      const failed=await settled(read);
+      assert.equal(failed.stage,'failed');
+      assert.equal(scenario.turns,2);
+      const old=await waitFor(()=>state(failed.id),job=>job.stage==='failed');
+      const [first,revised]=await Promise.all(old.attempts.map(attempt=>artifact(failed,attempt.validation)));
+      assert.deepEqual(first.errors.map(({code,pointer:p})=>[code,p]),[['unbound_promise',pointer]]);
+      assert.match(first.errors[0].message,/clear-well.*缺少实际结算效果.*completionNodeIds/);
+      assert.match(revised.errors[0].message,/targetRefs.*well-slime.*未在实际结算节点使用/);
+      assert.equal(old.production.checkpoint.pendingRepair.rejected,true);
+      assert.deepEqual(await offersFor(w.target,true),[]);
+
+      await w.pulse(api,{retryId:failed.id,buildId:'rebuild'});
+      const repeated=await waitFor(read,j=>j.id!==failed.id && j.stage==='failed');
+      const beforeUpgrade=await waitFor(()=>state(repeated.id),job=>job.stage==='failed');
+      assert.equal(scenario.turns,2);
+      assert.deepEqual(repeated.attempts,[]);
+      assert.equal(beforeUpgrade.production.checkpoint.artifact.sha256,old.production.checkpoint.artifact.sha256);
+
+      // Old saves could lose the rejected flag after rechecking the original draft.
+      beforeUpgrade.production.checkpoint.dependencies.validatorVersion='old-validator';
+      beforeUpgrade.production.checkpoint.providerSessionId='old-author-session';
+      delete beforeUpgrade.production.checkpoint.pendingRepair.rejected;
+      await writeFile(path.join(dir(repeated.id),'state.json'),JSON.stringify(beforeUpgrade));
+      const upgraded=await import('../src/server/journeys.mjs?promise-repair-upgrade');
+      await upgraded.restoreJobs('new-runtime');
+      const formerAuthor=launchAuthor.current;
+      let done;
+      try {
+        launchAuthor.current={route:'antigravity',providerId:'google',fingerprint:'updated-launch'};
+        await w.pulse(upgraded,{retryId:repeated.id,buildId:'upgraded-client'});
+        done=await waitFor(()=>upgraded.directorFor(w.target).latest,j=>j.id!==repeated.id && terminal.has(j.stage));
+      } finally {
+        launchAuthor.current=formerAuthor;
+      }
+      assert.equal(done.stage,'published',JSON.stringify({done,state:await state(done.id)}));
+      await recorded(done.id);
+      const after=await state(done.id);
+      assert.equal(scenario.turns,3);
+      assert.deepEqual(after.attempts.map(attempt=>attempt.kind),['design_replan']);
+      assert.equal(after.buildId,'upgraded-client');
+      assert.equal(done.requestId,failed.requestId);
+      assert.equal(done.unitId,failed.unitId);
+      assert.equal(done.budget.approvedProductionLimitMs,failed.budget.approvedProductionLimitMs);
+      assert.equal(after.production.attemptPolicy.providerCalls,old.production.attemptPolicy.providerCalls);
+      const {region}=await packageAt(root,done.hash);
+      const [offer,fight,claim]=region.episode.moments;
+      assert.equal(offer.choices[1].next,null);
+      assert.equal(offer.choices[1].gain,null);
+      assert.equal(fight.choices[0].gain,null);
+      assert.deepEqual(claim.choices[0].gain,{item:'gold',amount:4});
+      assert.ok(claim.choices[0].witness);
+      assert.deepEqual(region.episode.playContract.promises[0].completionNodeIds,['claim']);
+      assert.equal(region.episode.playContract.promises[0].acceptedBy.choiceIndex,0);
     });
   } finally {
     scenarios.clear();

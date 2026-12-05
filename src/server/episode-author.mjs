@@ -70,6 +70,7 @@ export function episodePrompt(request, feedback) {
     (a.world.frontier?.breadSack || a.world.frontier?.breadShelfSeenEvent) && '第一炉面包：foundEvent 是读过空袋纸条，breadShelfSeenEvent 是看到架上带红线记号的面包，testimonyEvent 是听过玛菈说明。decision 才是玩家决定了去向。ration-collected 是领到一份口粮。loaded-for-old-post 证实装车，送达仍需实际事件。',
     a.world.frontier?.bell && 'bell 记录当前这场交手是谁敲了军钟（rowan 为洛安，player 为玩家），eventId 对应真实敲钟事件。给药只说明洛安能上墙。',
     '让每个已接的承诺落到能操作的一步，改变物资、通路、服务、已知线索或人物安排，并留下可回访的结果。接受、拒绝和交付要由玩家当面选择。真到领赏的时刻才结算。如果能用接单前的胜利结算，接单时只讲悬赏目标。',
+    '悬赏若先打赢再找人领赏，胜利节点只推进到领赏。completionNodeIds 只列领赏节点，payoffRefs 指向其实际收益，领赏选项留下回访记录，targetRefs 填领赏对象，allowPriorEvidence 填 false。若胜利即领赏，把实际收益、payoffRefs 和回访记录都放在胜利节点，targetRefs 只填本站唯一敌人。',
     '分期要让玩家在本段做成一件事，按剩余篇数续接 world.promises。旧约处理仍回原回访点，兑现原来答应的结果。continuationBudget.due 中已到期的约定要在本段给出现场出口。',
     request.planningFacts && '把 proposal 的依据系在真正导致这件事的行动上。reads 只记写作时已成立且内容依赖的事实。现有能力或素材实在无法满足目标时，只说明最小缺口。',
     'recentPlay 的 novelty 是当时提供的玩法，玩家实际做到哪一步或怎样谢绝要看 lastAction。用这次行动带来的新条件推进。relatedHistory 区分因果、钉住的旧目标、当事人见证和共同对象。人物只说亲历或有出处的转述。',

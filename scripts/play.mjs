@@ -6,11 +6,10 @@ import path from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { authorRuntimeRevision, root } from './build.mjs';
 import { defaultPort, instanceId, runtimeDir } from '../src/server/local.mjs';
-import { authorRoute } from '../src/server/author-settings.mjs';
+import { authorConnectionFingerprint, parseLaunchAuthor, selectLaunchAuthor } from '../src/server/author-settings.mjs';
 import { checkConfiguredAuthor } from '../src/server/author-adapters.mjs';
 
 const host = '127.0.0.1';
-const provider=authorRoute().id;
 const portFile = path.join(runtimeDir, 'play-port');
 const logFile = path.join(runtimeDir, 'play.log');
 
@@ -63,19 +62,33 @@ async function playPort() {
   finally { await unlink(temp); }
   return parsePort(await readFile(portFile, 'utf8'));
 }
-function ready(info) {
-  if (info && (info.agent !== provider || !info.autonomy))
-    throw Error('这个端口上的游戏使用了其他作者或关闭了主动开发。请先由启动它的 Agent 结束该服务。');
-  return info?.status === 'ok';
-}
 async function gamePage(url) {
   const res = await fetch(url, { method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(5000) });
   if (!res.ok || !res.headers.get('content-type')?.startsWith('text/html'))
     throw Error('游戏首页无法打开，请检查构建和启动日志 ' + logFile);
   return url;
 }
-async function start() {
-  if(provider==='mock') throw Error('本地模拟作者请使用 npm start 启动。');
+async function reuseGame(url, info, author) {
+  const manifest = await readFile(path.join(root,'build','build.json'),'utf8').catch(error => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+  const localBuild = manifest && JSON.parse(manifest).buildId;
+  if (localBuild && localBuild !== info.buildId)
+    throw Error('原地址仍在运行 '+info.buildId+'，这份安装已更新为 '+localBuild+'。请保存游戏，结束原游戏服务，再沿用原运行目录和端口启动，以继续这份存档。');
+  if (info.authorRuntimeRevision !== await authorRuntimeRevision())
+    throw Error('原地址仍在运行旧的作者与世界规则。请保存游戏，结束原游戏服务，再沿用原运行目录和端口启动，以继续这份存档。');
+  if (!info.autonomy || info.agent === 'mock')
+    throw Error('原游玩端口运行的是本地模拟或关闭了主动开发的游戏。请关闭该服务后沿用原地址启动。');
+  const connectionFingerprint = authorConnectionFingerprint(author.route);
+  const check = await fetch(url + 'api/play/author', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({author,connectionFingerprint}),
+    redirect: 'error', signal: AbortSignal.timeout(60000)
+  });
+  if (!check.ok) throw Error('当前游戏的后台作者未就绪。' + await check.text());
+  return gamePage(url);
+}
+async function start(author) {
+  if (author.route === 'mock') throw Error('本地模拟作者请使用 npm start 启动。');
   await mkdir(runtimeDir, { recursive: true });
   const port = await playPort();
   const url = 'http://' + host + ':' + port + '/';
@@ -84,46 +97,33 @@ async function start() {
     await wait(200);
     existing = await health(port);
   }
-  if (ready(existing)) {
-    const manifest=await readFile(path.join(root,'build','build.json'),'utf8').catch(error=>{
-      if(error.code!=='ENOENT') throw error;
-    });
-    const localBuild=manifest && JSON.parse(manifest).buildId;
-    if(localBuild && localBuild!==existing.buildId)
-      throw Error('原地址仍在运行 '+existing.buildId+'，这份安装已更新为 '+localBuild+'。请保存游戏，结束原游戏服务，再沿用原运行目录和端口启动，以继续这份存档。');
-    const localRevision=await authorRuntimeRevision();
-    if(existing.authorRuntimeRevision!==localRevision)
-      throw Error('原地址仍在运行旧的作者与世界规则。请保存游戏，结束原游戏服务，再沿用原运行目录和端口启动，以继续这份存档。');
-    // A running service may have been started from a different shell or before a login change.
-    const check = await fetch(url + 'api/play/author', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
-      redirect: 'error', signal: AbortSignal.timeout(60000)
-    });
-    if (!check.ok) throw Error('当前游戏的后台作者未就绪。' + await check.text());
-    return gamePage(url);
-  }
+  if (existing?.status === 'ok') return reuseGame(url,existing,author);
   try { await availablePort(port); }
   catch (error) {
     if (error.code !== 'EADDRINUSE') throw error;
     if (!(await health(port))) throw Error('原游玩端口 ' + port + ' 已被其他程序占用。请释放这个端口后重试，以便继续原存档。');
   }
 
-  await checkConfiguredAuthor();
+  await selectLaunchAuthor(author,checkConfiguredAuthor);
 
+  const args = ['src/server/start.mjs','--author',author.route];
+  for (const option of ['host','worker','model','effort']) {
+    if (author[option]) args.push('--'+option,author[option]);
+  }
   const log = await open(logFile, 'a');
   let child, failure;
   try {
-    child = spawn(process.execPath, ['src/server/start.mjs'], {
+    child = spawn(process.execPath, args, {
       cwd: root, detached: true, windowsHide: true, stdio: ['ignore', log.fd, log.fd],
       env: { ...process.env, RIVERSIDE_RUNTIME_DIR: runtimeDir, RIVERSIDE_PORT: String(port),
-        RIVERSIDE_AGENT: provider, RIVERSIDE_AUTONOMY: 'on' }
+        RIVERSIDE_AGENT: author.route, RIVERSIDE_AUTONOMY: 'on' }
     });
     child.once('error', (error) => { failure = error; });
     child.unref();
   } finally { await log.close(); }
   for (;;) {
     const info = await health(port);
-    if (ready(info)) return gamePage(url);
+    if (info?.status === 'ok') return info.pid === child.pid ? gamePage(url) : reuseGame(url,info,author);
     if (failure) throw failure;
     if (!info && (child.exitCode !== null || child.signalCode !== null))
       throw Error('未能在原游玩端口 ' + port + ' 启动。请检查端口占用和启动日志 ' + logFile);
@@ -133,7 +133,7 @@ async function start() {
 try {
   const [major, minor] = process.versions.node.split('.').map(Number);
   if (major < 22 || (major === 22 && minor < 12)) throw Error('请先安装 Node.js 22.12 或更高版本。');
-  console.log(await start());
+  console.log(await start(parseLaunchAuthor()));
 } catch (error) {
   const message = error.code === 'ENOENT' && error.syscall?.startsWith('spawn')
     ? '找不到所选后台作者。请按 PLAY.md 检查运行程序后重试。'

@@ -37,6 +37,8 @@ try{
  assert.equal(await page.locator('h1').innerText(),gameName);
  const prompt=await page.locator('#prompt').inputValue();
  assert.ok(prompt.includes('《'+gameName+'》') && prompt.includes('PLAY.md') && prompt.includes(path.basename(root)));
+ assert.ok(prompt.includes('当前选中的项目文件夹') && prompt.includes('当前模型和思考档位'));
+ assert.deepEqual(await readFile(path.join(root,'PLAY.md')),await readFile(new URL('../PLAY.md',import.meta.url)));
  await page.locator('#copy').click();await until(()=>page.locator('#status').innerText(),'没有复制反馈',6500);
  await page.goto(base,{waitUntil:'domcontentloaded'});
  assert.equal(await page.title(),gameName);

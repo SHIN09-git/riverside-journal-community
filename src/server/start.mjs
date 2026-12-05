@@ -1,9 +1,17 @@
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
+import { authorizeHost, hostAuthorMessage, hostBodyLimit, prepareHostAccess } from './host-author.mjs';
 import { cp, mkdtemp, mkdir, readFile, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { authorRuntimeRevision, buildClient, buildDir, root } from '../../scripts/build.mjs';
+import { parseLaunchAuthor, selectLaunchAuthor, snapshotAuthorSettings } from './author-settings.mjs';
 import { register } from 'tsx/esm/api';
+try {
+  await selectLaunchAuthor(parseLaunchAuthor());
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 register();
 const { observationBodyLimit } = await import('../contracts/observation.ts');
 const { ObservationProtocolError, receiveSnapshotPage, restorePagedObservation } = await import('./observation-pages.mjs');
@@ -11,7 +19,7 @@ const { receiveActions } = await import('./observations.mjs');
 const { ZodError } = await import('zod');
 const { runtimeDir, offersFor, activationReceipt, packageFile, marketSource, packCandidate, publishBuilt } =
   await import('./packages.mjs');
-const { restoreJobs, journeyFor, startJourney, cancelJourney, controlGeneration, pauseJourney, resumeJourney, reconcileJourney, journeyEvent, directorFor, playerActivity, checkpointActivity, authorPageEvent, confirmOffer } =
+const { restoreJobs, hasActiveHostWork, journeyFor, startJourney, cancelJourney, controlGeneration, pauseJourney, resumeJourney, reconcileJourney, journeyEvent, directorFor, playerActivity, checkpointActivity, authorPageEvent, confirmOffer } =
   await import('./journeys.mjs');
 const { authors, authorRoute, authorSettings, saveAuthorSettings, probeAuthor, checkConfiguredAuthor } = await import('./journey-agent.mjs');
 const { instanceId, defaultPort, installImmutable } = await import('./local.mjs');
@@ -19,7 +27,7 @@ const { instanceId, defaultPort, installImmutable } = await import('./local.mjs'
 const host = '127.0.0.1';
 const port = Number(process.env.RIVERSIDE_PORT || defaultPort);
 const origin = 'http://' + host + ':' + port;
-let identity, active, checkingAuthor, runtimeRevision, ready = false;
+let identity, active, runtimeRevision, ready = false;
 async function prepareGame() {
   const builds = path.join(runtimeDir, 'client');
   const identityFile = path.join(buildDir, 'build.json');
@@ -50,6 +58,7 @@ async function prepareGame() {
   }
   runtimeRevision = await authorRuntimeRevision();
   await restoreJobs(runtimeRevision);
+  await prepareHostAccess(runtimeDir);
   ready = true;
 }
 
@@ -103,7 +112,7 @@ const server = createServer(async (req, res) => {
       res.setHeader('Content-Type', types['.json']);
       res.setHeader('Cache-Control', 'no-store');
       return end(ready ? 200 : 503, JSON.stringify({
-        app: 'riverside-journal', instanceId, status: ready ? 'ok' : 'starting',
+        app: 'riverside-journal', instanceId, pid:process.pid, status: ready ? 'ok' : 'starting',
         buildId: identity?.buildId, authorRuntimeRevision:runtimeRevision,
         stage: 'M3', agent: authorRoute().id, autonomy: process.env.RIVERSIDE_AUTONOMY !== 'off'
       }));
@@ -121,6 +130,7 @@ const server = createServer(async (req, res) => {
           '/api/activations',
           '/api/offers/decision',
           '/api/play/author',
+          '/api/play/host-author',
           '/api/author/settings',
           '/api/author/probe',
           '/api/journey/pause',
@@ -143,7 +153,9 @@ const server = createServer(async (req, res) => {
         return end(404);
       if (req.headers['content-type']?.split(';')[0] !== 'application/json') return end(415);
       const observationRoute = ['/api/journey/activity','/api/journey/snapshot-page','/api/journey/actions','/api/journey/checkpoint-events'].includes(route);
-      const maxChars = observationRoute ? observationBodyLimit : 4096;
+      const hostRequest = route === '/api/play/host-author';
+      if (hostRequest && !authorizeHost(req.headers['x-riverside-host'])) return end(403);
+      const maxChars = hostRequest ? hostBodyLimit : observationRoute ? observationBodyLimit : 4096;
       req.setEncoding('utf8');
       let body = '';
       for await (const chunk of req) {
@@ -155,11 +167,30 @@ const server = createServer(async (req, res) => {
       }
       try {
         const value = JSON.parse(body);
+        if (hostRequest) {
+          let result = hostAuthorMessage(value);
+          if (!result && value.action === 'next') {
+            const launch = authorRoute().id === 'host' && snapshotAuthorSettings();
+            if (!launch || launch.hostWorker !== value.worker) {
+              if (!hasActiveHostWork(value.worker)) result = {released:true};
+            } else if (launch.providerId !== value.host || (launch.model && launch.model !== value.model) ||
+                (launch.explicitEffort && launch.explicitEffort !== value.effort)) {
+              throw Error('请用启动时登记的工具、模型和档位领取这份路引。');
+            }
+          }
+          res.setHeader('Cache-Control','no-store');
+          res.setHeader('Content-Type',types['.json']);
+          return result ? end(200,JSON.stringify(result)) : end(204);
+        }
         if (route === '/api/play/author') {
-          if (authorSettings().route === 'mock' || process.env.RIVERSIDE_AUTONOMY === 'off')
+          if (req.headers.origin) return end(403);
+          if (authorRoute().id === 'mock' || value?.author?.route === 'mock' || process.env.RIVERSIDE_AUTONOMY === 'off')
             throw Error('这份服务尚未启用正式后台作者。');
-          checkingAuthor ??= checkConfiguredAuthor().finally(() => { checkingAuthor = undefined; });
-          await checkingAuthor;
+          await selectLaunchAuthor(value?.author, config => {
+            if (config.route !== 'host' && value.connectionFingerprint !== config.connectionFingerprint)
+              throw Error('本次作者的连接配置与当前游戏进程不同。请等正在制作的地图完成，关闭原服务，再沿用原目录和端口启动。');
+            return checkConfiguredAuthor(config);
+          });
           return end(204);
         }
         if(route==='/api/author/settings' || route==='/api/author/probe') {

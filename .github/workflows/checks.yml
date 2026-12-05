@@ -31,9 +31,13 @@ jobs:
           $archive = Get-ChildItem output/riverside-journal-*-player.zip
           $expected = (Get-Content ($archive.FullName + '.sha256')).Split(' ')[0]
           if ((Get-FileHash $archive.FullName -Algorithm SHA256).Hash -ne $expected) { throw 'Download checksum mismatch' }
-          Expand-Archive $archive.FullName -DestinationPath output/player-test
-          Push-Location output/player-test/riverside-journal
+          $workspace = (New-Item -ItemType Directory 'output/玩家项目').FullName
+          $game = node scripts/install-player.mjs --workspace $workspace --archive $archive.FullName --checksum ($archive.FullName + '.sha256')
+          if ($LASTEXITCODE -or $game -ne $workspace) { throw 'Failed to install inside the selected project' }
+          Push-Location $game
           npm ci --include=dev --no-audit --no-fund
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Pop-Location
-          node tests/player-release.mjs output/player-test/riverside-journal
+          node tests/player-release.mjs $game
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/host-release.mjs $game

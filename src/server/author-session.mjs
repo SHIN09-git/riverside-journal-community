@@ -209,15 +209,16 @@ export async function openSceneStream(dir, cli, signal, { checkAccount = false, 
       }
       if (checkAccount) { stop(); return connection; }
     }
+    const requestedModel = config ? config.model ?? undefined : cli.model;
     let models = capabilitiesFor(config?.route ?? 'codex')?.models ?? [];
     if (config) {
-      const listed = await discoverCodexModels(rpc,signal,config.model || cli.model,config.explicitEffort);
+      const listed = await discoverCodexModels(rpc,signal,requestedModel,config.explicitEffort);
       if (listed.length) models = listed;
       rememberAuthorCapabilities(config.route,{runtimeVersion,providerId:'openai',models,
         ...(listed.length && {capabilitySource:'model/list'}),schemaOutput:'supported',cancelTurn:'supported',resumeSession:'supported'});
     }
     const threadInput = {
-      model: config?.model || cli.model,
+      model: requestedModel,
       cwd: dir,
       approvalPolicy: 'never',
       sandbox: 'read-only',

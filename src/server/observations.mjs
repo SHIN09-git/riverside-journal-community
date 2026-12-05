@@ -220,8 +220,9 @@ class Observations {
         latest.installedPlay && batch.installedPlay && !isDeepStrictEqual(latest.installedPlay,batch.installedPlay))) {
       await atomicJSON(path.join(this.directory, 'revision-conflict.json'), {at:Date.now(), snapshotStateRevision, snapshotEventSeq, worldSummary});
       this.conflict = true;
-    } else if (snapshotStateRevision===latest.snapshotStateRevision && !latest.installedPlay && batch.installedPlay && !this.conflict) {
-      const next={...latest,installedPlay:batch.installedPlay};
+    } else if (snapshotStateRevision===latest.snapshotStateRevision && !this.conflict &&
+      (latest.buildId!==buildId || !latest.installedPlay && batch.installedPlay)) {
+      const next={...latest,buildId,installedPlay:latest.installedPlay ?? batch.installedPlay};
       await atomicJSON(path.join(this.directory,'latest.json'),next);
       this.latest=next;
     }

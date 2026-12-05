@@ -52,8 +52,8 @@
     ? (source.host ? '//' + source.host : '') + decodeURIComponent(source.pathname).replace(/^\/(?=[A-Za-z]:\/)/, '')
     : source.href;
   const prompt = document.querySelector('#prompt');
-  prompt.value = '请按项目根目录 PLAY.md 在我的电脑上启动或继续《无名旅人拒绝终章》。' + kind + '在「' + address +
-    '」。启动成功后请把本机链接发给我。';
+  prompt.value = '请按 PLAY.md 在我当前选中的项目文件夹启动或续玩《无名旅人拒绝终章》。' + kind + '在「' + address +
+    '」。由你用当前模型和思考档位接手续写，把实际游戏目录和本机游玩链接发给我。';
   document.querySelector('#copy').addEventListener('click', async () => {
     let copied = false;
     try { await navigator.clipboard.writeText(prompt.value); copied = true; }

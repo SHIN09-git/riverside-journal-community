@@ -393,6 +393,12 @@ export async function restoreJobs(revision=null) {
 export function journeyFor(t) {
   return summary(byTarget.get(key(targetSchema.parse(t))));
 }
+export function hasActiveHostWork(worker) {
+  for (const job of jobsById.values()) {
+    if (running.has(job.stage) && job.request.authorConfig?.hostWorker === worker) return true;
+  }
+  return false;
+}
 export function directorFor(t, subjectEventId) {
   const target = targetSchema.parse(t), list = automatic.get(key(target)) ?? [];
   const enabled = process.env.RIVERSIDE_AUTONOMY !== 'off';
@@ -959,6 +965,13 @@ async function enqueue(request, buildId) {
   const budget = p ? continuation ? nextUnitBudget(p.budget) : structuredClone(budgetSnapshot(p.budget)) :
     newProductionBudget(profile,kind,plannedUnits);
   const checkpoint = p && !continuation ? structuredClone(p.checkpoint) : {};
+  const retryFailed = previous?.stage==='failed' && request.retryOfJobId===previous.id;
+  if (retryFailed) {
+    delete checkpoint.providerSessionId;
+    delete checkpoint.providerTurnId;
+    delete checkpoint.remoteRun;
+    delete checkpoint.recoveredOutput;
+  }
   if (request.replannedFromJobId) {
     // Replanning against a different premise retains the original artifact for
     // inspection, but cannot reuse it as the current draft.
@@ -966,7 +979,7 @@ async function enqueue(request, buildId) {
     delete checkpoint.artifact;
     delete checkpoint.pendingRepair;
   }
-  request.authorConfig = p && !continuation && previous.request.authorConfig || authorSettings(request);
+  request.authorConfig = p && !continuation && !retryFailed && previous.request.authorConfig || authorSettings(request);
   const production = {requestId:p?.requestId ?? id,unitId:p && !continuation ? p.unitId : id,
     intentRevision:p?.intentRevision ?? request.intentRevision ?? request.basedOnEventSeq ?? 1,
     attemptPolicy:p?.attemptPolicy,
@@ -1763,7 +1776,7 @@ async function prepareRun(j, branch, signal) {
   p.checkpoint.dependencies = next;
   if (changed.length) {
     p.checks = [];
-    delete p.checkpoint.pendingRepair;
+    if (!await keepFailedPromiseRepair(j,changed.includes('validatorVersion'))) delete p.checkpoint.pendingRepair;
     await productionEvent(j,'checks_revoked',{changed});
   }
   const recovered = p.checkpoint.recoveredOutput;
@@ -1792,17 +1805,37 @@ function productionLineage(j) {
 
 const authorAttempts = job => job.attempts.filter(attempt=>attempt.kind!=='revalidate').length;
 
+async function keepFailedPromiseRepair(j, validatorChanged) {
+  const p = j.production, {artifact,pendingRepair} = p.checkpoint;
+  const previous = j.request.retryOfJobId && jobsById.get(j.request.retryOfJobId);
+  if (previous?.stage!=='failed' || pendingRepair?.kind!=='design_replan' ||
+      pendingRepair.grant?.reasonCode!=='unbound_promise' || pendingRepair.baseDraftHash!==artifact?.sha256 || canAuthor(j)) return false;
+
+  // A later snapshot does not turn this rejected draft back into a candidate.
+  pendingRepair.rejected = true;
+  if (!validatorChanged || !p.attemptPolicy || p.attemptPolicy.promiseRepairRetryUnitId) return true;
+
+  // An explicit retry after an upgrade can use the new repair instructions once under the original production and provider budgets.
+  const raw = JSON.parse(await loadArtifact(j,artifact));
+  selectRepair(j,artifact,raw,pendingRepair.errors,pendingRepair.report);
+  if (p.checkpoint.pendingRepair.kind==='design_replan') {
+    p.attemptPolicy = {...p.attemptPolicy,promiseRepairRetryUnitId:p.unitId};
+  } else p.checkpoint.pendingRepair = pendingRepair;
+  return true;
+}
+
 function canAuthor(j) {
   const p = j.production;
   if (p.checkpoint.pendingRepair?.kind==='chapter_end_unbound') return false;
   const perUnit = p.attemptPolicy?.perUnit ?? j.request.attemptAllowance ?? 2;
   const total = p.attemptPolicy?.total ?? perUnit*p.budget.plannedUnits;
+  const promiseRetryUnitId = p.attemptPolicy?.promiseRepairRetryUnitId;
   const jobs = productionLineage(j);
-  if (jobs.reduce((sum,job)=>sum+authorAttempts(job),0)>=total ||
-      jobs.filter(job=>job.production.unitId===p.unitId).reduce((sum,job)=>sum+authorAttempts(job),0)>=perUnit) return false;
+  if (jobs.reduce((sum,job)=>sum+authorAttempts(job),0)>=total+Number(!!promiseRetryUnitId) ||
+      jobs.filter(job=>job.production.unitId===p.unitId).reduce((sum,job)=>sum+authorAttempts(job),0)>=perUnit+Number(promiseRetryUnitId===p.unitId)) return false;
   if (p.checkpoint.pendingRepair?.kind!=='design_replan') return true;
   const replans = jobs.flatMap(job=>job.attempts).filter(attempt=>attempt.kind==='design_replan').length;
-  return !p.checkpoint.pendingRepair.rejected && replans<(p.attemptPolicy?.designReplans ?? 1);
+  return !p.checkpoint.pendingRepair.rejected && replans<(p.attemptPolicy?.designReplans ?? 1)+Number(!!promiseRetryUnitId);
 }
 
 async function produce(j, ctl, dir) {

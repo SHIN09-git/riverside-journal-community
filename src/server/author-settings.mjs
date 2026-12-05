@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { replaceSnapshot, runtimeDir } from './local.mjs';
 
@@ -18,6 +19,7 @@ const routes = [
   ['t3', 'T3 Code', 't3-code', 'thread_cli', 'provider_selected', 'provider_selected', 'T3'],
   ['devin', 'Devin', 'devin-cloud', 'rest_v3', 'cognition', 'organization_api', 'DEVIN'],
   ['deepseek-via-claude', 'DeepSeek 经 Claude Code（实验）', 'deepseek-via-claude', 'print_stream_json', 'deepseek', 'third_party_gateway', 'CLAUDE_DEEPSEEK', false, true],
+  ['host', '当前启动会话', 'host-session', 'local', 'host', 'launching_session', 'HOST'],
   ['mock', '本地模拟作者', 'mock', 'local', 'fixture', 'none', 'MOCK']
 ].map(([id, label, adapterId, transport, providerId, billingRoute, envPrefix, bridge = false, experimental = false]) =>
   Object.freeze({ id, label, adapterId, transport, providerId, billingRoute, envPrefix, bridge, experimental }));
@@ -27,6 +29,8 @@ export const authorPreference = z.enum(['fast','balanced','careful']);
 const phase = z.enum(['prepare','author','repair','review']);
 const settingId = z.string().regex(/^[\w./:-]{1,160}$/);
 const routeId = z.enum(routes.map(route => route.id));
+const launchShape = z.strictObject({ route:routeId, model:settingId.nullable().default(null),
+  effort:settingId.nullable().default(null), host:settingId.optional(), worker:settingId.optional() });
 const profile = z.strictObject({ route:routeId, providerId:settingId, model:settingId, phase, effort:settingId,
   preference:authorPreference.optional() });
 const settingsShape = z.strictObject({ route:routeId.optional(), preference:authorPreference.optional(),
@@ -37,20 +41,60 @@ const nativeModel = z.object({ id:settingId, providerId:settingId.optional(), ef
 const registeredCapabilities = z.partialRecord(routeId,z.object({ source:z.string().min(1).max(320),
   runtimeVersion:z.string().min(1).max(160), models:z.array(nativeModel).max(100) }));
 
-export const agentKind = routeId.parse(process.env.RIVERSIDE_AGENT || 'codex');
+export const agentKind = process.env.RIVERSIDE_AGENT || null;
 const settingsPath = path.join(runtimeDir,'author-settings.json');
 function readJson(file) {
   try { return JSON.parse(readFileSync(file,'utf8').replace(/^\uFEFF/,'')); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
 }
 let choices = settingsShape.parse(readJson(settingsPath) ?? {});
+let selectedRoute = agentKind;
+let launchAuthor = null;
 let updateTail = Promise.resolve();
 const capabilities = new Map();
 
-export function authorRoute(id = agentKind === 'mock' ? 'mock' : choices.route ?? agentKind) {
+export function authorRoute(id = selectedRoute) {
+  if (!id) throw Error('请让当前 Agent 用 --author 指明启动作者。');
   const route = routes.find(route => route.id === id);
   if (!route) throw Error('未知的后台作者：' + id);
   return route;
+}
+
+function validateLaunchAuthor(value) {
+  const launch = launchShape.parse(value);
+  if (launch.route === 'host' && !launch.host) throw Error('使用 host 作者时，请用 --host 指明当前 Agent 工具。');
+  if (launch.route === 'host' && !launch.worker) throw Error('使用 host 作者时，请用 --worker 提供当前聊天的唯一编号。');
+  if ((launch.host || launch.worker) && launch.route !== 'host') throw Error('--host 和 --worker 仅适用于 host 作者。');
+  return launch;
+}
+
+export function parseLaunchAuthor(args = process.argv.slice(2), env = process.env) {
+  const { values } = parseArgs({ args, options:{
+    author:{type:'string'}, model:{type:'string'}, effort:{type:'string'}, host:{type:'string'}, worker:{type:'string'}
+  } });
+  const id = values.author ?? env.RIVERSIDE_AGENT;
+  if (!id) throw Error('请让当前 Agent 用 --author 指明启动作者。');
+  const route = authorRoute(id);
+  const prefix = 'RIVERSIDE_' + route.envPrefix + '_';
+  return validateLaunchAuthor({route:id, model:values.model ?? (env[prefix+'MODEL'] || null),
+    effort:values.effort ?? (env[prefix+'EFFORT'] || null),
+    host:values.host ?? (id === 'host' ? env.RIVERSIDE_HOST_PROVIDER || undefined : undefined),
+    worker:values.worker ?? (id === 'host' ? env.RIVERSIDE_HOST_WORKER || undefined : undefined)});
+}
+
+function updateSettings(update) {
+  const result = updateTail.then(update);
+  updateTail = result.catch(() => {});
+  return result;
+}
+
+export function selectLaunchAuthor(input, check) {
+  const launch = validateLaunchAuthor(input);
+  return updateSettings(async () => {
+    if (check) await check(snapshotAuthorSettings(undefined,launch.route,launch));
+    launchAuthor = launch;
+    selectedRoute = launch.route;
+  });
 }
 
 export function rememberAuthorCapabilities(id, info) {
@@ -74,9 +118,11 @@ export function capabilitiesFor(id) {
 }
 
 export function authorSettings() {
-  return { route:authorRoute().id, preference:choices.preference ?? 'balanced', models:choices.models ?? {},profiles:choices.profiles ?? [],
+  const launch = launchAuthor && {route:launchAuthor.route,model:launchAuthor.model,effort:launchAuthor.effort,host:launchAuthor.host};
+  return { route:selectedRoute, launchAuthor:launch, preference:choices.preference ?? 'balanced', models:choices.models ?? {},profiles:choices.profiles ?? [],
     allowDefaultFallback:choices.allowDefaultFallback ?? false,
-    routes:routes.filter(route => route.id !== 'mock' || agentKind === 'mock').map(({envPrefix,...route}) => route),
+    routes:routes.filter(route => route.id === 'mock' ? selectedRoute === 'mock' : route.id !== 'host' || selectedRoute === 'host')
+      .map(({envPrefix,...route}) => route),
     capabilities:Object.fromEntries(routes.flatMap(({id}) => {
       const value = capabilitiesFor(id);
       return value ? [[id,value]] : [];
@@ -85,9 +131,12 @@ export function authorSettings() {
 
 export function saveAuthorSettings(input) {
   const change = settingsShape.parse(input);
-  const save = async () => {
-    if (change.route && (agentKind === 'mock') !== (change.route === 'mock'))
+  return updateSettings(async () => {
+    const nextRoute = change.route ?? selectedRoute;
+    if (change.route && (selectedRoute === 'mock') !== (nextRoute === 'mock'))
       throw Error('切换本地模拟和正式作者需要重新启动游戏。');
+    if (nextRoute === 'host' && selectedRoute !== 'host')
+      throw Error('请让当前 Agent 从启动入口接入作者。');
     for (const entry of change.profiles ?? []) {
       const existing = choices.profiles?.find(saved => JSON.stringify(saved) === JSON.stringify(entry));
       if (existing) continue;
@@ -108,11 +157,12 @@ export function saveAuthorSettings(input) {
       await replaceSnapshot(temp,settingsPath);
     } finally { await unlink(temp).catch(error => { if (error.code !== 'ENOENT') throw error; }); }
     choices = next;
+    if (nextRoute !== 'host' && (change.route || change.models || change.profiles || change.allowDefaultFallback !== undefined)) {
+      launchAuthor = null;
+      selectedRoute = nextRoute;
+    }
     return authorSettings();
-  };
-  const result = updateTail.then(save);
-  updateTail = result.catch(() => {});
-  return result;
+  });
 }
 
 export const identityHash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0,24);
@@ -141,23 +191,28 @@ export function authorConnectionFingerprint(route,env = process.env) {
   return identityHash({id,connection,executable:env[prefix+'BIN'],registry:registrySelection(id,env),provider:env[prefix+'PROVIDER']});
 }
 
-export function snapshotAuthorSettings(preference, id = authorRoute().id) {
+export function snapshotAuthorSettings(preference, id = authorRoute().id, launch = launchAuthor) {
   const route = authorRoute(id);
   const prefix = 'RIVERSIDE_' + route.envPrefix + '_';
   const env = process.env;
   const registry = registrySelection(id,env);
-  const model = Object.hasOwn(choices.models ?? {},id) ? choices.models[id] : env[prefix+'MODEL'] || registry.model || null;
-  const providerId = env[prefix+'PROVIDER'] || route.providerId;
-  const explicitEffort = env[prefix+'EFFORT'] || null;
+  const activeLaunch = launch?.route === id ? launch : null;
+  const model = activeLaunch ? activeLaunch.model ?? registry.model ?? null :
+    Object.hasOwn(choices.models ?? {},id) ? choices.models[id] : env[prefix+'MODEL'] || registry.model || null;
+  const providerId = activeLaunch?.host ?? (env[prefix+'PROVIDER'] || route.providerId);
+  const hostWorker = activeLaunch?.worker;
+  const explicitEffort = activeLaunch ? activeLaunch.effort : env[prefix+'EFFORT'] || null;
   const selectedPreference = authorPreference.parse(preference ?? choices.preference ?? 'balanced');
-  const profiles = (choices.profiles ?? []).filter(entry => entry.route === id);
+  const profiles = activeLaunch ? [] : (choices.profiles ?? []).filter(entry => entry.route === id);
+  const allowDefaultFallback = !activeLaunch && (choices.allowDefaultFallback ?? false);
   const connectionFingerprint = authorConnectionFingerprint(route,env);
   const endpointIdentity = id.startsWith('codex') ? 'chatgpt-codex' : id === 'devin' && env.RIVERSIDE_DEVIN_ORG_ID ?
     'devin-v3-'+identityHash(env.RIVERSIDE_DEVIN_ORG_ID) : registry.endpoint ? route.transport+'-'+identityHash(registry.endpoint) : route.transport;
-  return { route:id, providerId, endpointIdentity, model, explicitEffort, preference:selectedPreference, profiles,
-    allowDefaultFallback:choices.allowDefaultFallback ?? false, connectionFingerprint,
+  const hostConfig = hostWorker ? {hostWorker} : {};
+  return { route:id, providerId, endpointIdentity, model, explicitEffort, preference:selectedPreference, profiles,...hostConfig,
+    allowDefaultFallback, connectionFingerprint,
     fingerprint:identityHash({id,providerId,endpointIdentity,model,explicitEffort,selectedPreference,profiles,connectionFingerprint,
-      allowDefaultFallback:choices.allowDefaultFallback ?? false}) };
+      allowDefaultFallback,...hostConfig}) };
 }
 
 export function authorTurnIdentity(config, phase, details = {}) {
@@ -175,7 +230,7 @@ export function authorTurnIdentity(config, phase, details = {}) {
   const identity = { adapterId:route.adapterId, runtimeVersion, providerId, endpointIdentity, billingRoute, authMode, phase,
     preference:config.preference, modelRequested:config.model, modelReported:null, effortRequested, effortApplied:null, effortConfirmed:null,
     effortSource, capabilitySnapshotId, fallbackReason:null };
-  if (effortRequested && !exact?.supportedEfforts?.includes(effortRequested)) {
+  if (route.id !== 'host' && effortRequested && !exact?.supportedEfforts?.includes(effortRequested)) {
     const reason = exact?.supportedEfforts ? 'unsupported_effort' : 'effort_capability_unknown';
     if (config.allowDefaultFallback) return { identity:{ ...identity,fallbackReason:reason }, effort:null, defaultEffort:exact?.defaultEffort ?? null };
     const error = Error(`当前作者无法为 ${model ?? '所选模型'} 使用档位 ${effortRequested}。请选择支持的档位或使用默认设置。`);
