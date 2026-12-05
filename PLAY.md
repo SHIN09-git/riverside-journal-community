@@ -15,7 +15,7 @@
 3. 在游戏目录运行 `npm run play`。需要 Codex 登录时，让玩家在官方登录页完成授权，再次执行启动命令。全局 CLI 用 `codex login`，安装在游戏目录的 CLI 用 `node ./runtime/author-cli/node_modules/@openai/codex/bin/codex.js login`。
 4. 命令成功后，打开或请求输出的 `http://127.0.0.1:<端口>/`，确认游戏首页能打开，把这个可点击的链接发给玩家。启动器会复用已有的游戏服务，首次启动时会留下后台进程。玩家随后在浏览器里游玩。
 
-已登录却仍收到提示时，用 `RIVERSIDE_CODEX_PROFILE_DIR` 指向玩家原来的 Codex 配置目录。若 Windows 上只能找到 npm 命令包装器，可用 `RIVERSIDE_CODEX_BIN` 指向实际的 `bin/codex.js`。
+如果玩家已在 Codex 登录却仍收到登录提示，先检查当前进程的 `CODEX_HOME`。Windows 上若此值为空，可用 `[Environment]::GetEnvironmentVariable('CODEX_HOME','User')` 读取玩家配置的用户级目录。如果目录已存在，将本次启动进程的 `RIVERSIDE_CODEX_PROFILE_DIR` 设为该路径后重试。若 Windows 上只能找到 npm 命令包装器，可用 `RIVERSIDE_CODEX_BIN` 指向实际的 `bin/codex.js`。
 
 ## 选择后台作者
 
