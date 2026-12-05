@@ -902,7 +902,22 @@ test('本地制作流程故障回放',async t=>{
       const failed=await settled(read);
       assert.equal(failed.stage,'failed');
       assert.equal(scenario.turns,2);
-      const old=await waitFor(()=>state(failed.id),job=>job.stage==='failed');
+      // The append-only event follows the atomic state-file replacement. Polling
+      // state.json itself while the writer renames it can block replacement on Windows.
+      async function failedSnapshot(id) {
+        const deadline=Date.now()+30000;
+        while (Date.now()<deadline) {
+          const lines=await readFile(path.join(dir(id),'events.jsonl'),'utf8');
+          if (lines.split('\n').slice(0,-1).some(line=>JSON.parse(line).event.kind==='failed')) {
+            const job=await state(id);
+            assert.equal(job.stage,'failed');
+            return job;
+          }
+          await delay(100);
+        }
+        assert.fail('模拟重启前未收到任务落盘的失败记录 '+id);
+      }
+      const old=await failedSnapshot(failed.id);
       const [first,revised]=await Promise.all(old.attempts.map(attempt=>artifact(failed,attempt.validation)));
       assert.deepEqual(first.errors.map(({code,pointer:p})=>[code,p]),[['unbound_promise',pointer]]);
       assert.match(first.errors[0].message,/clear-well.*缺少实际结算效果.*completionNodeIds/);
@@ -912,7 +927,7 @@ test('本地制作流程故障回放',async t=>{
 
       await w.pulse(api,{retryId:failed.id,buildId:'rebuild'});
       const repeated=await waitFor(read,j=>j.id!==failed.id && j.stage==='failed');
-      const beforeUpgrade=await waitFor(()=>state(repeated.id),job=>job.stage==='failed');
+      const beforeUpgrade=await failedSnapshot(repeated.id);
       assert.equal(scenario.turns,2);
       assert.deepEqual(repeated.attempts,[]);
       assert.equal(beforeUpgrade.production.checkpoint.artifact.sha256,old.production.checkpoint.artifact.sha256);
