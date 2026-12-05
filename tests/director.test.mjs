@@ -40,6 +40,21 @@ test('主动任务按分支去重，在新行动时续接，两处泊口和旧�
     donated: 3,
     evidence: [{ kind: 'quest', text }]
   });
+  // A play heartbeat received while publication is finishing is intentionally ignored.
+  // Send the next heartbeat with the same evidence, as the client does during play.
+  async function nextActivity(activity, buildId, number) {
+    const deadline = Date.now() + 12000;
+    while (Date.now() < deadline) {
+      const state = await playerActivity({...activity, observedAt:Date.now()}, buildId);
+      if (state.total >= number) {
+        assert.equal(state.total, number);
+        assert.equal(state.latest.number, number);
+        return;
+      }
+      await delay(25);
+    }
+    assert.fail('新行动没有触发第 '+number+' 项任务：'+JSON.stringify(directorFor(target).latest));
+  }
   const wait = async (expected = 'published') => {
     const deadline = Date.now() + 12000;
     while (Date.now() < deadline) {
@@ -74,7 +89,7 @@ test('主动任务按分支去重，在新行动时续接，两处泊口和旧�
     await restoreJobs();
     assert.equal((await playerActivity(event, current.state.buildId)).total, 1);
     const secondEvent = pulse('在货摊买了口粮。');
-    await playerActivity(secondEvent, current.state.buildId);
+    await nextActivity(secondEvent, current.state.buildId, 2);
     const second = await wait();
     assert.equal(second.number, 2);
     assert.deepEqual(second.basis, secondEvent.evidence[0]);
@@ -99,7 +114,7 @@ test('主动任务按分支去重，在新行动时续接，两处泊口和旧�
     assert.equal(loaded.catalog.get(refs[2].regionId).exits[0].to, 'town');
     await restoreJobs();
     assert.equal(directorFor(target).total, 2);
-    await playerActivity({ ...pulse('又一次去渡口。'), known: ['芦湾第3埠'] }, current.state.buildId);
+    await nextActivity({ ...pulse('又一次去渡口。'), known: ['芦湾第3埠'] }, current.state.buildId, 3);
     const failed = await wait('failed');
     assert.match(failed.error,/可以重试/);
     const statePath=path.join(temp,'journeys',failed.id,'state.json');
