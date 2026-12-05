@@ -2,9 +2,15 @@
 
 一款边玩边续写的本地单人俯视角 RPG。你是路过木桥村的旅人。和引路人伊芙说说想去哪里，后台作者会准备第一站。你到场后做过的事，也会影响接下来发生什么。
 
-**[下载最新版玩家分享包](https://github.com/SHIN09-git/riverside-journal-community/releases/latest)**
+## 把这句话发给你的 Agent
 
-解压 Release 里的 `riverside-journal-v0.9.0-player.zip`，双击「开始游玩.html」，点「复制游玩指令」，把指令发给能操作你电脑的 Agent。它会给你一个本机网页地址。首次安装需联网、Node.js 22.12 或更高版本，以及已登录的作者工具。实时续写使用玩家自己的账号或 API 额度。[启动说明](PLAY.md)
+复制下面这句话，发给能操作你电脑的 Agent。它会下载安装游戏，启动后给你一个可以直接打开的本机链接。下次续玩也发同一句。
+
+~~~text
+请按 https://github.com/SHIN09-git/riverside-journal-community/blob/main/PLAY.md 在我的电脑上启动或续玩《河岸行记》，把本机游玩链接发给我。
+~~~
+
+游戏免费下载、非商业发行。后台续写使用玩家自己配置的作者账号或 API 额度。
 
 ## 村里的第一天
 

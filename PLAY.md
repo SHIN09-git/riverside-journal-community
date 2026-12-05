@@ -1,18 +1,19 @@
 # 替玩家启动《河岸行记》
 
-在包含 `package.json` 的项目根目录运行 `npm run play`。把命令成功返回的本机网页链接发给玩家。
+收到游玩请求后，由你在玩家的电脑上完成安装和启动。成功后，把启动器实际返回的本机网页链接发给玩家。游戏免费下载，续写新场景使用玩家已有的作者账号或 API 配置。
 
-## 首次安装
+## 找到游戏
 
-1. 将源码解压或下载到固定目录。已有安装时，使用原目录。
-2. 安装 Node.js 22.12 或更新版本及 npm，再运行 `npm ci --include=dev`。
-3. 默认使用已登录的 Codex CLI。找不到 CLI 时，可在项目根目录安装一份。如果设置过 `RIVERSIDE_RUNTIME_DIR`，用该目录下面的 `author-cli` 作安装路径。
+1. 如果玩家给了本机游戏目录，或已有安装，直接进入原来含有 `package.json` 的目录并继续启动。续玩时保留原来的目录、端口和浏览器。
+2. 首次安装时，从[最新正式版](https://github.com/SHIN09-git/riverside-journal-community/releases/latest)下载文件名以 `-player.zip` 结尾的玩家包，以及同名 `.zip.sha256`。也可以通过 [GitHub Releases API](https://api.github.com/repos/SHIN09-git/riverside-journal-community/releases/latest) 读取两个附件的 `browser_download_url`。
+3. 核对压缩包的 SHA-256 与校验文件中的第一列一致，然后将它解压到玩家的固定游戏目录。默认解压到用户主目录下的 `Games`，包内的顶层文件夹是 `riverside-journal`。该文件夹已有游戏时复用它。如果已从源码打开本项目，可以直接使用当前目录。
 
-   ```sh
-   npm install --prefix ./runtime/author-cli --no-save --package-lock=false @openai/codex
-   ```
+## 启动游戏
 
-4. 运行 `npm run play`。如果提示登录，用 `codex login` 打开官方登录页，让玩家本人授权，再运行 `npm run play`。如果 CLI 装在运行目录里，用 `node` 执行该目录下的 `author-cli/node_modules/@openai/codex/bin/codex.js login`。
+1. 检查 Node.js（22.12 或更高版本）与 npm。首次安装或依赖缺失时，在游戏目录运行 `npm ci --include=dev`。
+2. 沿用玩家已配置的后台作者。默认使用已登录的 Codex CLI；玩家已选用其他受支持的作者时，按下文设置。若选择 Codex 且机器上没有 CLI，可运行 `npm install --prefix ./runtime/author-cli --no-save --package-lock=false @openai/codex`。设置了 `RIVERSIDE_RUNTIME_DIR` 时，将安装路径换成该目录下的 `author-cli`。
+3. 在游戏目录运行 `npm run play`。需要 Codex 登录时，让玩家在官方登录页完成授权，再次执行启动命令。全局 CLI 用 `codex login`，安装在游戏目录的 CLI 用 `node ./runtime/author-cli/node_modules/@openai/codex/bin/codex.js login`。
+4. 命令成功后，打开或请求输出的 `http://127.0.0.1:<端口>/`，确认游戏首页能打开，把这个可点击的链接发给玩家。启动器会复用已有的游戏服务，首次启动时会留下后台进程。玩家随后在浏览器里游玩。
 
 已登录却仍收到提示时，用 `RIVERSIDE_CODEX_PROFILE_DIR` 指向玩家原来的 Codex 配置目录。若 Windows 上只能找到 npm 命令包装器，可用 `RIVERSIDE_CODEX_BIN` 指向实际的 `bin/codex.js`。
 
@@ -20,7 +21,7 @@
 
 如果玩家指定其他作者，首次启动前设置 `RIVERSIDE_AGENT`。例如在 PowerShell 中设置 `$env:RIVERSIDE_AGENT='deepseek'`。在游戏的「新地图进度」里展开「以后制作地图用哪位作者」，可更改后续任务。
 
-运行 `node scripts/author-probe.mjs <渠道>` 检查本机命令和连接配置。省略渠道可检查全部可选路线。探测无需调用模型。已登记的服务通过本机 AI 清单读取配置。[模型、档位和连接配置](src/server/author-settings.mjs) · [作者用量上限](src/server/author-usage.mjs)
+如果从源码运行，可用 `node scripts/author-probe.mjs <渠道>` 检查本机命令和连接配置。省略渠道可检查全部可选路线。探测无需调用模型。已登记的服务通过本机 AI 清单读取配置。[模型、档位和连接配置](src/server/author-settings.mjs) · [作者用量上限](src/server/author-usage.mjs)
 
 ## 继续旧档和排查错误
 
