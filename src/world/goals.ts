@@ -94,6 +94,11 @@ export function goals(s:World,catalog:RegionCatalog):Goal[] {
     }
     const bread=w.breadSack;
     const learned=s.abilities?.learned;
+    if(catalog.locate(white.watchSignals)) result.push(seed(white.watchSignals,'关墙上的回号',white.watchSignals,
+      w.watchSignals?.deliveryEvent?'背篓人进了关，药车也把药送到了墙根。':w.watchSignals?.entryEvent?
+        '背篓人已经进关。可以去旧号台给药车指路。':'石棚里有人朝城门挥旗。可以去城门内侧偏南的旧号台回号。',!!w.watchSignals?.deliveryEvent));
+    if(catalog.locate(white.saddle)) result.push(seed(white.saddle,'替粮仓配平驮架',white.saddle,
+      w.packSaddle?.completedEvent?'货装稳了，你收下了一份口粮。':'去村南粮仓前，把货分到驮架两边，牵驴试走。',!!w.packSaddle?.completedEvent));
     if(learned || rowanCanTeach(s)) result.push(seed('seed/white/ability','向洛安学招式',white.rowan,
       learned?'跟洛安学会了'+abilities[learned].name+'。':w.victory?'关门西北边能见到洛安。出发前可以试招，选一招学。':
         '村口安全了。马车西边的洛安愿意教你一招。可以先去试招，也可以直接进关。',!!learned));
@@ -248,6 +253,8 @@ function status(s:World,catalog:RegionCatalog,g:Goal,step=episodeAction(s,catalo
   if(records.some(p=>p.state==='deferred')) return 'waiting';
   if(g.done) return records.some(p=>p.state==='failed' || p.state==='abandoned')?'ended':'done';
   if(g.id==='seed/white/ability') return 'offer';
+  if(g.id===white.saddle) return s.whitebriar?.packSaddle?'active':'offer';
+  if(g.id===white.watchSignals) return s.whitebriar?.watchSignals?'active':'offer';
   if(g.id==='seed/white/chapter' && s.whitebriar?.alarm && !s.whitebriar.sword) return 'offer';
   if(g.id==='seed/white/wish' && s.whitebriar?.destination && (!s.whitebriar.victory || !firstStopSite(s,catalog))) return 'waiting';
   if(g.id==='seed/white/bread') {
@@ -299,10 +306,12 @@ function automatic(s:World,catalog:RegionCatalog,list:Goal[]) {
     .map(e=>pending.find(g=>!g.done && catalog.all[g.id]?.causeEventIds?.includes(e.eventId!))).find(Boolean):undefined;
   const engaged=Object.values(s.experienceLedger ?? {}).filter(e=>e.state==='engaged' && (!related || related.has(e.regionId) || e.eventSeq>sequence(intent)))
     .sort((a,b)=>b.eventSeq-a.eventSeq).map(e=>by(e.regionId)).find(g=>g && !g.done);
+  const openingActivity=s.whitebriar?.victory && s.whitebriar.destination && !firstStopSite(s,catalog)
+    ? actionable.find(g=>(g.id===white.watchSignals || g.id===white.saddle) && g.area===s.player.region) : undefined;
   return engaged ?? pending.find(g=>!g.done && s.decisions?.[g.id]?.length) ?? followup
     ?? pending.find(g=>!g.done && g.area===s.player.region) ?? pending.find(g=>!g.done)
     ?? actionable.find(g=>s.errands?.[g.id]) ?? by('seed/white/bread') ?? (s.whitebriar?by('seed/white/wish'):by('seed/elder-news'))
-    ?? (s.ferryErrand && by('seed/watermark')) ?? by('seed/goals/channel') ?? by('seed/supplies');
+    ?? openingActivity ?? (s.ferryErrand && by('seed/watermark')) ?? by('seed/goals/channel') ?? by('seed/supplies');
 }
 
 function instructions(s:World,catalog:RegionCatalog,g:Goal,state:GoalState,step:ReturnType<typeof episodeAction>,name?:string):Pick<NextActionView,'actionKind'|'instruction'|'requirementText'> {
@@ -322,6 +331,8 @@ function instructions(s:World,catalog:RegionCatalog,g:Goal,state:GoalState,step:
       return say('fight','避开守门人的重锤，等锤头卡住再出剑。');
     case 'seed/white/ability':
       return say('talk',w?.victory?'去关门西北边找洛安试招。':'出村前可以找马车西边的洛安试招。');
+    case white.saddle: case white.watchSignals:
+      return say('inspect',g.text);
     case 'seed/white/bread':
       if(!w?.breadSack?.decision) return state==='waiting'?
         say('wait','先打退村口的残甲，再问玛菈这炉面包怎么分。','村口还不安全。'):

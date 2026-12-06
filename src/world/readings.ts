@@ -1,5 +1,7 @@
 import {z} from 'zod';
 import {white, type WhiteAction} from '../contracts/whitebriar';
+import {isPackSaddleAction,type PackSaddleAction} from '../contracts/pack-saddle';
+import {isWatchSignalsAction,type WatchSignalsAction} from '../contracts/watch-signals';
 import {whitePlaceNames} from './white-place-names';
 import {eventIdAt} from './events';
 import type {World} from './store';
@@ -92,7 +94,7 @@ const whiteReadings = {
   seal:['document','断旗下的王冠封蜡'],
   later:['decision','晚些再选第一站'],
   use:null
-} as const satisfies Record<WhiteAction, readonly [ReadingRecord['category'],string] | null>;
+} as const satisfies Record<Exclude<WhiteAction,PackSaddleAction|WatchSignalsAction>, readonly [ReadingRecord['category'],string] | null>;
 
 export function rememberReading(next: World, content: ReadingContent, contentVersion=next.buildId) {
   const sequence=next.eventSeq+1;
@@ -104,6 +106,7 @@ export function rememberReading(next: World, content: ReadingContent, contentVer
 }
 
 export function rememberWhiteReading(next: World, action: WhiteAction, sourceId: string, text: string) {
+  if(isPackSaddleAction(action) || isWatchSignalsAction(action)) return;
   const presentation=whiteReadings[action];
   if (!presentation) return;
   const [category,title]=presentation;

@@ -1,6 +1,6 @@
 import { blocks, passagePort, RegionCatalog, type Place, type Region } from './regions';
 import { whitePlaceNames } from '../../src/world/white-place-names';
-import { white, type WhiteOpening } from '../../src/contracts/whitebriar';
+import { villageClear, white, type WhiteOpening } from '../../src/contracts/whitebriar';
 import type { Persona } from '../../src/contracts/people';
 import {rowanLocation,rowanTraining,rowanVillage,rowanWall} from '../../src/world/abilities';
 
@@ -41,8 +41,15 @@ const receiver:Place={...place('speaker','post-receiver','老驿站的修屋匠'
 const trail={...place('sign','village-trail','桥下的旧路桩',5,13),walkThrough:true};
 const postTag={...place('sign','post-tag','驿站的旧货签',19,14),walkThrough:true};
 const rowanNote={...place('sign','rowan-note','洛安的巡关笔记',15,8),walkThrough:true};
+const saddle={...place('sign','saddle','粮仓前的驮架',10,15),walkThrough:true};
+const watchSignals={...place('sign','watch-signals','旧号台',21,14),walkThrough:true};
+const basketCarrier:Place={...place('speaker','watch-first-arrival','背篓人',19,15),walkThrough:true,
+  appearance:'reed-cape',occupation:'背货的山民',text:'我在石棚等了一夜。看见回号，才敢把背篓背过门。'};
+const herbDriver:Place={...place('speaker','watch-second-arrival','赶药车的人',21,15),walkThrough:true,
+  appearance:'red-satchel',occupation:'送药的车夫',text:'药都卸在墙根了。给你的那株，留着路上用吧。'};
 const storyPlaces=new Set<string>([white.rowan,white.ivy,white.ivyWaymark,white.breadRest,white.passScreen,
-  white.breadNeighbor,white.breadGuest,white.postReceiver,white.villageTrail,white.postTag,white.rowanNote]);
+  white.breadNeighbor,white.breadGuest,white.postReceiver,white.villageTrail,white.postTag,white.rowanNote,
+  white.saddle,white.watchSignals,white.watchFirstArrival,white.watchSecondArrival]);
 export const whiteNewFooting=(region:string,x:number,y:number)=>
   (region===white.village?[neighbor,guest,receiver,ivyAtRoad]:region===white.pass?[rowanWall,rowanTraining]:[])
     .some(p=>p.x===x && p.y===y);
@@ -186,6 +193,12 @@ export function syncWhitePlaces(catalog:RegionCatalog,w:WhiteOpening) {
     if(bread.followup) passPlaces.push(postTag);
   }
   if(w.rowanFollowup) passPlaces.push(rowanNote);
+  if(villageClear(w)) villagers.push(saddle);
+  if(w.victory) {
+    passPlaces.push(watchSignals);
+    if(w.watchSignals?.entryEvent) passPlaces.push(basketCarrier);
+    if(w.watchSignals?.deliveryEvent) passPlaces.push(herbDriver);
+  }
   const update=(region:Region,additional:Place[])=>{
     const current=region.places.filter(p=>storyPlaces.has(p.id));
     if(current.length===additional.length && current.every(p=>additional.some(q=>

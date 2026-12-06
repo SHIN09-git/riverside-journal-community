@@ -8,6 +8,10 @@ import {eventIdAt} from './events';
 import {abilityPracticeAt,applyPlayerDamage,clearBrace,damageText,rowanWall} from './abilities';
 import {landingTiles,straightTiles} from './encounters';
 import type {World} from './store';
+import {isPackSaddleAction} from '../contracts/pack-saddle';
+import {isWatchSignalsAction} from '../contracts/watch-signals';
+import {playPackSaddle} from './pack-saddle';
+import {playWatchSignals} from './watch-signals';
 
 type Pose=WhiteOpening['boss']['pose'];
 type Cue=NonNullable<WhiteOpening['event']>['kind'];
@@ -107,6 +111,8 @@ export function soundAlarm(next:World):WhiteResult {
 }
 export function openingAction(next:World,action:WhiteAction,at:string):WhiteResult {
   const w=next.whitebriar!,p=next.player;
+  if(isPackSaddleAction(action) && at===white.saddle) return playPackSaddle(next,action);
+  if(isWatchSignalsAction(action) && at===white.watchSignals) return playWatchSignals(next,action);
   if(action==='sword' && at===white.mara && w.alarm && !w.sword) {
     w.sword=true;
     return fact(action,'玛菈闩好旅店的门，从柜台下抽出短剑和一包伤药。她把剑柄递给你：“握紧。伤药也带上，受伤了就用。门口交给我。”',[white.mara]);
@@ -357,7 +363,7 @@ export function whiteStrike(next:World,id?:string):WhiteResult {
       text=b.rulesVersion===2?'胸甲裂开了，守门人换了招。':'胸甲裂开了，紫光从锤柄亮到肩头。';
       if(w.medicine==='given' && wardenBellAvailable(w)) text+='洛安在墙上握住了钟绳。';
     }
-  } else if(villageClear(w)) text+=' 村口安静下来。甲片都落在车轮旁。那两副残甲绕开了村民，怎么都在往车印上扑？';
+  } else if(villageClear(w)) text+=' 村口安静下来。车印上全是甲片刮出的划痕。南边的粮仓又开了门，有人牵出一头驮货的驴。';
   return {changed:true,category:'battle',text,detail,presentation};
 }
 function warnWarden(next:World,catalog:RegionCatalog,pose:keyof typeof wardenAttacks):WhiteResult {

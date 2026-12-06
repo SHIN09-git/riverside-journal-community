@@ -9,6 +9,8 @@ import {breadPlacement,canDiscussBread,canPreparePass,canPullWardenBell,gateOrde
 import {composeReply,dialogue,type Dialogue} from './dialogue';
 import {btn} from './panels';
 import {firstStopSite,hasOpeningInterview,openingRoutes} from '../world/opening-interview';
+import {packSaddleDialogue} from './pack-saddle';
+import {watchSignalsDialogue} from './watch-signals';
 
 function openingDialogue(talk:Dialogue,w:WhiteOpening,gate:boolean) {
   const draft=w.interview?.draft;
@@ -115,9 +117,22 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
   const w=s.whitebriar;
   if(!w || ![white.ivy,white.mara,white.rowan,white.wagon,white.breadSack,white.breadShelf,white.inscription,white.seal,white.gate,
     white.ropeTrace,white.bellRope,white.breadNeighbor,white.breadGuest,white.postReceiver,white.villageTrail,white.postTag,white.rowanNote,
-    white.passCrank,white.passScreen,white.passSignal,white.breadRest,white.ivyWaymark].some(id=>id===person)) return;
+    white.passCrank,white.passScreen,white.passSignal,white.breadRest,white.ivyWaymark,white.saddle,white.watchSignals,
+    white.watchFirstArrival,white.watchSecondArrival].some(id=>id===person)) return;
   const talk=dialogue(),bread=w.breadSack,delivery=bread?.decision?.to;
-  if(person===white.mara) {
+  if(person===white.saddle) {
+    packSaddleDialogue(talk,s);
+    return talk;
+  } else if(person===white.watchSignals) {
+    watchSignalsDialogue(talk,s);
+    return talk;
+  } else if(person===white.watchFirstArrival) {
+    talk.lines.push(w.watchSignals?.deliveryEvent?
+      '我们在石棚挤了一夜。瞧，连药车都过来了。今晚总算能回村吃顿热的。':
+      '我在石棚等了一夜。看见你回号，我才敢把背篓背过门。后头还有辆药车，赶车的人也认旧号牌。');
+  } else if(person===white.watchSecondArrival) {
+    talk.lines.push('车轮绕开了路心的碎石，药已经卸在墙根。那株给你的草药，留着路上用。');
+  } else if(person===white.mara) {
     maraDialogue(talk,s,w);
   } else if(person===white.ivy || person===white.gate && w.victory) {
     const gate=person===white.gate;
@@ -142,6 +157,8 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
             w.victory?'等关外有了消息，可以在关门处看路引。':'我记着你的打算。路引上写着「'+w.destination.words+'」。');
         if(gate && site) talk.notes.push('路引上写着「'+w.destination.words+'」。');
         if(!site) talk.replies.push(btn('opening-progress','查看新地图进度'));
+        if(gate && !site && !w.watchSignals?.deliveryEvent)
+          talk.replies.push(btn('news-activity:'+white.watchSignals,'看看南边号台的来信'));
       } else if(gate) talk.lines.push(gateRelease);
       if(gate && !s.abilities?.learned) talk.notes.push('想在出关前学一项招式，可以去关门西北边找洛安。');
     }
@@ -259,6 +276,7 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
         talk.lines.push('两串靴印都朝着车上的印记。车轮下面还卡着件东西。');
         talk.replies.push(btn('white:pass-stamp','查看车印和车轮下的东西'));
       } else talk.notes.push('你拿走了验车铜签。');
+      if(!w.packSaddle?.completedEvent) talk.moreReplies.push(btn('news-activity:'+white.saddle,'问问村南粮仓缺什么人手'));
     }
     if(breadPlacement(w)==='on-wagon') {
       talk.lines.unshift('车板上扎着一只木匣。车夫把写着“老驿站”的货签朝外系好。');

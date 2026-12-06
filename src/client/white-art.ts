@@ -133,9 +133,34 @@ export function breadAtInn(shared:boolean) {
   return p.canvas;
 }
 
+export function packDonkey(sack:CanvasImageSource,left:number,right:number) {
+  const p=new Pixels(38,31),tilt=Math.sign(left-right);
+  p.oval(19,28,15,2,'#584f40');
+  for(const x of [11,15,24,28]) {
+    p.rect(x,19,3,9,warm.dark);p.rect(x,26,3,2,warm.void);
+  }
+  p.poly([[7,11],[12,9],[25,10],[28,7],[32,9],[29,16],[26,21],[10,21]],'#867967');
+  p.line(8,12,5,20,warm.dark);p.rect(4,19,3,4,warm.dark);
+  p.poly([[26,10],[27,4],[30,2],[33,7],[36,11],[35,14],[31,14]],'#a69a80');
+  p.rect(27,0,2,6,warm.dark);p.rect(31,0,2,6,warm.face);p.rect(32,7,1,2,warm.void);
+  p.rect(33,11,3,2,'#dac5a1');p.rect(12,10,13,5,'#6e493b');p.rect(13,10,11,2,'#ba8957');
+  if(left) p.ctx.drawImage(sack,8,8+tilt*2,12,14);
+  if(right) p.ctx.drawImage(sack,18,8-tilt*2,12,14);
+  return p.canvas;
+}
+
 export function whitePlace(id: string, gateOpen: boolean, finished: boolean) {
   if (id==='wagon') return wagon(!finished);
   if (id==='bread-shelf') return breadDisplay('shelf');
+  if(id==='watch-signals') {
+    const p=new Pixels(31,32);
+    p.oval(15,29,13,2,cool.dark);p.rect(5,25,21,4,cool.face);p.rect(4,25,23,1,cool.light);
+    p.rect(9,3,3,22,warm.dark);p.rect(9,3,1,21,warm.light);
+    p.poly([[12,4],[24,4],[19,8],[12,11]],'#9d4839');p.line(13,5,19,5,'#e1ac72');
+    p.rect(19,14,3,11,warm.dark);p.rect(17,12,7,2,cool.edge);
+    p.rect(18,14,5,5,finished?'#ffdb72':'#a58664');p.rect(17,19,7,2,cool.edge);
+    return p.canvas;
+  }
   if (id==='bread-rest') {
     const p=new Pixels(30,18);
     p.rect(2,11,26,4,warm.edge);p.rect(3,10,24,2,warm.light);

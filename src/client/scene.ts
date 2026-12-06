@@ -15,7 +15,8 @@ import { propArt } from './scenery';
 import { terrainArt } from './terrain-art';
 import { Pixels, random } from './pixels';
 import {breadPlacement,canDiscussBread,canPullWardenBell,villageClear,wardenEngaged,wardenOpenForCounter,whiteBattle} from '../world/whitebriar';
-import {breadAtInn,breadDisplay,gateArt, guardian, isWhiteMap, isWhitePerson, loadedBreadCrate, whitePlace, whiteScenery, whiteTerrain} from './white-art';
+import {breadAtInn,breadDisplay,gateArt, guardian, isWhiteMap, isWhitePerson, loadedBreadCrate, packDonkey, whitePlace, whiteScenery, whiteTerrain} from './white-art';
+import {packSaddleLoads} from '../world/pack-saddle';
 import {fieldTargets,nearbyTargets,type FieldTarget} from './targets';
 import {siteInteraction} from '../world/episodes';
 import {passGateTile,passLedges,villageYard} from '../../content/seed/white-maps';
@@ -557,6 +558,21 @@ export class WorldScene extends Phaser.Scene {
     this.plants.get('seed/white/gate')?.setVisible(battle.gateOpen);
     const intro=state.whitebriar;
     if(intro) {
+      const saddle=this.plants.get(white.saddle);
+      if(saddle) {
+        if(intro.packSaddle?.completedEvent) saddle.setTexture(this.texture('saddle-waybill',()=>whitePlace('post-tag',false,true)));
+        else {
+          const {left,right}=packSaddleLoads(intro.packSaddle?.positions);
+          const shape=[Number(!!left.weight),Number(!!right.weight),Math.sign(left.weight-right.weight)].join('/');
+          saddle.setTexture(this.texture('pack-donkey/'+shape,
+            ()=>packDonkey(this.sheet(this.villageSprite('empty-sack')),left.weight,right.weight)));
+        }
+      }
+      const watch=this.plants.get(white.watchSignals);
+      if(watch) {
+        const lit=!!intro.watchSignals?.entryEvent;
+        watch.setTexture(this.texture('watch-signals-'+lit,()=>whitePlace('watch-signals',false,lit)));
+      }
       const placement=breadPlacement(intro);
       this.breadBasket?.setVisible(placement==='inn' || placement==='shared');
       this.breadBasket?.setTexture(this.texture(placement==='shared'?'white-bread-shared':'white-bread-inn',

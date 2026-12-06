@@ -54,6 +54,8 @@ import { expectedOrigin, storyDialog, type FerryRoute } from './story-dialog';
 import type { WorldScene } from './scene';
 import shell from './shell.html?raw';
 import {wardenRule,wardenSecondPhase,white,type WhiteAction} from '../contracts/whitebriar';
+import {isPackSaddleAction} from '../contracts/pack-saddle';
+import {isWatchSignalsAction} from '../contracts/watch-signals';
 import {firstStopSite,hasOpeningInterview,ivyGreeting} from '../world/opening-interview';
 import {abilities} from '../contracts/abilities';
 import {availableAbility} from '../world/abilities';
@@ -1249,7 +1251,9 @@ export class GameUI {
         if(this.director.canRetry(failed)) talk.replies.push(btn('generation-retry','重试当前路引'));
         else talk.replies.push(btn('menu-generation','看看眼下能做什么'));
       }
-      const activity=availableActivities(state,this.world.catalog,inquiry.personId)[0];
+      const activities=availableActivities(state,this.world.catalog,inquiry.personId);
+      const nearby=inquiry.personId===white.gate?white.watchSignals:inquiry.personId===white.ivy?white.saddle:undefined;
+      const activity=activities.find(a=>a.id===nearby) ?? activities[0];
       if(activity) {
         talk.notes.push(activity.action);
         talk.replies.push(btn('news-activity:'+activity.id,'先去办「'+activity.title+'」'));
@@ -1341,8 +1345,13 @@ export class GameUI {
   private interactionDialogue(panel: 'elder' | 'merchant' | 'ferryman' | 'look' | 'letter' | 'routes', person?: Place) {
     const world = this.world, state = world.state, routes = this.ferryRoutes();
     const frontier=person && whiteDialogue(state,person.id,this.world.catalog);
-    if (frontier && state.whitebriar?.destination && (person?.id===white.gate || person?.id===white.ivy))
-      frontier.waybill=true;
+    if(frontier && state.whitebriar?.destination) {
+      if(person?.id===white.gate || person?.id===white.ivy) frontier.waybill=true;
+      if(person?.id===white.saddle || person?.id===white.watchSignals) {
+        const first=firstStopSite(state,this.world.catalog);
+        frontier.waybill=!first || !state.facts.visited.includes(first.id);
+      }
+    }
     if(frontier) return frontier;
     const region = world.catalog.get(state.player.region);
     if (panel === 'look' && region.mechanic && person?.id === region.mechanic.objectId)
@@ -1602,6 +1611,13 @@ export class GameUI {
       if(visit===this.tradeVisit && inquiry) {this.inquiry=inquiry;this.message='';this.paintDialog();void this.director.poll();}
       return;
     }
+    if(command.startsWith('news-activity:') && this.talking) {
+      const id=command.slice('news-activity:'.length),s=this.world.state,g=goals(s,this.world.catalog).find(g=>g.id===id);
+      if(!g || g.done || g.declined) return;
+      const view=describeGoal(s,this.world.catalog,g);
+      if(!view.reachable || view.waiting || view.ended) return;
+      await this.world.perform(draft=>draft.trackGoal(id));await this.close();this.toast(view.action);return;
+    }
     if(this.inquiry && command.startsWith('news-')) {
       const inquiry=this.inquiry;
       if(command==='news-wait' && !this.newsWait && !document.hidden && document.hasFocus() &&
@@ -1614,12 +1630,6 @@ export class GameUI {
       } else if(command==='news-back') {
         this.finishNewsWait('left');
         this.inquiry=undefined;
-      } else if(command.startsWith('news-activity:')) {
-        const id=command.slice('news-activity:'.length),s=this.world.state,g=goals(s,this.world.catalog).find(g=>g.id===id);
-        if(!g || g.done || g.declined) return;
-        const view=describeGoal(s,this.world.catalog,g);
-        if(!view.reachable || view.waiting || view.ended) return;
-        await this.world.perform(draft=>draft.trackGoal(id));await this.close();this.toast(view.action);return;
       } else if(command==='news-track') {
         const goal=answerFor(this.world.state,this.world.catalog,inquiry.subjectEventId)?.goal;
         if(goal && !goal.done) await this.world.perform(draft=>draft.trackGoal(goal.id));
@@ -1800,6 +1810,9 @@ export class GameUI {
       const result=await this.submitReading(draft=>draft.whiteAction(action,at));
       if(result.ok && at && ['bread-village','bread-old-post','bread-receipt','ivy-return','give','keep','try-quick-step','learn-quick-step','learn-brace'].includes(action))
         this.scene?.showNpcGesture(at);
+      if(isWatchSignalsAction(action) || isPackSaddleAction(action)) {
+        this.message=result.text;this.paintDialog();return;
+      }
       if(result.reading) this.openReading(result.reading);
       else if(result.ok) {await this.close();this.toast(result.text);}
       else el('dialog-feedback').textContent=result.text;

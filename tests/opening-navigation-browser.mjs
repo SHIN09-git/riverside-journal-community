@@ -14,7 +14,8 @@ import {respondToWarden} from './warden-input.mjs';
 import {white} from '../src/contracts/whitebriar.ts';
 import {dirs,same} from '../content/seed/regions.ts';
 
-const out=path.resolve(process.env.RIVERSIDE_TEST_ART ?? 'output/playwright/opening-navigation');
+const pastimesOnly=process.argv.includes('--pastimes');
+const out=path.resolve(process.env.RIVERSIDE_TEST_ART ?? 'output/playwright/'+(pastimesOnly?'opening-pastimes':'opening-navigation'));
 const tmp=await mkdtemp(path.join(tmpdir(),'riverside-opening-navigation-'));
 const menu=page=>page.locator('dialog[open]');
 const act=(page,name)=>page.locator('[data-act="'+name+'"]');
@@ -111,7 +112,11 @@ async function play(host) {
   return {page,context,reader,accepted,...walk,choose,pass,soldiers,warden};
 }
 
-const shot=(page,name)=>page.screenshot({path:path.join(out,name+'.png')});
+const shot=async(page,name)=>{
+  const file=name+'.png';
+  await page.screenshot({path:path.join(out,file)});
+  if(pastimesOnly) screens.push({file});
+};
 async function layoutShots(page,name,focusTarget,beforeShot) {
   const focused=page.locator(focusTarget).first();
   for(const [width,height,scale] of routeSmoke?layouts.slice(0,1):layouts) {
@@ -135,7 +140,7 @@ async function layoutShots(page,name,focusTarget,beforeShot) {
   await page.setViewportSize({width:1280,height:720});
 }
 
-async function startMusic(run,{cancel=false}={}) {
+async function startMusic(run,{cancel=false,confirmTwice=true}={}) {
   const {page,object,dismiss}=run;
   await object(white.ivy);
   await act(page,'opening:interest:music').click();
@@ -149,11 +154,167 @@ async function startMusic(run,{cancel=false}={}) {
     await object(white.ivy);
     evidence[1]={draft:draft.whitebriar.interview.draft.words,exitedBeforeConfirm:true};
   }
-  await act(page,'opening:confirm').evaluate(button=>{button.click();button.click();});
+  const confirm=act(page,'opening:confirm');
+  if(confirmTwice) await confirm.evaluate(button=>{button.click();button.click();});
+  else await confirm.click();
   const confirmed=await when(page,s=>s.whitebriar.destination,'路引确认后保存');
   assert.equal(confirmed.whitebriar.destination.words,music);
   await act(page,'opening-progress').waitFor();
   return {confirmed,dismiss};
+}
+
+async function openingPastimes(host) {
+  const run=await play(host),{page,context,reader,walk,object,choose,dismiss}=run;
+  const dialog=menu(page),game=name=>act(page,'white:'+name);
+  const press=async name=>(await revealReply(page,game(name))).click();
+  const notice=message=>page.locator('#dialog-feedback').filter({hasText:message}).waitFor();
+  const delivery=evidence.pastimesDelivery={method:'暂缓投递列表中的首站条目，放行后由浏览器正常下载。'};
+  try {
+    await page.route('**/api/packages?*',async route=>{
+      if(delivery.releasedAt) {await route.continue();return;}
+      const response=await route.fetch();
+      if(!response.ok()) {await route.fulfill({response});return;}
+      const offers=await response.json(),visible=[];
+      for(const offer of offers) {
+        const {descriptor}=await reader.load(offer.contentHash);
+        if(descriptor.manifest.attachment.anchorId===white.gate) {
+          delivery.hash=offer.contentHash;
+          delivery.heldAt ??= Date.now();
+        } else visible.push(offer);
+      }
+      await route.fulfill({response,json:visible});
+    });
+    const initial=await when(page,s=>s.player.region===white.village,'从木桥村开新档');
+    assert.equal(initial.whitebriar.destination,undefined);
+    assert.equal(initial.whitebriar.sword,false);
+    assert.equal((await reader.world(initial)).catalog.locate(white.saddle),undefined);
+
+    const {confirmed}=await startMusic(run,{confirmTwice:false});
+    const intent=confirmed.whitebriar.destination;
+    await dismiss();
+    await when(page,s=>s.whitebriar.alarm,'许愿后响起村口警钟');
+    await choose(white.mara,'white:sword');
+    await object(white.wagon);await dismiss();
+    await run.soldiers();
+    const cleared=await when(page,s=>s.whitebriar.sword && s.whitebriar.soldiers.every(foe=>foe.hp===0),'村口残甲已击退');
+
+    await object(white.saddle);
+    await page.getByRole('button',{name:'把麦袋挂左',exact:true}).click();
+    await when(page,s=>s.whitebriar.packSaddle?.positions.wheat==='left','麦袋已挂到左侧');
+    await page.locator('.saddle-balance').filter({hasText:'左头低'}).waitFor();
+    await shot(page,'01-已挂上麦袋');
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'hidden'});
+    assert.equal((await saved(page)).player.region,white.village);
+    await object(white.saddle);
+    assert.ok(await (await revealReply(page,game('saddle-ground-wheat'))).isEnabled(),'离开再打开仍可卸下已经挂好的麦袋');
+    await press('saddle-ground-wheat');
+    await when(page,s=>s.whitebriar.packSaddle?.positions.wheat==='ground','麦袋从驮架卸下');
+    await press('saddle-left-wheat');
+    for(const [side,sack] of [['left','oats'],['right','oil'],['right','beans'],['right','barley'],['right','salt']])
+      await press('saddle-'+side+'-'+sack);
+    await press('saddle-test');
+    const loaded=await when(page,s=>s.whitebriar.packSaddle?.completedEvent,'驮架试走完成');
+    assert.equal(loaded.player.bag.grain,cleared.player.bag.grain+1);
+    await page.locator('.saddle-board[data-complete]').waitFor();
+    await shot(page,'02-驮架试走完成');
+    await dismiss();
+    await object(white.saddle);
+    assert.equal(await game('saddle-test').count(),0,'完成后再看驮架只显示装好的结果');
+    assert.equal((await saved(page)).player.bag.grain,loaded.player.bag.grain);
+    evidence.saddle={grainBefore:cleared.player.bag.grain,grainAfter:loaded.player.bag.grain,keptLoadAfterLeaving:true};
+    await dismiss();
+
+    await choose(white.rowan,'white:give');
+    await run.pass();
+    const beforeFight=await when(page,s=>s.player.region===white.pass,'首次步行抵达断旗关');
+    assert.equal(beforeFight.whitebriar.victory,undefined);
+    assert.equal((await reader.world(beforeFight)).catalog.locate(white.watchSignals),undefined);
+    await choose(white.inscription,'white:read');
+    await walk(p=>p.x===14 && p.y===12);
+    await page.locator('#warden-warning').waitFor();
+    const won=await run.warden();
+    delivery.victoryAt=Date.now();
+    assert.equal(won.whitebriar.boss.hp,0);
+    assert.deepEqual(won.whitebriar.destination,intent);
+
+    await page.locator('#quest').filter({hasText:'关墙上的回号'}).waitFor();
+    await object(white.gate);
+    await revealReply(page,act(page,'news-activity:'+white.watchSignals));
+    await dismiss();
+    await object(white.watchSignals);
+    await press('watch-lamp');
+    await press('watch-lamp');
+    await press('watch-send');
+    await notice('请重发');
+    const rejected=(await saved(page)).whitebriar.watchSignals;
+    assert.equal(rejected.entryEvent,undefined);
+    assert.deepEqual(rejected.draft,['lamp','lamp']);
+    await shot(page,'03-旧号台错号反馈');
+    await press('watch-undo');
+    await press('watch-flag');
+    await press('watch-send');
+    await notice('背篓人进关');
+    const opened=await when(page,s=>s.whitebriar.watchSignals?.entryEvent,'背篓人进关');
+    await shot(page,'04-旧号台第一封通过');
+    await press('watch-flag');
+    const pending=await when(page,s=>s.whitebriar.watchSignals?.draft[0]==='flag','第二封只扬了一次旗');
+    assert.equal(pending.whitebriar.watchSignals.deliveryEvent,undefined);
+    await until(()=>delivery.heldAt,'本机作者已投递首站，暂缓在浏览器中接收首站条目',35000);
+    assert.equal(pending.activePackages.some(pack=>pack.contentHash===delivery.hash),false);
+    delivery.releasedAt=Date.now();
+    const waiting=page.locator('#talk-update').filter({hasText:'合上面板后可接入'});
+    await waiting.waitFor();
+    delivery.stagedAt=Date.now();
+    delivery.notice=await waiting.innerText();
+    const staged=await saved(page);
+    assert.equal(staged.activePackages.some(pack=>pack.contentHash===delivery.hash),false);
+    assert.deepEqual(staged.whitebriar.watchSignals,pending.whitebriar.watchSignals);
+    assert.deepEqual(staged.player,pending.player);
+    await shot(page,'05-排回号时首站已备好');
+    await dismiss();
+
+    const ready=await when(page,s=>s.activePackages.some(pack=>pack.contentHash===delivery.hash),'合上旧号台面板后接入首站');
+    delivery.activatedAt=Date.now();
+    const entry=ready.activePackages.find(pack=>pack.contentHash===delivery.hash);
+    assert.equal(ready.player.bag.herb,won.player.bag.herb,'第二封回号尚未完成');
+    await page.locator('#opening-generation').filter({hasText:'第一站可以出发'}).waitFor();
+    assert.doesNotMatch(await page.locator('#quest').innerText(),/关墙上的回号/);
+    await object(white.gate);
+    const passage=act(page,'passage:'+entry.regionId);
+    if(!await passage.count()) await (await revealReply(page,act(page,'news-ask:'+intent.eventId))).click();
+    await (await revealReply(page,passage)).click();
+    await dismiss();
+    const arrived=await when(page,s=>s.player.region===entry.regionId,'旧号台仍有回号时真实进入首站');
+    delivery.arrivedAt=Date.now();
+    assert.deepEqual(arrived.whitebriar.watchSignals,pending.whitebriar.watchSignals);
+    assert.equal(arrived.player.bag.herb,won.player.bag.herb);
+    await shot(page,'06-旧号台未完成时进入首站');
+
+    const {catalog}=await reader.world(arrived),exit=catalog.get(entry.regionId).exits.find(e=>e.to===white.pass);
+    assert.ok(exit,'首站应有返回断旗关的出口');
+    const step=dirs[exit.direction];
+    await walk(p=>p.x===exit.x-step.x && p.y===exit.y-step.y);
+    const keys={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight'};
+    await page.keyboard.down(keys[exit.direction]);
+    try {await when(page,s=>s.player.region===white.pass,'从首站走回断旗关');}
+    finally {await page.keyboard.up(keys[exit.direction]);}
+    await object(white.watchSignals);
+    for(let i=0;i<3;i++) await press('watch-lamp');
+    await press('watch-send');
+    await notice('收下 1 株草药');
+    const signalled=await when(page,s=>s.whitebriar.watchSignals?.deliveryEvent,'从首站返回后接着完成第二封');
+    assert.equal(signalled.player.bag.herb,won.player.bag.herb+1);
+    await dialog.getByText('重读回号簿',{exact:true}).click();
+    await dialog.getByText('已发回号',{exact:true}).first().waitFor();
+    await shot(page,'07-返回后完成旧号台');
+    evidence.watchSignals={rejected:rejected.draft,entryEvent:opened.whitebriar.watchSignals.entryEvent,
+      draftAtFirstStop:arrived.whitebriar.watchSignals.draft,deliveryEvent:signalled.whitebriar.watchSignals.deliveryEvent,
+      herbBefore:won.player.bag.herb,herbAfter:signalled.player.bag.herb};
+    evidence.firstStop={intent:intent.eventId,region:entry.regionId,hash:entry.contentHash,eventSeq:arrived.eventSeq};
+    console.log('新档许愿、两场战斗、驮架试走、旧号台重发和未完工时走进首站已验证。');
+  } catch(error) {await shot(page,'失败现场').catch(()=>{});throw error;}
+  finally {await context.close();}
 }
 
 async function fresh(host) {
@@ -543,7 +704,11 @@ async function exceptions() {
 
 try {
   browser=await chromium.launch().catch(()=>chromium.launch({channel:process.platform==='win32'?'msedge':'chrome'}));
-  if(rowanTrainingOnly) {
+  if(pastimesOnly) {
+    const host=await startHost(process.cwd(),'pastimes',800);
+    evidence.build=host.health;
+    await openingPastimes(host);
+  } else if(rowanTrainingOnly) {
     const host=await startHost(process.cwd(),'rowan-training',0,false);
     evidence.build=host.health;
     await rowanTraining(host,'give','brace');
@@ -563,7 +728,7 @@ try {
   }
   assert.deepEqual(errors,[]);
 } finally {
-  const mode=rowanTrainingOnly?'实际浏览器正常操作，关闭作者生成。':'本机模拟作者；实际浏览器操作；布局按同界面的字号变量与窗口大小采集。';
+  const mode=pastimesOnly?'普通新档，实际浏览器操作，本机模拟作者。':rowanTrainingOnly?'实际浏览器正常操作，关闭作者生成。':'本机模拟作者；实际浏览器操作；布局按同界面的字号变量与窗口大小采集。';
   await writeFile(path.join(out,'操作记录.json'),JSON.stringify({mode,browser:browser?.version(),screens,evidence,errors},null,2));
   await browser?.close();
   for(const child of modes) if(child.exitCode===null && child.signalCode===null) {const exited=once(child,'exit');child.kill();await exited;}

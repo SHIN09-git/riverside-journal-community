@@ -2,6 +2,8 @@ import {z} from 'zod';
 import type {Direction,Point} from '../../content/seed/regions';
 import {abilityId} from './abilities';
 import {openingInterview,openingWords} from './opening-interview';
+import {packSaddleSchema,type PackSaddleAction} from './pack-saddle';
+import {watchSignalsSchema,type WatchSignalsAction} from './watch-signals';
 
 export type CombatPresentation =
   | {kind:'bell'|'signal'|'alarm'|'phase'|'opening'|'victory'|'rune'|'brace'; regionId:string; tile:Point; text?:string}
@@ -23,6 +25,8 @@ export const white = {
   breadGuest:'seed/white/bread-guest', postReceiver:'seed/white/post-receiver', villageTrail:'seed/white/village-trail',
   postTag:'seed/white/post-tag', rowanNote:'seed/white/rowan-note', breadRest:'seed/white/bread-rest', ivyWaymark:'seed/white/ivy-waymark',
   passCrank:'seed/white/pass-crank', passScreen:'seed/white/pass-screen', passSignal:'seed/white/pass-signal',
+  saddle:'seed/white/saddle', watchSignals:'seed/white/watch-signals',
+  watchFirstArrival:'seed/white/watch-first-arrival', watchSecondArrival:'seed/white/watch-second-arrival',
   soldiers:['seed/white/soldier-1','seed/white/soldier-2']
 } as const;
 export const firstStops = [
@@ -65,6 +69,7 @@ export const whiteOpening=z.object({
     kind:approachKind,eventId:eventRef,usedEvent:eventRef.optional()
   }).optional()}).optional(),
   interview:openingInterview.optional(),
+  packSaddle:packSaddleSchema.optional(), watchSignals:watchSignalsSchema.optional(),
   breadShelfSeenEvent:z.string().min(1).optional(),
   breadSack:z.object({
     foundEvent:z.string().min(1).optional(), testimonyEvent:z.string().min(1).optional(),
@@ -80,7 +85,7 @@ export const whiteOpening=z.object({
 });
 export type WhiteOpening=z.infer<typeof whiteOpening>;
 export const villageClear=(w:WhiteOpening)=>w.alarm && w.soldiers.every(s=>s.hp===0);
-export type WhiteAction='sword'|'keep'|'give'|'use'|'read'|'seal'|'later'|
+export type WhiteAction=PackSaddleAction|WatchSignalsAction|'sword'|'keep'|'give'|'use'|'read'|'seal'|'later'|
   'bread-find'|'bread-shelf'|'bread-ask'|'bread-ask-missing'|'bread-village'|'bread-old-post'|'bread-receipt'|'bread-followup'|'bread-inspect'|'bread-rest'|'bread-post-gift'|
   'pass-stamp'|'pass-prepare-screen'|'pass-signal-crown'|'pass-prepare-signal'|'ivy-return'|
   'rope-trace'|'bell-rope'|'rowan-followup'|'rowan-note'|
