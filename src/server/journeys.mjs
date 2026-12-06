@@ -334,9 +334,10 @@ function upcomingStatus(branch) {
   if(!plan) return;
   const j=upcomingJob(branch,plan);
   let status=plan.status;
+  if(!j && ['queued','binding'].includes(status) && knownAuthorUsage(branch.target)?.exhausted) status='budget_exhausted';
   if(j && !['cancelled','promoted'].includes(status)) {
     if(['declined','cancel_pending_client_ack'].includes(j.deliveryState) || ['superseded','stale'].includes(j.stage)) status='stale';
-    else if(j.stage==='prepared' || j.stage==='queued') status=j.stage;
+    else if(['prepared','queued','budget_exhausted'].includes(j.stage)) status=j.stage;
     else if(j.stage==='binding' || j.stage==='published') status='binding';
     else status=running.has(j.stage)?'preparing':'failed';
   }

@@ -93,6 +93,20 @@ test('下一站私有准备跨重启保留预算，改意隔离旧稿，晋升�
   assert.equal(world.state.upcomingPlan.selectedAtEventId,chosen.selectedAtEventId);
   assert.deepEqual(currentChapter(world.state),parent);
   assert.deepEqual(world.state.promiseLedger,ledger);
+  const {authorUsage}=await import('../src/server/author-usage.mjs');
+  await authorUsage(target).ready;
+  const previousCallLimit=process.env.RIVERSIDE_AUTHOR_MAX_CALLS;
+  process.env.RIVERSIDE_AUTHOR_MAX_CALLS='0';
+  try {
+    await pulse(false);
+    const limited=server.directorFor(target).upcomingPlan;
+    assert.equal(limited.status,'budget_exhausted');
+    assert.equal(limited.jobId,undefined);
+    assert.equal(world.state.upcomingPlan.selectedAtEventId,chosen.selectedAtEventId);
+  } finally {
+    if(previousCallLimit===undefined) delete process.env.RIVERSIDE_AUTHOR_MAX_CALLS;
+    else process.env.RIVERSIDE_AUTHOR_MAX_CALLS=previousCallLimit;
+  }
   await pulse(false);
   const ready=await awaitUpcoming('prepared');
   const privateJob=await until(()=>durable(ready.jobId),job=>job.stage==='prepared','私有准备应持久化');

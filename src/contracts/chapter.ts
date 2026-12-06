@@ -35,7 +35,7 @@ export const upcomingPlan=upcomingPlanIdentity.extend({
 }).refine(p=>p.status==='binding' || p.status==='promoted' ?
   !!(p.bindingEventId && p.parentResultEventId && p.bindingAnchorId && p.bindingSourceRegion) : true);
 export type UpcomingPlan=z.infer<typeof upcomingPlan>;
-export type UpcomingPlanStatus=UpcomingPlan['status']|'preparing'|'prepared'|'stale'|'failed';
+export type UpcomingPlanStatus=UpcomingPlan['status']|'preparing'|'prepared'|'stale'|'failed'|'budget_exhausted';
 
 export function upcomingIdentity({planId,parentChapterRoot,parentIntentEventId,revision}:z.infer<typeof upcomingPlanIdentity>) {
   return {planId,parentChapterRoot,parentIntentEventId,revision};
