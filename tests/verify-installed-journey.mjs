@@ -323,7 +323,8 @@ function installedRoute({page,saved,until,origin,runtime,report,mark,expect,repl
       assert.deepEqual(event.targetIds,[white.ivy]);
       assert.match(chapter.goal,/坐下来听一场演出/);
       assert.equal(state.whitebriar.sword,false);
-      mark('intentConfirmed',{...identity(chapter),at:event.recordedAt,eventId:event.eventId,words:chapter.goal,anchorId:white.ivy});
+      mark('intentConfirmed',{...identity(chapter),intentRevision:event.eventSeq,at:event.recordedAt,
+        eventId:event.eventId,words:chapter.goal,anchorId:white.ivy});
       first=await request(chapter,event,'requestAccepted');
     },
     async sword(state) {
@@ -414,7 +415,7 @@ function installedRoute({page,saved,until,origin,runtime,report,mark,expect,repl
           assert.equal(accepted.kind,'intent_expressed');
           assert.equal(accepted.origin,'player');
           assert.deepEqual(accepted.causeEventIds,[outcome.eventId]);
-          mark('nextIntentConfirmed',{...identity(chapter),at:accepted.recordedAt,eventId:accepted.eventId,
+          mark('nextIntentConfirmed',{...identity(chapter),intentRevision:accepted.eventSeq,at:accepted.recordedAt,eventId:accepted.eventId,
             causeEventIds:accepted.causeEventIds,anchorId:anchor,words:chapter.goal});
           await screenshot('nextIntentConfirmed');
           await dismiss();
