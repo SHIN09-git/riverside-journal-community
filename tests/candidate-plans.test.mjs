@@ -46,9 +46,9 @@ test('T06、T18 相关意向才令机会过时。公告不续写，链深与失�
     }
     assert.fail('这轮没有投递');
   };
-  const observe=()=>{const s=w.state;
+  const observe=(playing=true)=>{const s=w.state;
     return playerActivity({schemaVersion:2,target,events:events.splice(0),snapshotStateRevision:s.stateRevision,
-      snapshotEventSeq:s.eventSeq,observedAt:Date.now(),playing:true,worldSummary:{world:authorWorld(s,w.catalog),
+      snapshotEventSeq:s.eventSeq,observedAt:Date.now(),playing,worldSummary:{world:authorWorld(s,w.catalog),
         position:{x:s.player.x,y:s.player.y},region:w.catalog.get(s.player.region).name,quest:s.quest.stage,donated:s.facts.donated,
         known:[],leads:w.storyLeads(),gameTick:s.gameTick,candidateFacts:factsForCandidate(s,w.catalog),
         experiences:Object.values(s.experienceLedger??{})}},'test');
@@ -115,14 +115,15 @@ test('T06、T18 相关意向才令机会过时。公告不续写，链深与失�
     assert.ok(saved.request.activity.causalEvents.some(e=>e.eventId===refusal.eventId));
     assert.ok(saved.request.experiences.some(e=>e.state==='declined' && e.contentHash===first.hash));
     assert.equal(second.attempts.length,1);
+    await observe(false);
     // Start the job with a fresh observation even when snapshot validation is slow.
     process.env.RIVERSIDE_OBSERVATION_MAX_AGE_MS='20000';
     process.env.RIVERSIDE_MOCK_MS='240';
     const freshEvents=[];
     const other=new WorldStore(newWorld('test'),seedCatalog,async(_a,_b,batch)=>freshEvents.push(...batch));
     const otherTarget={worldId:other.state.worldId,branchId:other.state.branchId};
-    const confirm=()=>{ const s=other.state;
-      return playerActivity({schemaVersion:2,target:otherTarget,observedAt:Date.now(),playing:true,snapshotStateRevision:s.stateRevision,
+    const confirm=(playing=true)=>{ const s=other.state;
+      return playerActivity({schemaVersion:2,target:otherTarget,observedAt:Date.now(),playing,snapshotStateRevision:s.stateRevision,
         snapshotEventSeq:s.eventSeq,events:freshEvents.splice(0),worldSummary:{world:authorWorld(s,other.catalog),candidateFacts:factsForCandidate(s,other.catalog),
           position:{x:s.player.x,y:s.player.y},region:'河岸镇',quest:s.quest.stage,donated:0,known:[],leads:other.storyLeads(),gameTick:0}},'test'); };
     await other.perform(d=>d.chooseElder('terraces')); await confirm();
@@ -144,6 +145,9 @@ test('T06、T18 相关意向才令机会过时。公告不续写，链深与失�
     assert.ok(withdrawn.withdrawalRequested);
     await confirmOffer(await other.perform(d=>d.decideWithdrawal(withdrawn,'已改为芦湾')));
     assert.equal(directorFor(otherTarget).latest.deliveryState,'declined');
+    // Only the Whitebriar save remains active when the test widens freshness and chain limits again.
+    await confirm(false);
+    const priorJobCounts=[directorFor(target).total,directorFor(otherTarget).total];
 
     await t.test('白棘村只凭伊芙的明确约定铺第一站，到场行动后才接续，既有机会做完会释放容量',async()=>{
       Object.assign(process.env,{RIVERSIDE_AUTONOMY:'on',RIVERSIDE_OBSERVATION_MAX_AGE_MS:'10000',RIVERSIDE_MOCK_MS:'25',
@@ -172,11 +176,21 @@ test('T06、T18 相关意向才令机会过时。公告不续写，链深与失�
         await walk(p=>distance(p,found.place)===1);
       }
       async function published(number) {
-        for(let i=0;i<200;i++) {
+        const deadline=performance.now()+10_000;
+        const terminalFailures=['failed','superseded','capability_gap','asset_gap','cancelled','interrupted','timed_out','budget_exhausted'];
+        while(performance.now()<deadline) {
           const job=status().recent.find(j=>j.number===number);
-          if(['failed','superseded','capability_gap'].includes(job?.stage)) assert.fail(job.error);
-          if(job?.stage==='published') return job;
-          await delay(15);
+          if(terminalFailures.includes(job?.stage)) assert.fail(job.error ?? job.stage);
+          if(job?.stage==='published') {
+            const file=path.join(temp,'journeys',job.id,'package-receipt.json');
+            const receipt=await readFile(file,'utf8').then(JSON.parse).catch(error=>{
+              if(error.code==='ENOENT') return null;
+              throw error;
+            });
+            if(receipt && receipt.contentHash===job.hash && receipt.stagedAt===job.times.published) return job;
+          }
+          await delay(100);
+          await upload();
         }
         assert.fail(JSON.stringify(status().recent));
       }
@@ -243,6 +257,7 @@ test('T06、T18 相关意向才令机会过时。公告不续写，链深与失�
       assert.ok(request.activity.causalEvents.some(e=>e.eventId===victory));
       await upload();await delay(90);
       assert.equal(status().total,2,'尚未实际参与接续机会，不能预写第三段');
+      assert.deepEqual([directorFor(target).total,directorFor(otherTarget).total],priorJobCounts,'前两局都已离开，不会占用白棘村的调度队列');
     });
   } finally {process.env.RIVERSIDE_AUTONOMY='off';}
 });
