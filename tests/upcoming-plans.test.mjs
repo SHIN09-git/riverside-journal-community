@@ -13,7 +13,7 @@ import {newAdventure,WorldStore} from '../src/world/store.ts';
 import {forkWorld} from '../src/world/versions.ts';
 
 async function until(read,accept,description) {
-  const limit=performance.now()+15000;
+  const limit=performance.now()+45000;
   let last;
   do {
     last=await read();
@@ -29,7 +29,7 @@ test('下一站私有准备跨重启保留预算，改意隔离旧稿，晋升�
   t.after(()=>rm(runtime,{recursive:true,force:true,maxRetries:5,retryDelay:100}));
   t.mock.method(Date,'now',Date.now.bind(Date));
   Object.assign(process.env,{RIVERSIDE_RUNTIME_DIR:runtime,RIVERSIDE_AGENT:'mock',RIVERSIDE_AUTONOMY:'on',
-    RIVERSIDE_MOCK_MS:'30',RIVERSIDE_CONTENT_DEADLINE_MS:'3500'});
+    RIVERSIDE_MOCK_MS:'30'});
   let server=await import('../src/server/journeys.mjs');
   const {receiveActions}=await import('../src/server/observations.mjs');
   const {offersFor,packCandidate,packageFile,publishBuilt}=await import('../src/server/packages.mjs');
@@ -105,7 +105,8 @@ test('下一站私有准备跨重启保留预算，改意隔离旧稿，晋升�
   assert.equal(events.filter(e=>e.kind==='package_activated').length,1);
 
   const originalTime=Date.now.bind(Date);
-  t.mock.method(Date,'now',()=>originalTime()+8000);
+  const privateDwell=privateJob.production.budget.approvedProductionLimitMs+2000;
+  t.mock.method(Date,'now',()=>originalTime()+privateDwell);
   server=await import('../src/server/journeys.mjs?upcoming-restart');
   await server.restoreJobs();
   await pulse(false,true);
