@@ -178,4 +178,3 @@ export async function readStageTimings(dir) {
     interruptedByRestart:span.outcome==='missing_end' && restarts.some(restart=>restart.processRunId!==span.processRunId)})),
     restarts,damagedRecords};
 }
-
