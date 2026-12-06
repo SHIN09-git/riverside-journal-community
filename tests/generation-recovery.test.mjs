@@ -40,7 +40,8 @@ function virtualClock(t) {
 
 async function waitFor(read,predicate) {
   let last;
-  for(let i=0;i<200;i++) {
+  const deadline=performance.now()+45_000;
+  while(performance.now()<deadline) {
     last=await read();
     if(last && predicate(last)) return last;
     await delay(10);

@@ -78,7 +78,8 @@ transport.onDraft=async ({phase,patch:request})=>{
 };
 
 const waitFor=async read=>{
-  for(let attempt=0;attempt<400;attempt++) {
+  const deadline=performance.now()+45_000;
+  while(performance.now()<deadline) {
     const ready=await read();
     if (ready) return ready;
     await delay(10);

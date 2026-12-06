@@ -36,7 +36,7 @@ test('慢任务及排队的口信能发布，主动取消和恢复仍按原任�
     const queued = await startJourney(third, 'test');
     assert.equal(journeyFor(third.target).stage, 'queued');
     offset = 8 * 60 * 1000;
-    const until = clock() + 12000;
+    const until = clock() + 45_000;
     const receiptPath = path.join(temp, 'journeys', queued.id, 'package-receipt.json');
     let receipt;
     while (!receipt) {

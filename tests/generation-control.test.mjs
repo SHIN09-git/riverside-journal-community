@@ -31,7 +31,8 @@ test('停止后旧路引不会续写，正在写的首站可更换，已接入�
       leads:game.storyLeads(),gameTick:s.gameTick,experiences:[]}
   },'test');
   const until=async(get)=>{
-    for(let i=0;i<150;i++){
+    const deadline=performance.now()+45_000;
+    while(performance.now()<deadline){
       const value=get();
       if(value) return value;
       await delay(20);

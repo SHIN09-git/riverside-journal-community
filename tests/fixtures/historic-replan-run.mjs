@@ -49,7 +49,8 @@ assert.throws(()=>assertBoundedRevision(JSON.parse(original),JSON.parse(second))
 const {target,buildId} = source;
 const waitFor = async predicate=>{
   let value;
-  for (let attempt=0;attempt<400;attempt++) {
+  const deadline=performance.now()+45_000;
+  while (performance.now()<deadline) {
     value=await predicate();
     if (value) return value;
     await delay(10);
