@@ -372,16 +372,22 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
       assert.ok(initial.whitebriar?.victory && initial.whitebriar?.destination?.words===intent && !initial.activePackages.length);
       const job=(await status()).latest;
       assert.equal(job?.triggerEventId,initial.whitebriar.destination.eventId);
-      assert.equal(job.stage,'timed_out');
+      assert.ok(['timed_out','failed'].includes(job.stage),'原存档须有可复核的中止稿');
+      if(job.stage==='timed_out' && !job.canResume) {
+        log('原请求的写稿和返工次数已耗尽，追加时间无法继续',{requestId:job.requestId,budget:job.budget});
+        throw Error('原请求没有剩余写作尝试。');
+      }
       await dismiss();await page.keyboard.press('Escape');await reply('menu-generation');
-      const credit=page.locator('[data-act="generation-extend"]');
-      await credit.waitFor({state:'visible'});assert.ok(await credit.isEnabled());
-      await credit.click();
+      const extension=job.stage==='timed_out';
+      const recover=page.locator('[data-act="'+(extension?'generation-extend':'generation-retry')+'"]');
+      await recover.waitFor({state:'visible'});assert.ok(await recover.isEnabled());
+      await recover.click();
       const active=await until(async()=>{
         const next=(await status()).latest;
-        return next?.requestId===job.requestId && next.budget?.approvedProductionLimitMs>job.budget.approvedProductionLimitMs && next;
-      },'玩家从原稿再给两分钟');
-      log('在原存档续写超时稿，保留原请求和累计成本',{requestId:active.requestId,prior:job.budget,after:active.budget});
+        if(next?.requestId!==job.requestId) return;
+        if(extension ? next.budget?.approvedProductionLimitMs>job.budget.approvedProductionLimitMs : next.id!==job.id || next.stage!==job.stage) return next;
+      },'从同一请求继续处理原稿');
+      log(extension?'在原存档为旧稿追加两分钟':'从原存档重验旧稿',{requestId:active.requestId,prior:job.budget,after:active.budget});
       await dismiss();
       await enterFirst(await saved());
     } else if(process.argv.includes('--resume-author-save')) {

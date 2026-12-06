@@ -44,7 +44,10 @@ export function supplyReadings({target,states,jobs,calls,events,handoffs,observa
     const selected=events.find(e=>e.eventId===plan.selectedAtEventId);
     const ended=events.find(e=>e.kind==='chapter_transition' && e.payload.rootEventId===plan.parentChapterRoot && ['completed','failed','abandoned'].includes(e.payload.state));
     const requestCalls=calls.filter(c=>c.jobId===state.id);
-    const authorTurns=(state.attempts ?? []).flatMap(a=>Number.isFinite(a.turnStarted)?[{start:a.turnStarted,end:a.turnCompleted ?? a.generated}]:[]);
+    const authorTurns=(state.attempts ?? []).flatMap(a=>[a,a.storyReview])
+      .filter(turn=>Number.isFinite(turn?.turnStarted))
+      .map(turn=>({start:turn.turnStarted,end:turn.turnCompleted ?? turn.generated}))
+      .sort((a,b)=>a.start-b.start);
     const authorStart=authorTurns[0]?.start ?? t.turnStarted ?? (state.source==='mock'?t.authoring:null) ?? null;
     if(!authorTurns.length && Number.isFinite(t.turnStarted) && Number.isFinite(t.turnCompleted))
       authorTurns.push({start:t.turnStarted,end:t.turnCompleted});
@@ -84,5 +87,5 @@ export function supplyReadings({target,states,jobs,calls,events,handoffs,observa
       invalidatedWork:invalidated || discarded.length?{stage:invalidated?state.stage:'replanned',reason:state.failureDetail ?? state.error ?? discarded.at(-1)?.reason ?? null,
         drafts:discarded.map(event=>({at:event.at,sha256:event.preparedArtifactHash,reason:event.reason})),reusedParts:null,
         calls:affected.length,outputTokens:affected.length && affected.every(c=>Number.isFinite(c.usage?.output_tokens))?affected.reduce((s,c)=>s+c.usage.output_tokens,0):null}:null};
-  });
+  }).sort((a,b)=>(a.nextPlanAcceptedAt ?? Infinity)-(b.nextPlanAcceptedAt ?? Infinity));
 }

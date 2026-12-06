@@ -15,6 +15,8 @@ test('只计算可核对的作者与操作区间交集，保留未知需求和�
   assert.equal(p.productiveOverlapMs,25);assert.equal(p.observedActionMs,60);assert.equal(p.preparedResidenceMs,60);
   assert.equal(p.sceneMeaningfulPlayMs,null);assert.equal(p.supplyGapMs,null);assert.equal(p.boundaryToPlayableMs,50);
   assert.equal(p.authorStartedBeforeParentOutcome,true);assert.equal(p.observedForcedWaitMs,null);
+  const reviewed={...states[0],attempts:[{...states[0].attempts[0],storyReview:{turnStarted:60,turnCompleted:90}}]};
+  assert.equal(supplyReadings({...capture,states:[reviewed]})[0].productiveOverlapMs,35);
   const different={...capture,observation:{...capture.observation,target:{...target,branchId:'old'}}};
   assert.equal(supplyReadings(different)[0].productiveOverlapMs,null);
 });
