@@ -11,6 +11,7 @@ import { writeDestination } from './destination.mjs';
 import { writeEpisode,knownEpisodeFacts,legacyOpeningPassageFailure,normalizeOpeningKitPassage,openingKitPassage } from './episode-author.mjs';
 import {assertPlayerText,collectPlayerText} from './player-text.mjs';
 import {generationFailure} from '../contracts/generation-feedback.ts';
+import {changedPremise} from '../contracts/candidate.ts';
 import {languageRepairPaths,assertTextRevision,openingGateReviewConflict,openingGateReviewVersion,readStoryCandidate} from './story-review.mjs';
 import { requestsSluice, writeMechanic } from './mechanic-author.mjs';
 import { worldContext } from '../contracts/episode.ts';
@@ -21,7 +22,7 @@ import { branchKey, observedBranches, observationsFor, receiveCheckpointEvents, 
 import { bindCandidate, eventFor, intentSpeaker, latestProblem, observedCauses, observedFacts, planPredicates, relevantExperience } from './candidates.mjs';
 import {white} from '../contracts/whitebriar.ts';
 import {chapterIntentActor,upcomingIdentity,upcomingIntentActor} from '../contracts/chapter.ts';
-import {sameUpcoming,selectedUpcoming,upcomingChapterIntent} from './upcoming-plans.mjs';
+import {readsUpcomingSelection,rebindUpcomingIntentRead,sameUpcoming,selectedUpcoming,upcomingChapterIntent} from './upcoming-plans.mjs';
 import { authorUsage,knownAuthorUsage } from './author-usage.mjs';
 import {authorLifecycle,reconcileAuthorRun} from './author-adapters.mjs';
 import {localHostStop} from './host-author.mjs';
@@ -29,7 +30,7 @@ import {beginStageTiming,generationTiming,recordTimingRestart,writingScope} from
 import * as author from './journey-agent.mjs';
 import {budgetSnapshot,budgetView,extendProduction,generationClock as clock,newProductionBudget,nextUnitBudget,
   productionLeft,productionUsed,recoverProduction,stageUnit,startProduction,stopProduction,useProductionKind} from './generation-budget.mjs';
-import {activityBasisIssue,applyDraftPatch,assertBoundedRevision,assertDesignReplan,atomicGenerationJSON,basisRepairIdentity,chapterEndPatchFromRevision,designReplanScope,draftDiagnostics,draftNextDiagnostics,draftSchemaVersion,duplicateDestinationIssue,episodeDiagnostics,fixtureCopyDiagnostics,hashJSON,momentTargetPatch,
+import {activityBasisIssue,applyDraftPatch,assertBoundedRevision,assertDesignReplan,atomicGenerationJSON,basisRepairIdentity,chapterEndPatchFromRevision,designReplanScope,draftDiagnostics,draftNextDiagnostics,draftSchemaVersion,duplicateDestinationIssue,episodeDiagnostics,fixtureCopyDiagnostics,hashJSON,legacyUpcomingIntentReason,legacyUpcomingPreparedReceipt,momentTargetPatch,
   readArtifact,recoverGenerationEvents,repairablePaths,saveArtifact,validationDependencies,writeGenerationEvent} from './generation-recovery.mjs';
 
 const productionProfile = z.enum(['standard','large']);
@@ -738,6 +739,20 @@ function upcomingRequest(branch,context) {
 function upcomingJob(branch,selected) {
   return (automatic.get(key(branch.target)) ?? []).findLast(job=>sameUpcoming(job.request.upcoming,selected));
 }
+
+function upcomingBindingRequest(j,branch,context) {
+  const {plan,binding,result}=context;
+  const request=upcomingRequest(branch,context);
+  if(!request) return;
+  const events=new Map([...j.request.activity.causalEvents,...request.activity.causalEvents].map(e=>[e.eventId,e]));
+  request.activity.causalEvents=[...events.values()];
+  request.activity.clues=j.request.activity.clues;
+  request.journey={...request.journey,rootEventId:binding.eventId,intentEventId:binding.eventId};
+  return Object.assign(request,{number:j.request.number,authorConfig:j.request.authorConfig,productionScope:j.production.scope,
+    deliveryScope:j.request.deliveryScope,chainRoot:binding.eventId,upcoming:j.request.upcoming,
+    upcomingBinding:{...upcomingIdentity(plan),selectedAtEventId:plan.selectedAtEventId,
+      bindingEventId:binding.eventId,parentResultEventId:result.eventId}});
+}
 function continuationOwner(event,facts,owners) {
   return [event.payload.opportunityId,event.payload.questId,...event.targetIds]
     .map(id=>owners.get(facts.packages[id] ?? facts.packages[facts.locations[id]])).find(Boolean);
@@ -1071,16 +1086,55 @@ function blockedChapterRequest(request,branch) {
     action?.payload.terminal && !chapter.regions.some(region=>region.remainingStepsReady)));
 }
 
+function legacyUpcomingIntentFailure(j) {
+  return j?.stage==='stale' && !j.upcomingIntentRecovery && !j.hash && !j.binding && !j.prepared &&
+    j.replanUpcoming==='依据最新已发生的事实重拟下一站。接入检查：'+legacyUpcomingIntentReason &&
+    j.authorBasis?.reads?.some(read=>readsUpcomingSelection(read,j.request.upcoming.selectedAtEventId));
+}
+
+async function recoverUpcomingIntentDraft(j,branch,context) {
+  const p=j.production, checkpoint=p?.checkpoint, source=checkpoint?.previousArtifact;
+  if(!context.binding || !source?.complete || !checkpoint.validation?.complete || checkpoint.artifact ||
+    p.intentRevision!==context.selection.eventSeq || j.basis?.eventId!==context.selection.eventId ||
+    !j.request.planPredicates?.some(read=>readsUpcomingSelection(read,context.selection.eventId)) ||
+    j.request.planningFacts?.intents[upcomingIntentActor]!==context.selection.eventId ||
+    p.stop || p.budget.settledUnits.length || controlInvalidates(j) || productionLeft(p.budget)<=0) return false;
+  let receipt, draft, validation;
+  try {
+    receipt=await legacyUpcomingPreparedReceipt(generationDirectory(j),j,context);
+    if(!receipt) return false;
+    const [prepared,review]=await Promise.all([loadArtifact(j,receipt.artifact),loadArtifact(j,checkpoint.validation),loadArtifact(j,source)]);
+    draft=JSON.parse(prepared);
+    validation=JSON.parse(review);
+  } catch { return false; }
+  if(validation?.baseArtifactHash!==source.sha256 || !Array.isArray(validation.errors) || validation.errors.length ||
+    !Array.isArray(validation.checks) || !['structure','review'].every(id=>validation.checks.some(check=>
+      check.id===id && check.evidenceHash===receipt.contentHash)) || branch.latest!==context.snapshot || j.stage!=='stale' || controlInvalidates(j)) return false;
+  const request=upcomingBindingRequest(j,branch,context);
+  const rebound=request && rebindUpcomingIntentRead(request,branch,draft.authorBasis);
+  if(!rebound || changedPremise(rebound.basis.reads,request.planningFacts)) return false;
+  j.upcomingIntentRecovery={...rebound.mapping,previousFailureAt:receipt.failedAt,preparedArtifactHash:receipt.artifact.sha256};
+  j.prepared={artifact:receipt.artifact,attemptId:receipt.attemptId,contentHash:receipt.contentHash,waitingSince:clock.now()};
+  j.stage=p.status='prepared';
+  checkpoint.artifact=source;
+  delete j.replanUpcoming;
+  await productionEvent(j,'upcoming_intent_binding_recovered',j.upcomingIntentRecovery);
+  return true;
+}
+
 async function scheduleUpcoming(branch) {
   const context=selectedUpcoming(branch);
   if(!context || !branch.fresh() || context.snapshot.worldSummary.world.chapter.paused ||
     branch.clientId && !present.get(key(branch.target))?.has(branch.clientId) ||
     !branch.playing && branch.requestedUpcomingPlan!==context.selection.eventId) return false;
   const j=upcomingJob(branch,context.plan);
-  if(j?.stage==='prepared' && context.binding) {
+  const legacy=legacyUpcomingIntentFailure(j);
+  // Private drafts can be linked locally even if the author has reached their call limit.
+  if(context.binding && (j?.stage==='prepared' || legacy && await recoverUpcomingIntentDraft(j,branch,context))) {
     await promoteUpcoming(j,branch,context);
     return true;
   }
+  if(legacy) return false;
   if(knownAuthorUsage(branch.target)?.exhausted || (automatic.get(key(branch.target)) ?? [])
     .some(job=>job.production?.stop?.state==='unknown')) return false;
   if(j?.stage==='interrupted' && j.restartUpcoming && canResume(j) && productionLeft(j.production.budget)>0) {
@@ -2418,7 +2472,7 @@ function completeUpcomingPublication(j) {
 }
 
 async function promoteUpcoming(j,branch,context) {
-  const p=j.production, {snapshot,plan,binding,result}=context, {artifact}=j.prepared;
+  const p=j.production, {snapshot,binding,result}=context, {artifact}=j.prepared;
   const dir=generationDirectory(j), signal=new AbortController().signal;
   const timing=p.upcomingTiming ??= {};
   const started=clock.monotonic(), used=productionUsed(p.budget);
@@ -2450,29 +2504,25 @@ async function promoteUpcoming(j,branch,context) {
     await productionEvent(j,'upcoming_binding',{bindingEventId:binding.eventId,parentResultEventId:result.eventId,
       factsRevision:snapshot.snapshotStateRevision,preparedArtifactHash:artifact.sha256});
     check();
-    const request=upcomingRequest(branch,context);
+    const request=upcomingBindingRequest(j,branch,context);
     if(!request) throw Error('原来的出发地点在当前世界不可用。');
     const draft=JSON.parse(await loadArtifact(j,artifact));
-    const events=new Map([...j.request.activity.causalEvents,...request.activity.causalEvents].map(e=>[e.eventId,e]));
-    request.activity.causalEvents=[...events.values()];
-    request.activity.clues=j.request.activity.clues;
-    request.journey={...request.journey,rootEventId:binding.eventId,intentEventId:binding.eventId};
-    Object.assign(request,{number:j.request.number,authorConfig:j.request.authorConfig,productionScope:p.scope,
-      deliveryScope:j.request.deliveryScope,chainRoot:binding.eventId,upcoming:j.request.upcoming,
-      upcomingBinding:{...upcomingIdentity(plan),selectedAtEventId:plan.selectedAtEventId,bindingEventId:binding.eventId,parentResultEventId:result.eventId}});
     const candidateDir=path.join(dir,'binding-'+j.attempt);
     const write=draft._mechanic?writeMechanic:writeEpisode;
     const info={preparedArtifactHash:artifact.sha256,factsRevision:snapshot.snapshotStateRevision};
     const play=await timedJourneyStage(j,'write_episode',{...info,promotion:true},signal,()=>
       write(candidateDir,draft,request,'river/event-'+j.id.replaceAll('-','')));
-    const bound={id:j.id,source:j.source,model:j.model,request,basis:j.basis,authorBasis:draft.authorBasis};
+    check();
+    const rebound=rebindUpcomingIntentRead(request,branch,draft.authorBasis);
+    if(rebound) request.upcomingIntentBinding={...rebound.mapping,originalPlanPredicates:j.request.planPredicates};
+    const bound={id:j.id,source:j.source,model:j.model,request,basis:j.basis,authorBasis:rebound?.basis ?? draft.authorBasis};
     const candidate=await timedJourneyStage(j,'bind_candidate',{...info,promotion:true},signal,()=>bindCandidate(candidateDir,bound,branch,play),
       value=>({readPredicates:value.readPredicates}));
     const built=await timedJourneyStage(j,'pack_candidate',{...info,promotion:true},signal,()=>packCandidate(candidateDir,j.request.target,snapshot.buildId));
     check();
     j.binding={request,candidate,play,buildId:snapshot.buildId,hash:path.basename(built),name:draft.name,arrival:draft.arrival};
     phase='publication';
-    await productionEvent(j,'upcoming_binding_checked',{...info,contentHash:j.binding.hash});
+    await productionEvent(j,'upcoming_binding_checked',{...info,contentHash:j.binding.hash,upcomingIntentBinding:rebound?.mapping});
     await timedJourneyStage(j,'final_publish',{...info,promotion:true,contentHash:j.binding.hash},signal,timing=>
       publishBuilt(built,()=>branch.tail,{
         check:()=>{

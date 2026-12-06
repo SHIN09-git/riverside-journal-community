@@ -72,6 +72,31 @@ export async function recoverGenerationEvents(dir) {
   return {sequence, damaged};
 }
 
+export const legacyUpcomingIntentReason = '玩家已经改了打算。';
+
+export async function legacyUpcomingPreparedReceipt(dir,job,{binding,result}) {
+  const p=job.production, attemptId=job.attempts.at(-1)?.token;
+  if(!z.uuid().safeParse(attemptId).success) return;
+  const raw=await readFile(path.join(dir,'events.jsonl'),'utf8');
+  const events=[];
+  let sequence=0;
+  for(const line of raw.split('\n').filter(Boolean)) {
+    const {generationSeq,event}=JSON.parse(line);
+    if(!event || !Number.isSafeInteger(generationSeq) || generationSeq<=sequence) return;
+    sequence=generationSeq;
+    if(event.jobId===job.id && event.requestId===p.requestId && event.unitId===p.unitId && event.intentRevision===p.intentRevision &&
+      ['upcoming_prepared','upcoming_binding','upcoming_binding_checked','upcoming_binding_deferred','upcoming_binding_stale',
+        'upcoming_replan_queued'].includes(event.kind)) events.push(event);
+  }
+  const [bound,failed]=events.slice(-2), prepared=events.slice(0,-2).findLast(e=>e.kind==='upcoming_prepared');
+  if(failed?.kind!=='upcoming_binding_stale' || failed.reason!==legacyUpcomingIntentReason || bound?.kind!=='upcoming_binding' ||
+    bound.bindingEventId!==binding.eventId || bound.parentResultEventId!==result.eventId || !prepared ||
+    [failed,bound,prepared].some(e=>e.attemptId!==attemptId || e.preparedArtifactHash!==prepared.preparedArtifactHash) ||
+    !/^[a-f0-9]{64}$/.test(prepared.preparedArtifactHash) || !/^[a-f0-9]{64}$/.test(prepared.privateContentHash)) return;
+  const artifact={path:'attempt-'+attemptId+'/prepared.json',sha256:prepared.preparedArtifactHash,jobId:job.id,kind:'prepared',at:prepared.at};
+  return {artifact,attemptId,contentHash:prepared.privateContentHash,failedAt:failed.at};
+}
+
 const artifactName = /^(?:attempt-[a-f0-9-]+\/)(?:draft-\d+\.json|merged-draft-\d+\.json|prepared\.json|(?:partial|recovered)-[a-f0-9-]+\.txt|patch-[a-f0-9-]+\.json|validation-[a-f0-9-]+\.json)$/;
 
 export async function saveArtifact(dir, name, text, metadata) {
