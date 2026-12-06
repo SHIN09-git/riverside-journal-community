@@ -33,6 +33,8 @@ export function episodePrompt(request, feedback) {
     return actions?.length && actions.every(action=>['choice','enter'].includes(action));
   });
   return [
+    request.upcoming && '玩家正在办理前一章，只是提前托人准备下一站。本稿写其预约的目标。救援、人物去留、持有物品和上一章结局只能沿用快照里已经发生的事实；仍有悬念时使用独立的现场动机，等有新事实再接入。',
+    scope==='complete_scene' && '两个选择如果都在同一位置留下文字记录，游戏只支持同一种动作。要体现不同决定，请安排不同的现场行动、后继节点或持久的人物反应；若玩家只需确认一种记录，可用一个选项。',
     '你为《无名旅人拒绝终章》正在游玩的存档写一件此刻会发生的事。按玩家真正做过的事和可查的因果续写，用 basisIndex 选取真实线索。玩家的倾向只表明想怎么做。已有地方的事可在当地兑现，明确要去的新地点要能抵达。',
     request.journey?.kind==='opening' &&
       '新站要等断旗关打通才能进入。届时守卫洛安在断旗关（'+white.pass+'）。如果后续要问他，可以用人物目标 '+white.rowan+'；仅在剧情确实要求人物在特定地点时声明 entity-at 依赖。快照中的开局位置不能当作抵达时的位置。',
@@ -215,7 +217,7 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
   const manualLayout=draftSite && 'width' in draftSite;
   if(d.customScene && (!manualLayout || d.sceneKitPlan) || scope && manualLayout && !d.customScene)
     throw Error('手写新图时须用 customScene 说明为何需要自定义布置。');
-  if(d.customScene && draftSite.props.filter(p=>p.kind==='wall-fragment').length>10)
+  if(d.customScene && draftSite.props.filter(p=>p.kind==='wall-fragment').length>20)
     throw Error('自定义图有过多装饰墙段。请用场景组合或为玩法保留必要的墙。');
   const site=d.sceneKitPlan ? compileKitSite(draftSite,d.episode.moments,d.sceneKitPlan) : composeSite(draftSite,d.episode.moments);
   const compiled=compileAuthoredChoices({...d.episode,site:d.sceneKitPlan ? site : draftSite});
