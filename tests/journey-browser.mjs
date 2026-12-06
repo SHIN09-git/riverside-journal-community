@@ -39,9 +39,10 @@ if(installedPath && !(qualityCase?.id==='M-03' && qualityCase.variant==='fixture
 const gameRoot=installedPath?path.resolve(installedPath):root;
 const qualitySession=qualityCase && {sessionId:randomUUID(),startedAt:Date.now()};
 const qualityTools=qualityCase && await import('../scripts/quality-run.mjs');
-const resumeDir=process.argv.includes('--resume-author-save')?process.env.RIVERSIDE_TEST_SAVED_SESSION:undefined;
+const resuming=process.argv.includes('--resume-author-save') || process.argv.includes('--resume-opening-draft');
+const resumeDir=resuming?process.env.RIVERSIDE_TEST_SAVED_SESSION:undefined;
 const resumePort=Number(process.env.RIVERSIDE_TEST_SAVED_PORT);
-if(process.argv.includes('--resume-author-save') && (!resumeDir || !process.argv.includes('--author-play') ||
+if(resuming && (!resumeDir || !process.argv.includes('--author-play') ||
     !Number.isInteger(resumePort) || resumePort<1 || resumePort>65535))
   throw Error('续走实机需指定上一局的浏览器目录、运行目录及原端口。');
 const temp=resumeDir?path.resolve(resumeDir):await mkdtemp(path.join(tmpdir(),'riverside-letter-'));

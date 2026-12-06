@@ -263,6 +263,9 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
         '从已经打完断旗关、尚未选新地图的游戏提交愿望');
       w=await writeWish(white.gate);
     }
+    return enterFirst(w,crossing);
+  }
+  async function enterFirst(w,crossing) {
     await object(white.gate);log('在关门处要出发');
     const request='news-ask:'+w.whitebriar.destination.eventId;
     if(await page.locator('[data-act="'+request+'"]').count()) {
@@ -364,7 +367,24 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
   }
   if(installed) return installed.play(await opening());
   try {
-    if(process.argv.includes('--resume-author-save')) {
+    if(process.argv.includes('--resume-opening-draft')) {
+      assert.equal(qualityCase?.id,'M-03');
+      assert.ok(initial.whitebriar?.victory && initial.whitebriar?.destination?.words===intent && !initial.activePackages.length);
+      const job=(await status()).latest;
+      assert.equal(job?.triggerEventId,initial.whitebriar.destination.eventId);
+      assert.equal(job.stage,'timed_out');
+      await dismiss();await page.keyboard.press('Escape');await reply('menu-generation');
+      const credit=page.locator('[data-act="generation-extend"]');
+      await credit.waitFor({state:'visible'});assert.ok(await credit.isEnabled());
+      await credit.click();
+      const active=await until(async()=>{
+        const next=(await status()).latest;
+        return next?.requestId===job.requestId && next.budget?.approvedProductionLimitMs>job.budget.approvedProductionLimitMs && next;
+      },'玩家从原稿再给两分钟');
+      log('在原存档续写超时稿，保留原请求和累计成本',{requestId:active.requestId,prior:job.budget,after:active.budget});
+      await dismiss();
+      await enterFirst(await saved());
+    } else if(process.argv.includes('--resume-author-save')) {
       assert.ok(initial.activePackages.length && initial.chapters?.length,'原浏览器档须已在生成章节游玩');
       run.resumed=true;run.priorPackages=initial.activePackages.map(p=>p.contentHash);
       run.priorChapterResults=initial.chapters.filter(c=>c.result).map(c=>c.rootEventId);
