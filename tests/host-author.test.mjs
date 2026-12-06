@@ -21,10 +21,15 @@ test('只有与启动选择相符的会话能领取、交稿；取消后的旧�
   assert.deepEqual(hostAuthorMessage(reply),{accepted:true});
   assert.deepEqual(await task,{text:reply.text});
   assert.throws(()=>hostAuthorMessage(reply));
-  assert.equal(events[0].modelReported,'example');
-  assert.equal(events[0].effortConfirmed,'high');
+  assert.deepEqual(events.map(event=>event.hostActivity),['awaiting_claim','claimed','delivered']);
+  assert.equal(events[1].modelReported,'example');
+  assert.equal(events[1].effortConfirmed,'high');
   const later=run(),id=hostAuthorMessage(query).id;
   controller.abort();
   await assert.rejects(later,{name:'AbortError'});
-  assert.throws(()=>hostAuthorMessage({...reply,id}));
+  assert.deepEqual(events.at(-1).cancelReceipt,{state:'local_delivery_revoked',providerStopped:null,providerSessionResumable:false});
+  assert.throws(()=>hostAuthorMessage({...reply,id}),/已撤回/);
+  assert.equal(hostAuthorMessage({...query,worker:'unrelated-chat'}),null);
+  assert.deepEqual(hostAuthorMessage(query),{id,cancelled:true});
+  assert.equal(hostAuthorMessage(query),null);
 });

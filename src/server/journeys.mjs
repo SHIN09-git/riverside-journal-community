@@ -22,6 +22,7 @@ import {white} from '../contracts/whitebriar.ts';
 import {chapterIntentActor} from '../contracts/chapter.ts';
 import { authorUsage,knownAuthorUsage } from './author-usage.mjs';
 import {authorLifecycle,reconcileAuthorRun} from './author-adapters.mjs';
+import {localHostStop} from './host-author.mjs';
 import {generationTiming,writingScope} from './generation-timing.mjs';
 import * as author from './journey-agent.mjs';
 import {budgetSnapshot,budgetView,extendProduction,generationClock as clock,newProductionBudget,nextUnitBudget,
@@ -211,6 +212,8 @@ function productionSummary(j) {
   let productionStatus = j.stage === 'published' ? entry.entryState === 'active' ? 'active' : 'staged' : p.status;
   if (p.stop?.state === 'unknown') productionStatus = 'stop_unknown';
   const remoteRun = p.checkpoint.remoteRun;
+  const host = config?.route==='host';
+  const launch = host && authorSettings(j.request);
   return {requestId:p.requestId,unitId:p.unitId,intentRevision:p.intentRevision,generationSeq:p.sequence,
     productionStatus,verifiedCompletionPercent:Math.max(0,...p.checks.map(check=>milestones[check.id]?.[0] ?? 0)),
     ...entry,budget:budgetView(p.budget),lastTransportEventAt:p.lastTransportEventAt ?? null,
@@ -219,6 +222,9 @@ function productionSummary(j) {
     ...(config && {authorConfig:{route:config.route,providerId:config.providerId,endpointIdentity:config.endpointIdentity,
       model:config.model,explicitEffort:config.explicitEffort,preference:config.preference,fingerprint:config.fingerprint}}),
     canPause:running.has(j.stage) && !p.stop,canResume:!!canResume(j),cancelState:p.stop?.state ?? null,
+    ...(host && {hostActivity:p.hostActivity ?? (running.has(j.stage) ? 'configured' : 'unknown'),
+      hostLastReportAt:p.hostLastReportAt ?? null,hostHandedOff:!!launch && launch.hostWorker!==config.hostWorker,
+      ...(p.stop && {providerStopped:p.stop.providerStopped ?? null})}),
     ...(remoteRun && {remoteRun:{state:remoteRun.status,submissionState:remoteRun.submissionState,
       providerSessionId:remoteRun.providerSessionId,providerTurnId:remoteRun.providerTurnId,
       checkedAt:remoteRun.checkedAt ?? null,providerUsage:remoteRun.providerUsage ?? null},
@@ -357,6 +363,9 @@ export async function restoreJobs(revision=null) {
         if (committed) {
           stageUnit(p.budget,p.unitId,j.hash);
           markMilestone(j,'staged',j.hash);
+        } else if (j.request.authorConfig?.route==='host' && (p.stop || p.activeTurn)) {
+          p.stop = {...p.stop,state:'requested',reason:p.stop?.reason ?? 'restart'};
+          await finishStop(j,localHostStop());
         } else if (p.stop?.state === 'requested' && p.checkpoint.remoteRun?.submissionState!=='not_submitted' || pendingRemote(j)) {
           p.stop = {...p.stop,state:'unknown',reason:p.stop?.reason ?? 'restart'};
           trackUnconfirmedStop(j);
@@ -1210,8 +1219,14 @@ async function reconcileRemote(j, stop=false) {
 async function finishStop(j, receipt) {
   const p = j.production, stop = p.stop;
   if (!stop || stop.state !== 'requested') return;
-  const confirmed = receipt?.state === 'confirmed_stopped';
-  stop.state = confirmed ? 'confirmed_stopped' : 'unknown';
+  const localOnly = j.request.authorConfig?.route==='host';
+  const confirmed = !localOnly && receipt?.state === 'confirmed_stopped';
+  stop.state = localOnly ? 'local_delivery_revoked' : confirmed ? 'confirmed_stopped' : 'unknown';
+  if (localOnly) {
+    stop.providerStopped = null;
+    p.hostActivity = 'revoked';
+  }
+  const settled = confirmed || localOnly;
   stop.settledAt = clock.now();
   stop.providerSessionResumable = receipt?.providerSessionResumable ?? null;
   const run = p.checkpoint.remoteRun;
@@ -1220,13 +1235,14 @@ async function finishStop(j, receipt) {
     run.handledAt = stop.settledAt;
     run.stopReceipt = {...receipt,at:stop.settledAt};
   }
-  if (stop.reason === 'pause') j.stage = confirmed ? 'suspended' : 'interrupted';
+  if (stop.reason === 'pause') j.stage = settled ? 'suspended' : 'interrupted';
+  else if (stop.reason === 'restart') j.stage = 'interrupted';
   else if (stop.reason === 'timeout') j.stage = 'timed_out';
   else j.stage = 'cancelled';
   p.status = j.stage;
-  if (confirmed || stop.reason === 'timeout') stopProduction(p.budget);
+  if (settled || stop.reason === 'timeout') stopProduction(p.budget);
   clearProductionTimers(j);
-  if (!confirmed && stop.reason !== 'timeout') watchUnconfirmedStop(j);
+  if (!settled && stop.reason !== 'timeout') watchUnconfirmedStop(j);
   p.checkpoint.updatedAt = clock.now();
   await productionEvent(j,'stopped',{stopState:stop.state,reason:stop.reason});
 }
@@ -1278,6 +1294,10 @@ function authorProgress(j, measurement, valid, stats, phase, token=measurement.t
   if (!valid()) return reportProviderTurn(j,token,phase,stats);
   const {model,usage,reconnects,sessionId,sessionTurn,proposalKind,authorEvent,runIdentity,providerTurnId,providerResume} = stats;
   const before = j.production.status, at = clock.now();
+  if (stats.hostActivity) {
+    j.production.hostActivity = stats.hostActivity;
+    if (stats.hostActivity==='claimed' || stats.hostActivity==='delivered') j.production.hostLastReportAt = at;
+  }
   if (proposalKind && phase==='authoring') {
     const kind = proposalKind === 'mechanic' ? 'code' : 'content';
     if (kind !== j.budgetKind) {
@@ -1314,11 +1334,11 @@ function authorProgress(j, measurement, valid, stats, phase, token=measurement.t
   else if (['activity','accepted','provider_completed'].includes(authorEvent) || stats.turnStarted)
     j.production.status = phase;
   const durable = reportProviderTurn(j,token,phase,stats);
-  if (before !== j.production.status || usage || runIdentity || proposalKind ||
+  if (before !== j.production.status || usage || runIdentity || proposalKind || stats.hostActivity ||
       (authorEvent || stats.firstDelta) && (!measurement.lastJournalAt || at-measurement.lastJournalAt >= 2000)) {
     measurement.lastJournalAt = at;
     void productionEvent(j,'author_state',{authorEvent:authorEvent ?? null,status:j.production.status,phase,
-      ...(runIdentity && {runIdentity})}).catch(() => {});
+      ...(stats.hostActivity && {hostActivity:stats.hostActivity}),...(runIdentity && {runIdentity})}).catch(() => {});
   }
   return durable;
 }
@@ -2097,7 +2117,9 @@ export async function resumeJourney(raw) {
     }
   }
   if (p.stop?.providerSessionResumable !== true) delete p.checkpoint.providerSessionId;
-  if (p.stop?.state==='confirmed_stopped' && p.stop.reason==='pause') p.pausedMs = (p.pausedMs ?? 0) + clock.now()-p.stop.settledAt;
+  if (['confirmed_stopped','local_delivery_revoked'].includes(p.stop?.state) && p.stop.reason==='pause') p.pausedMs = (p.pausedMs ?? 0) + clock.now()-p.stop.settledAt;
+  delete p.hostActivity;
+  delete p.hostLastReportAt;
   delete p.stop;
   delete j.error;
   delete j.failureDetail;

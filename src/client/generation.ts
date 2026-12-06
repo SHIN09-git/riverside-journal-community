@@ -13,8 +13,18 @@ const productionLabels:Record<string,string>={
   packaging:'正在整理地图',staged:'地图已备好',active:'地图已接入',suspend_requested:'正在等候停工确认',suspended:'已停工，草稿已保留',
   stop_unknown:'正在核对作者状态',cancelled:'本次生成已停止',failed:'这次制作遇到了问题',timed_out:'本次制作时间已用完'};
 const authorWait = new Set(['waiting_auth','waiting_approval','waiting_provider','provider_retry']);
+export function hostProgress(job:Project) {
+  if (job.authorConfig?.route!=='host') return '';
+  const labels={configured:'已登记当前聊天。',awaiting_claim:'路引正在等待当前聊天领取。',
+    claimed:'当前聊天已领取路引。',delivered:'当前聊天已交稿。',revoked:'旧稿的交付已撤回。',
+    unknown:'尚未收到当前聊天的活动回报。'};
+  const last=job.hostLastReportAt?'最近一次聊天回报在 '+new Date(job.hostLastReportAt).toLocaleTimeString()+'。':'';
+  return labels[job.hostActivity ?? 'unknown']+last+(job.hostHandedOff?'后续任务已移交给新作者。':'')+
+    (job.cancelState==='local_delivery_revoked'?'外面的助手是否已经停下，目前还没收到确认。':'');
+}
 function stageTitle(job:Project) {
   const status=job.productionStatus ?? '';
+  if (job.hostActivity==='awaiting_claim' && authorWait.has(status)) return '等待当前聊天领取路引';
   if(status==='stop_unknown') {
     if(job.remoteRun?.state==='running') return '作者仍在制作';
     if(job.remoteRun?.state==='waiting_approval') return '作者正在等候授权';
@@ -50,6 +60,8 @@ export function generationProgress(job:Project|undefined|null, timing:Timing|und
   if (!connected) return result('尚未取得作者状态','正在联系本机作者，暂时无法估时。');
   if (!job) return paused ? result('主动开发已暂停','写下目的地可以重新开始。') :
     result('当前没有生成任务','当你定下去处，或在旅途中做出新的行动，作者会收到线索。');
+  if (job.cancelState==='local_delivery_revoked') return result(job.stage==='suspended'?'本次制作已暂停':'本次交付已撤回',
+    '这次交回的旧稿不会再接入游戏。');
   if (job.stage==='published') {
     if (delivery==='active') return result(gateLocked?'地图已接入，关门尚未打开':'已接入游戏',
       gateLocked?'打通断旗关后即可按路引出发。':(job.story?'可以到路引的入口出发。':'回到游戏，旅途见闻里可以查看去处。'),4);

@@ -30,12 +30,26 @@ try {
   assert.equal((await run('scripts/play.mjs',...args)).stdout.trim(),base);
   assert.equal(Number(await readFile(path.join(runtime,'play-port'),'utf8')),port);
   const target={worldId:crypto.randomUUID(),branchId:crypto.randomUUID()};
+  const post=(route,body)=>fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const next=()=>run('scripts/host-author.mjs','next','--worker',worker,'--host','antigravity',
+    '--model','session-fixture','--effort','high','--wait','15').then(result=>JSON.parse(result.stdout));
+  const obsolete=await post('api/journey/start',{target,intent:'去一座旧旅店。',quest:'available',donated:0});
+  assert.ok(obsolete.ok);
+  const old=await next();
+  const oldJob=await fetch(base+'api/journey?'+new URLSearchParams(target)).then(r=>r.json());
+  assert.equal(oldJob.hostActivity,'claimed');
+  assert.ok(oldJob.hostLastReportAt>0);
+  const stoppedJob=await (await post('api/journey/cancel',{...target,jobId:oldJob.id})).json();
+  assert.equal(stoppedJob.cancelState,'local_delivery_revoked');
+  assert.equal(stoppedJob.providerStopped,null);
+  assert.deepEqual(await next(),{id:old.id,cancelled:true});
+  await assert.rejects(run('scripts/host-author.mjs','reply','--worker',worker,'--id',old.id,
+    '--file',path.join(root,'content','authoring','ferry-sample.json')),/已撤回/);
   const r=await fetch(base+'api/journey/start',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({target,intent:'去潮生粮栈找船上的木斗。',quest:'available',donated:0})});
+    body:JSON.stringify({target,intent:'去潮生粮栈找船上的木斗。',quest:'available',donated:0,retry:true})});
   assert.ok(r.ok,await r.text());
-  const claim=await run('scripts/host-author.mjs','next','--worker',worker,'--host','antigravity',
-    '--model','session-fixture','--effort','high','--wait','15');
-  const {id,prompt}=JSON.parse(claim.stdout);
+  const {id,prompt}=await next();
+  assert.notEqual(id,old.id);
   assert.ok(prompt.includes('潮生粮栈') && prompt.includes('JSON Schema'));
   await run('scripts/host-author.mjs','reply','--worker',worker,'--id',id,'--file',path.join(root,'content','authoring','ferry-sample.json'));
   let job;
@@ -45,6 +59,8 @@ try {
     await wait(150);
   }
   assert.equal(job.stage,'published',JSON.stringify(job.checkpoint?.errors));
+  assert.notEqual(job.id,oldJob.id);
+  assert.equal(job.hostActivity,'delivered');
   assert.equal(job.authorConfig.providerId,'antigravity');
   assert.equal(job.runIdentity.modelReported,'session-fixture');
   assert.equal(job.runIdentity.effortConfirmed,'high');

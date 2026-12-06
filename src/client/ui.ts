@@ -58,7 +58,7 @@ import {abilities} from '../contracts/abilities';
 import {availableAbility} from '../world/abilities';
 import {whiteDialogue} from './white-dialogue';
 import {combatWarning} from './combat-warning';
-import {firstStopProgress,generationProgress,productionReadout} from './generation';
+import {firstStopProgress,generationProgress,hostProgress,productionReadout} from './generation';
 import {mountAuthorSettings} from './author-settings';
 import {generationFailure} from '../contracts/generation-feedback';
 import './generation.css';
@@ -2192,6 +2192,8 @@ export class GameUI {
       {title:'新路引已登记',detail:'正在把目的地交给本机作者。',step:0};
     if(old && (job?.cancelState==='unknown' || job?.cancelState==='requested')) view={
       title:'路引已撤回，正在核对作者是否停工',detail:'这份路引的旧稿不会再接入世界。',step:undefined};
+    if(old && job?.cancelState==='local_delivery_revoked') view={
+      title:'本次交付已撤回',detail:'这次内容已取消，之后交回的稿不会接进游戏。',step:undefined};
     if(status?.enabled===false && connected) view={title:'主动开发未启用',detail:'本机服务未启用世界续写。',step:undefined};
     const gateLocked=!!state.whitebriar && !state.whitebriar.victory && job?.journeyKind!=='chapter';
     const deliveryFailed=job?.stage==='published' && view.step===undefined;
@@ -2205,7 +2207,7 @@ export class GameUI {
     const authorName=author?.route==='host' ? author.providerId : author?.route ?? job?.source ?? status?.mode;
     const model=identity?.modelReported ?? author?.model, effort=identity?.effortConfirmed ?? author?.explicitEffort;
     el('generation-author').textContent=authorName==='mock'?'本地模拟作者':
-      ['本次作者',authorName,model,effort].filter(Boolean).join(' · ');
+      ['本次作者',authorName,model,effort].filter(Boolean).join(' · ')+(job?.authorConfig?.route==='host'?'。'+hostProgress(job):'');
     el('generation-subject').textContent=wish?.words || job?.story?.detail || job?.intent || job?.basis?.text || '';
     const promiseFailed=job?.stage==='failed' && job.checkpoint?.errors?.some(e=>e.code==='unbound_promise');
     el('generation-time').textContent=promiseFailed ? '草稿里的任务承诺还没有对应的游戏结果。重试当前路引，作者会再写一稿。' :

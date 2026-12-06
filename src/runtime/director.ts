@@ -19,6 +19,8 @@ export type Project = {
   remoteRun?:{state:string;submissionState:string;providerSessionId?:string;providerTurnId?:string;checkedAt?:number|null;providerUsage?:unknown};
   budget?:{profile:string; remainingProductionMs:number; initialLimitMs:number; approvedProductionLimitMs:number; productionBudgetUsedMs:number; softExceeded:boolean};
   lastTransportEventAt?:number; lastAuthorActivityAt?:number; lastVerifiedArtifactAt?:number;
+  hostActivity?:'configured'|'awaiting_claim'|'claimed'|'delivered'|'revoked'|'unknown';
+  hostLastReportAt?:number|null; hostHandedOff?:boolean; providerStopped?:boolean|null;
   lastMilestone?:{id:string;at:number;label:string}|null;
   checkpoint?:{draftRevision?:number;draftHash?:string;partial?:boolean;errors?:{code:string;pointer:string;message:string}[]};
   authorConfig?:Record<string,unknown>; runIdentity?:Record<string,unknown>; scope?:{profile:string;plannedUnits:number;goal:string};
