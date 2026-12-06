@@ -52,9 +52,11 @@ export function lookaheadRoute({target,page,art,saved,whenState,visit,dismiss,re
       await dismiss();demands.add(plan.planId);
     }
     if(currentChapter(await saved())?.rootEventId!==chapter.rootEventId) return;
-    const status=(await director()).upcomingPlan;
+    const engine=await director(),status=engine.upcomingPlan;
     if(status?.planId===plan.planId && ['failed','stale','cancelled','budget_exhausted'].includes(status.status))
       throw Error('预约未能接入：'+status.status+' '+plan.words);
+    if(engine.budget?.exhausted && (!status || status.planId===plan.planId && status.status==='queued'))
+      throw Error('当前作者额度已用完，下一站仍在等候写作。');
     if(['failed','stale','cancelled'].includes(plan.status)) throw Error('预约已终止：'+plan.status);
     await delay(300);
   }
