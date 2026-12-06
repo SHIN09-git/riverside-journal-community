@@ -1,10 +1,10 @@
-"""Draw new adventure actors in the game's existing frame and anchor layout."""
+"""Reproduce the older public edition's actors under output/legacy-art-v2."""
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 
-ASSETS = Path(__file__).resolve().parents[1] / "src/client/assets/adventure"
+ASSETS = Path(__file__).resolve().parents[1] / "output/legacy-art-v2"
 INK = "#3b313d"
 SHADOW = (34, 39, 39, 78)
 SKIN = "#dfaa83"
@@ -293,6 +293,7 @@ def soldiers():
 
 
 if __name__ == "__main__":
+    ASSETS.mkdir(parents=True, exist_ok=True)
     player()
     slime()
     skeleton()

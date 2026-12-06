@@ -4,7 +4,7 @@
 
 ## 在所选文件夹安装或续玩
 
-1. 如果所选项目或其 `riverside-journal` 子目录已有本游戏（`package.json` 中的 `name` 为 `riverside-journal`，且有 `scripts/play.mjs`），直接使用那份安装。分享页面附带的包或源码地址只说明从哪里取游戏。只有玩家明确要求在其他目录运行时，才改用那个目录。已有试玩包若早于 v0.9.2，先按下文升级，再使用新启动参数。
+1. 如果所选项目或其 `riverside-journal` 子目录已有本游戏（`package.json` 中的 `name` 为 `riverside-journal`，且有 `scripts/play.mjs`），直接使用那份安装。分享页面附带的包或源码地址只说明从哪里取游戏。只有玩家明确要求在其他目录运行时，才改用那个目录。早于 v0.9.2 的试玩包需先升级才能使用下面的作者参数。要使用开发版原图，请将 v0.9.3 或更早的试玩包按下文升级到 v0.9.4 或更新版本。
 2. 首次安装需要 Node.js 22.12 或更高版本以及 npm。把[安装器](https://raw.githubusercontent.com/SHIN09-git/riverside-journal-community/main/scripts/install-player.mjs)保存到临时目录后运行下面的命令。将参数换成真实的工作区绝对路径。安装器在该目录下载[正式版玩家包](https://github.com/SHIN09-git/riverside-journal-community/releases/latest)、核对 SHA-256 并解压。空目录直接安装；已有其他文件时装在其 `riverside-journal` 子目录。使用安装器输出的游戏目录。
 
    ```text
@@ -36,7 +36,7 @@ node scripts/host-author.mjs reply --worker <本次聊天编号> --id <任务id>
 
 ## 升级和继续旧档
 
-已有 v0.9.0 或 v0.9.1 试玩包时，先保存游戏，等进行中的地图停工，再关闭这份安装的旧游戏服务。将[正式版](https://github.com/SHIN09-git/riverside-journal-community/releases/latest)的玩家包及 `.zip.sha256` 下载到所选项目目录，核对 SHA-256 后将包内文件更新到原游戏目录，保留 `runtime/`、自定义运行目录及其 `play-port`。在游戏目录执行 `npm ci --include=dev`，用新参数重启。若是源码检出，按原方式更新源码并运行 `npm run build`。
+更新已安装的试玩包时，先保存游戏，等进行中的地图停工，再关闭这份安装的旧游戏服务。将[正式版](https://github.com/SHIN09-git/riverside-journal-community/releases/latest)的玩家包及 `.zip.sha256` 下载到所选项目目录，核对 SHA-256 后将包内文件更新到原游戏目录，保留 `runtime/`、自定义运行目录及其 `play-port`。在游戏目录执行 `npm ci --include=dev`，用新参数重启。若是源码检出，按原方式更新源码并运行 `npm run build`。
 
 如果玩家要迁移之前装在别处的一局，保存并关闭原服务后，复制游戏和完整运行目录到玩家选中的项目里，再按上述方式更新。保留原浏览器和启动器记录的端口，浏览器存档才会随原地址打开。在同一端口同时启动两份安装会冲突。
 

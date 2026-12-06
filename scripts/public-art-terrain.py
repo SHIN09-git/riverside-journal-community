@@ -1,4 +1,4 @@
-"""Draw the community edition's outdoor tiles and sprites with Pillow."""
+"""Reproduce the older public edition's scenery under output/legacy-art-v2."""
 from pathlib import Path
 from random import Random
 
@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 
 
 ASSETS = Path(__file__).resolve().parents[1] / "src/client/assets"
-OUTPUT = ASSETS / "adventure"
+OUTPUT = Path(__file__).resolve().parents[1] / "output/legacy-art-v2"
 LEGACY = ASSETS / "white-village"
 
 INK = "#40343b"
@@ -391,6 +391,7 @@ def decor_and_chickens():
 
 
 if __name__ == "__main__":
+    OUTPUT.mkdir(parents=True, exist_ok=True)
     terrain()
     house()
     trees()

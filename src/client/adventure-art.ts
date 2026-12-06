@@ -96,8 +96,8 @@ export function adventureYard(image: AdventureImage, kind: VillageSprite, frame:
     const glass=kind==='inn'?[[203,131,63],[251,204,124]]:kind==='watch'?[[67,104,106],[121,157,151]]
       :[[106,89,75],[158,124,78]];
     for(let i=0;i<pane.data.length;i+=4) {
-      const color=pane.data[i]*65536+pane.data[i+1]*256+pane.data[i+2];
-      if(color===0x577c86 || color===0x9fc4b7) pane.data.set(glass[color===0x9fc4b7?1:0],i);
+      const b=pane.data[i+2];
+      if(pane.data[i]===0 && (b===220 || b===249)) pane.data.set(glass[b===249?1:0],i);
     }
     ctx.putImageData(pane,0,0);
     const trim=new Pixels(house.width,house.height);

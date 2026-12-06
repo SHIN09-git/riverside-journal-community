@@ -34,7 +34,7 @@
  "families": [
   {
    "purpose": "作者可以摆进新地图的门、粮车、粮架和乐器台",
-   "source": "Site_Fixtures.png，项目原创像素组件。粮架和麦穗由像素图形绘制。源图在 src/client/assets/adventure，合成源在 scripts/site-fixture-art.py。",
+   "source": "Site_Fixtures.png，项目原创像素组件。粮架麦穗裁自已登记的 Cute Fantasy Free / Outdoor_Decor_Free.png。源图在 src/client/assets/adventure，合成源在 scripts/site-fixture-art.py。",
    "collision": "每件占一格，从相邻格互动。门打开后可以穿过。",
    "states": "门关闭或打开，车空载或装粮，粮架空或有粮，乐器台演奏或休息。演奏曲目 market-reel。触发条件是本段节点和选项，保存实际选择后可重放。",
    "anchor": "下沿中央 (16,32)，按所在格脚底的纵坐标排序",
@@ -111,13 +111,13 @@
     }
    ],
    "registry": "src/contracts/site-fixtures.ts",
-   "version": "site-fixtures/v2，whitebriar-adventure-v1。包清单固定 PNG 版本与 SHA-256。",
-   "licenseRef": "Riverside original",
+   "version": "site-fixtures/v3，whitebriar-adventure-v1。包清单固定 PNG 版本与 SHA-256。",
+   "licenseRef": "Riverside original pixel art + Cute Fantasy Free (Outdoor_Decor_Free.png)",
    "px": "图集 64 × 128，每帧 32 × 32"
   },
   {
-   "purpose": "冒险地图场景",
-   "source": "Riverside · 公开版地形、房屋、树、围栏、桥与装饰",
+   "purpose": "Cute Fantasy 地图场景",
+   "source": "Cute Fantasy Free · 地形、房屋、树、围栏、桥与场景装饰；项目调色地面",
    "collision": "与地图网格一致",
    "states": "村庄、关卡和生成地图共用比例",
    "anchor": "左上角",
@@ -136,7 +136,7 @@
   },
   {
    "purpose": "冒险角色与半身像",
-   "source": "Riverside · 玩家动作与村民",
+   "source": "Cute Fantasy Free · Player、Player_Actions 与 Riverside 原创居民",
    "collision": "脚下 1 格",
    "states": "玩家 3 个原生方向，左向镜像。居民固定站位。",
    "anchor": "玩家 (16,25)，采集 (24,33)，白棘三人 (12,24)，旧版居民 (8,24)",
@@ -144,232 +144,232 @@
     {
      "id": "hero/idle/down",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [9, 5, 22, 25]
     },
     {
      "id": "hero/walk/down/0",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [9, 3, 22, 25]
     },
     {
      "id": "hero/walk/down/1",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [9, 4, 22, 25]
     },
     {
      "id": "hero/walk/down/2",
      "px": [32, 32],
-     "ink": [7, 2, 26, 27]
+     "ink": [9, 5, 22, 25]
     },
     {
      "id": "hero/walk/down/3",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [9, 3, 22, 25]
     },
     {
      "id": "hero/walk/down/4",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [9, 4, 22, 25]
     },
     {
      "id": "hero/walk/down/5",
      "px": [32, 32],
-     "ink": [7, 2, 26, 27]
+     "ink": [9, 5, 22, 25]
     },
     {
      "id": "hero/attack/down/0",
      "px": [32, 32],
-     "ink": [7, 1, 31, 27]
+     "ink": [6, 6, 22, 25]
     },
     {
      "id": "hero/attack/down/1",
      "px": [32, 32],
-     "ink": [7, 2, 30, 27]
+     "ink": [0, 5, 32, 32]
     },
     {
      "id": "hero/attack/down/2",
      "px": [32, 32],
-     "ink": [7, 0, 31, 29]
+     "ink": [9, 5, 29, 25]
     },
     {
      "id": "hero/attack/down/3",
      "px": [32, 32],
-     "ink": [7, 0, 26, 27]
+     "ink": [9, 5, 22, 25]
     },
     {
      "id": "hero/idle/right",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [10, 5, 23, 25]
     },
     {
      "id": "hero/walk/right/0",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [10, 3, 23, 25]
     },
     {
      "id": "hero/walk/right/1",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [10, 4, 23, 25]
     },
     {
      "id": "hero/walk/right/2",
      "px": [32, 32],
-     "ink": [7, 2, 26, 27]
+     "ink": [10, 5, 23, 25]
     },
     {
      "id": "hero/walk/right/3",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [10, 3, 23, 25]
     },
     {
      "id": "hero/walk/right/4",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [10, 4, 23, 25]
     },
     {
      "id": "hero/walk/right/5",
      "px": [32, 32],
-     "ink": [7, 2, 26, 27]
+     "ink": [10, 5, 23, 25]
     },
     {
      "id": "hero/attack/right/0",
      "px": [32, 32],
-     "ink": [7, 1, 27, 27]
+     "ink": [10, 6, 26, 25]
     },
     {
      "id": "hero/attack/right/1",
      "px": [32, 32],
-     "ink": [7, 2, 26, 27]
+     "ink": [2, 6, 32, 30]
     },
     {
      "id": "hero/attack/right/2",
      "px": [32, 32],
-     "ink": [7, 0, 32, 27]
+     "ink": [5, 6, 23, 27]
     },
     {
      "id": "hero/attack/right/3",
      "px": [32, 32],
-     "ink": [7, 0, 31, 27]
+     "ink": [10, 5, 23, 25]
     },
     {
      "id": "hero/idle/up",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [9, 5, 22, 25]
     },
     {
      "id": "hero/walk/up/0",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [9, 3, 22, 25]
     },
     {
      "id": "hero/walk/up/1",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [9, 4, 22, 25]
     },
     {
      "id": "hero/walk/up/2",
      "px": [32, 32],
-     "ink": [7, 2, 26, 27]
+     "ink": [9, 5, 22, 25]
     },
     {
      "id": "hero/walk/up/3",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [9, 3, 22, 25]
     },
     {
      "id": "hero/walk/up/4",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [9, 4, 22, 25]
     },
     {
      "id": "hero/walk/up/5",
      "px": [32, 32],
-     "ink": [7, 2, 26, 27]
+     "ink": [9, 5, 22, 25]
     },
     {
      "id": "hero/attack/up/0",
      "px": [32, 32],
-     "ink": [7, 1, 26, 27]
+     "ink": [9, 6, 24, 25]
     },
     {
      "id": "hero/attack/up/1",
      "px": [32, 32],
-     "ink": [7, 1, 29, 27]
+     "ink": [0, 5, 32, 25]
     },
     {
      "id": "hero/attack/up/2",
      "px": [32, 32],
-     "ink": [7, 0, 26, 27]
+     "ink": [2, 5, 22, 25]
     },
     {
      "id": "hero/attack/up/3",
      "px": [32, 32],
-     "ink": [7, 0, 26, 27]
+     "ink": [9, 5, 22, 25]
     },
     {
      "id": "hero/idle/left",
      "px": [32, 32],
-     "ink": [6, 1, 25, 27]
+     "ink": [9, 5, 22, 25]
     },
     {
      "id": "hero/walk/left/0",
      "px": [32, 32],
-     "ink": [6, 1, 25, 27]
+     "ink": [9, 3, 22, 25]
     },
     {
      "id": "hero/walk/left/1",
      "px": [32, 32],
-     "ink": [6, 1, 25, 27]
+     "ink": [9, 4, 22, 25]
     },
     {
      "id": "hero/walk/left/2",
      "px": [32, 32],
-     "ink": [6, 2, 25, 27]
+     "ink": [9, 5, 22, 25]
     },
     {
      "id": "hero/walk/left/3",
      "px": [32, 32],
-     "ink": [6, 1, 25, 27]
+     "ink": [9, 3, 22, 25]
     },
     {
      "id": "hero/walk/left/4",
      "px": [32, 32],
-     "ink": [6, 1, 25, 27]
+     "ink": [9, 4, 22, 25]
     },
     {
      "id": "hero/walk/left/5",
      "px": [32, 32],
-     "ink": [6, 2, 25, 27]
+     "ink": [9, 5, 22, 25]
     },
     {
      "id": "hero/attack/left/0",
      "px": [32, 32],
-     "ink": [5, 1, 25, 27]
+     "ink": [6, 6, 22, 25]
     },
     {
      "id": "hero/attack/left/1",
      "px": [32, 32],
-     "ink": [6, 2, 25, 27]
+     "ink": [0, 6, 30, 30]
     },
     {
      "id": "hero/attack/left/2",
      "px": [32, 32],
-     "ink": [0, 0, 25, 27]
+     "ink": [9, 6, 27, 27]
     },
     {
      "id": "hero/attack/left/3",
      "px": [32, 32],
-     "ink": [1, 0, 25, 27]
+     "ink": [9, 5, 22, 25]
     },
     {
      "id": "hero/gather/0",
      "px": [48, 48],
-     "ink": [15, 9, 34, 35]
+     "ink": [9, 12, 31, 33]
     },
     {
      "id": "hero/gather/1",
      "px": [48, 48],
-     "ink": [15, 9, 34, 35]
+     "ink": [18, 14, 38, 33]
     },
     {
      "id": "person/elder",
@@ -634,7 +634,7 @@
   },
   {
    "purpose": "村庄及生成地区景物",
-   "source": "Riverside · 场景与室外物件",
+   "source": "Cute Fantasy Free · 室外物件；其余由游戏程序绘制",
    "collision": "沿用物件阻挡格",
    "states": "按实际不同像素登记",
    "anchor": "脚底中点",
@@ -642,7 +642,7 @@
     {
      "id": "adventure/prop/pine/0",
      "px": [28, 35],
-     "ink": [1, 1, 28, 35],
+     "ink": [3, 1, 26, 35],
      "blocks": [
       [0, 0]
      ]
@@ -650,7 +650,7 @@
     {
      "id": "adventure/prop/pine/1",
      "px": [44, 56],
-     "ink": [1, 1, 44, 56],
+     "ink": [1, 0, 42, 56],
      "blocks": [
       [0, 0]
      ]
@@ -658,7 +658,7 @@
     {
      "id": "adventure/prop/oak/0",
      "px": [44, 56],
-     "ink": [1, 1, 44, 56],
+     "ink": [1, 0, 42, 56],
      "blocks": [
       [0, 0]
      ]
@@ -666,7 +666,7 @@
     {
      "id": "adventure/prop/oak/1",
      "px": [28, 35],
-     "ink": [1, 1, 28, 35],
+     "ink": [3, 1, 26, 35],
      "blocks": [
       [0, 0]
      ]
@@ -674,7 +674,7 @@
     {
      "id": "adventure/prop/entry-grove/0",
      "px": [92, 56],
-     "ink": [1, 1, 68, 56],
+     "ink": [3, 0, 66, 56],
      "blocks": [
       [-2, 0],
       [0, 0]
@@ -683,7 +683,7 @@
     {
      "id": "adventure/prop/shelter-grove/0",
      "px": [50, 56],
-     "ink": [1, 1, 48, 56],
+     "ink": [4, 0, 45, 56],
      "blocks": [
       [0, 0]
      ]
@@ -691,7 +691,7 @@
     {
      "id": "adventure/prop/roadside-grove/0",
      "px": [42, 35],
-     "ink": [8, 1, 38, 35],
+     "ink": [10, 1, 38, 35],
      "blocks": [
       [0, 0]
      ]
@@ -699,7 +699,7 @@
     {
      "id": "adventure/prop/cottage/0",
      "px": [70, 114],
-     "ink": [0, 6, 70, 113],
+     "ink": [0, 0, 70, 114],
      "blocks": [
       [-2, -2],
       [-1, -2],
@@ -721,7 +721,7 @@
     {
      "id": "adventure/prop/lodge/0",
      "px": [70, 114],
-     "ink": [0, 6, 70, 113],
+     "ink": [0, 0, 70, 114],
      "blocks": [
       [-2, -2],
       [-1, -2],
@@ -795,7 +795,7 @@
     {
      "id": "adventure/prop/fence/0",
      "px": [28, 16],
-     "ink": [1, 1, 27, 16],
+     "ink": [1, 3, 28, 14],
      "blocks": [
       [0, 0]
      ]
@@ -803,7 +803,7 @@
     {
      "id": "adventure/prop/rock/0",
      "px": [16, 16],
-     "ink": [2, 2, 12, 10],
+     "ink": [2, 5, 12, 12],
      "blocks": [
       [0, 0]
      ]
@@ -811,7 +811,7 @@
     {
      "id": "adventure/prop/rock/1",
      "px": [16, 16],
-     "ink": [0, 2, 16, 14],
+     "ink": [0, 2, 15, 14],
      "blocks": [
       [0, 0]
      ]
@@ -819,7 +819,7 @@
     {
      "id": "adventure/prop/barrel/0",
      "px": [16, 16],
-     "ink": [1, 3, 15, 16],
+     "ink": [3, 1, 15, 16],
      "blocks": [
       [0, 0]
      ]
@@ -827,7 +827,7 @@
     {
      "id": "adventure/prop/crate/0",
      "px": [16, 16],
-     "ink": [1, 0, 15, 16],
+     "ink": [2, 0, 16, 16],
      "blocks": [
       [0, 0]
      ]
@@ -835,7 +835,7 @@
     {
      "id": "adventure/prop/dock/0",
      "px": [32, 16],
-     "ink": [0, 0, 32, 16],
+     "ink": [5, 0, 31, 16],
      "blocks": []
     },
     {
@@ -851,7 +851,7 @@
     {
      "id": "adventure/prop/log/0",
      "px": [32, 16],
-     "ink": [0, 2, 32, 16],
+     "ink": [4, 3, 29, 14],
      "blocks": [
       [0, 0]
      ]
@@ -892,7 +892,7 @@
     {
      "id": "adventure/prop/lantern/0",
      "px": [16, 48],
-     "ink": [0, 8, 16, 48],
+     "ink": [4, 8, 14, 48],
      "blocks": [
       [0, 0]
      ]
@@ -924,19 +924,19 @@
     {
      "id": "adventure/prop/verge/0",
      "px": [16, 16],
-     "ink": [1, 3, 16, 16],
+     "ink": [2, 6, 12, 10],
      "blocks": []
     },
     {
      "id": "adventure/prop/verge/1",
      "px": [16, 16],
-     "ink": [1, 3, 16, 16],
+     "ink": [4, 6, 12, 10],
      "blocks": []
     },
     {
      "id": "adventure/prop/verge/2",
      "px": [16, 16],
-     "ink": [1, 3, 16, 16],
+     "ink": [3, 4, 13, 12],
      "blocks": []
     },
     {
@@ -966,22 +966,22 @@
     {
      "id": "adventure/yard/inn",
      "px": [70, 114],
-     "ink": [0, 6, 70, 113]
+     "ink": [0, 0, 70, 114]
     },
     {
      "id": "adventure/yard/watch",
      "px": [70, 114],
-     "ink": [0, 6, 70, 113]
+     "ink": [0, 0, 70, 114]
     },
     {
      "id": "adventure/yard/granary",
      "px": [70, 114],
-     "ink": [0, 6, 70, 113]
+     "ink": [0, 0, 70, 114]
     },
     {
      "id": "adventure/yard/chicken",
      "px": [18, 17],
-     "ink": [2, 3, 13, 16]
+     "ink": [3, 2, 16, 16]
     },
     {
      "id": "adventure/yard/coop",
@@ -991,7 +991,7 @@
     {
      "id": "adventure/yard/fence",
      "px": [28, 16],
-     "ink": [1, 1, 27, 16]
+     "ink": [1, 3, 28, 14]
     },
     {
      "id": "adventure/yard/beds",
@@ -1001,27 +1001,27 @@
     {
      "id": "adventure/yard/basket",
      "px": [16, 16],
-     "ink": [1, 1, 16, 16]
+     "ink": [1, 0, 15, 16]
     },
     {
      "id": "adventure/yard/empty-sack",
      "px": [16, 16],
-     "ink": [1, 2, 16, 16]
+     "ink": [2, 1, 14, 16]
     },
     {
      "id": "adventure/chest/false",
      "px": [16, 16],
-     "ink": [0, 4, 16, 16]
+     "ink": [0, 0, 16, 16]
     },
     {
      "id": "adventure/grain/false",
      "px": [16, 16],
-     "ink": [1, 1, 16, 15]
+     "ink": [2, 0, 15, 14]
     },
     {
      "id": "adventure/herb/false",
      "px": [16, 16],
-     "ink": [1, 3, 14, 16]
+     "ink": [6, 7, 11, 11]
     },
     {
      "id": "adventure/chest/true",
@@ -1042,7 +1042,7 @@
   },
   {
    "purpose": "林地遭遇",
-   "source": "Riverside · 林地怪物",
+   "source": "Cute Fantasy Free · Slime_Green 与 Skeleton",
    "collision": "活体 1 格",
    "states": "史莱姆待机、腾跃。骷髅待机与受击；预警由宿主绘制。",
    "anchor": "史莱姆 (16,32)，骷髅 (16,25)",
@@ -1050,128 +1050,128 @@
     {
      "id": "slime/idle/0",
      "px": [32, 32],
-     "ink": [4, 19, 28, 32]
+     "ink": [7, 14, 26, 32]
     },
     {
      "id": "slime/idle/1",
      "px": [32, 32],
-     "ink": [4, 18, 28, 32]
+     "ink": [6, 15, 27, 32]
     },
     {
      "id": "slime/idle/2",
      "px": [32, 32],
-     "ink": [4, 18, 28, 32]
+     "ink": [5, 16, 28, 32]
     },
     {
      "id": "slime/idle/3",
      "px": [32, 32],
-     "ink": [4, 20, 28, 32]
+     "ink": [6, 15, 27, 32]
     },
     {
      "id": "slime/jump/0",
      "px": [32, 32],
-     "ink": [4, 19, 28, 32]
+     "ink": [7, 14, 26, 32]
     },
     {
      "id": "slime/jump/1",
      "px": [32, 32],
-     "ink": [4, 15, 28, 32]
+     "ink": [6, 15, 27, 32]
     },
     {
      "id": "slime/jump/2",
      "px": [32, 32],
-     "ink": [4, 9, 28, 32]
+     "ink": [5, 16, 28, 32]
     },
     {
      "id": "slime/jump/3",
      "px": [32, 32],
-     "ink": [4, 7, 28, 32]
+     "ink": [7, 9, 26, 32]
     },
     {
      "id": "slime/jump/4",
      "px": [32, 32],
-     "ink": [4, 5, 28, 32]
+     "ink": [7, 4, 26, 32]
     },
     {
      "id": "slime/jump/5",
      "px": [32, 32],
-     "ink": [4, 8, 28, 32]
+     "ink": [7, 8, 26, 32]
     },
     {
      "id": "slime/jump/6",
      "px": [32, 32],
-     "ink": [4, 14, 28, 32]
+     "ink": [6, 15, 27, 32]
     },
     {
      "id": "slime/jump/7",
      "px": [32, 32],
-     "ink": [4, 20, 28, 32]
+     "ink": [5, 16, 28, 32]
     },
     {
      "id": "skeleton/idle/down/0",
      "px": [32, 32],
-     "ink": [7, 3, 28, 28]
+     "ink": [10, 5, 23, 25]
     },
     {
      "id": "skeleton/idle/down/2",
      "px": [32, 32],
-     "ink": [7, 4, 28, 28]
+     "ink": [10, 6, 23, 25]
     },
     {
      "id": "skeleton/idle/down/4",
      "px": [32, 32],
-     "ink": [7, 3, 28, 28]
+     "ink": [10, 5, 23, 25]
     },
     {
      "id": "skeleton/idle/right/0",
      "px": [32, 32],
-     "ink": [7, 3, 28, 28]
+     "ink": [9, 5, 22, 25]
     },
     {
      "id": "skeleton/idle/right/2",
      "px": [32, 32],
-     "ink": [7, 4, 28, 28]
+     "ink": [9, 6, 22, 25]
     },
     {
      "id": "skeleton/idle/right/4",
      "px": [32, 32],
-     "ink": [7, 3, 28, 28]
+     "ink": [9, 5, 22, 25]
     },
     {
      "id": "skeleton/idle/left/0",
      "px": [32, 32],
-     "ink": [4, 3, 25, 28]
+     "ink": [10, 5, 23, 25]
     },
     {
      "id": "skeleton/idle/left/2",
      "px": [32, 32],
-     "ink": [4, 4, 25, 28]
+     "ink": [10, 6, 23, 25]
     },
     {
      "id": "skeleton/idle/left/4",
      "px": [32, 32],
-     "ink": [4, 3, 25, 28]
+     "ink": [10, 5, 23, 25]
     },
     {
      "id": "skeleton/idle/up/0",
      "px": [32, 32],
-     "ink": [7, 3, 28, 28]
+     "ink": [10, 5, 23, 25]
     },
     {
      "id": "skeleton/idle/up/2",
      "px": [32, 32],
-     "ink": [7, 4, 28, 28]
+     "ink": [10, 6, 23, 25]
     },
     {
      "id": "skeleton/idle/up/4",
      "px": [32, 32],
-     "ink": [7, 3, 28, 28]
+     "ink": [10, 5, 23, 25]
     }
    ]
   },
   {
    "purpose": "白棘村残甲兵",
-   "source": "Riverside · 甲兵",
+   "source": "Tiny RPG Character Asset Pack 01 v2.0 Free Soldier&Orc · 无阴影 Soldier",
    "collision": "活体 1 格",
    "states": "横向面向，镜像左向。运行时用命中事件驱动后半段挥刀。",
    "anchor": "源 (49,60)，裁切后 (24,28)",
@@ -1179,117 +1179,122 @@
     {
      "id": "soldier/idle/0",
      "px": [48, 28],
-     "ink": [9, 1, 40, 28]
+     "ink": [16, 7, 33, 28]
     },
     {
      "id": "soldier/idle/2",
      "px": [48, 28],
-     "ink": [9, 2, 40, 28]
+     "ink": [16, 6, 33, 28]
+    },
+    {
+     "id": "soldier/idle/4",
+     "px": [48, 28],
+     "ink": [16, 7, 33, 28]
     },
     {
      "id": "soldier/walk/0",
      "px": [48, 28],
-     "ink": [9, 1, 40, 28]
+     "ink": [16, 7, 33, 28]
     },
     {
      "id": "soldier/walk/1",
      "px": [48, 28],
-     "ink": [9, 1, 40, 28]
+     "ink": [16, 6, 33, 28]
     },
     {
      "id": "soldier/walk/2",
      "px": [48, 28],
-     "ink": [9, 2, 40, 28]
+     "ink": [16, 7, 33, 28]
     },
     {
      "id": "soldier/walk/3",
      "px": [48, 28],
-     "ink": [9, 1, 40, 28]
+     "ink": [16, 8, 33, 28]
+    },
+    {
+     "id": "soldier/walk/4",
+     "px": [48, 28],
+     "ink": [16, 7, 33, 28]
     },
     {
      "id": "soldier/walk/5",
      "px": [48, 28],
-     "ink": [9, 2, 40, 28]
+     "ink": [16, 6, 33, 28]
     },
     {
      "id": "soldier/walk/6",
      "px": [48, 28],
-     "ink": [9, 1, 40, 28]
+     "ink": [16, 7, 33, 28]
     },
     {
      "id": "soldier/walk/7",
      "px": [48, 28],
-     "ink": [9, 1, 40, 28]
+     "ink": [16, 8, 33, 28]
     },
     {
      "id": "soldier/attack/0",
      "px": [48, 28],
-     "ink": [9, 1, 39, 28]
+     "ink": [16, 7, 33, 28]
     },
     {
      "id": "soldier/attack/1",
      "px": [48, 28],
-     "ink": [7, 1, 36, 28]
+     "ink": [16, 1, 35, 28]
     },
     {
      "id": "soldier/attack/2",
      "px": [48, 28],
-     "ink": [6, 2, 36, 28]
+     "ink": [16, 2, 36, 28]
     },
     {
      "id": "soldier/attack/3",
      "px": [48, 28],
-     "ink": [11, 1, 46, 28]
+     "ink": [11, 8, 45, 28]
     },
     {
      "id": "soldier/attack/4",
      "px": [48, 28],
-     "ink": [11, 1, 47, 28]
+     "ink": [11, 8, 45, 28]
     },
     {
      "id": "soldier/attack/5",
      "px": [48, 28],
-     "ink": [11, 2, 41, 28]
+     "ink": [11, 8, 33, 28]
     },
     {
      "id": "soldier/hurt/0",
      "px": [48, 28],
-     "ink": [6, 1, 37, 28]
+     "ink": [15, 7, 33, 28]
     },
     {
      "id": "soldier/hurt/1",
      "px": [48, 28],
-     "ink": [7, 1, 38, 28]
+     "ink": [15, 7, 33, 28]
     },
     {
      "id": "soldier/hurt/2",
      "px": [48, 28],
-     "ink": [8, 2, 39, 28]
-    },
-    {
-     "id": "soldier/hurt/3",
-     "px": [48, 28],
-     "ink": [9, 1, 40, 28]
+     "ink": [15, 7, 33, 28]
     },
     {
      "id": "soldier/death/0",
      "px": [48, 28],
-     "ink": [9, 1, 40, 28]
+     "ink": [16, 7, 33, 28]
     },
     {
      "id": "soldier/death/1",
      "px": [48, 28],
-     "ink": [9, 4, 39, 28]
+     "ink": [16, 9, 33, 28]
     },
     {
      "id": "soldier/death/2",
      "px": [48, 28],
-     "ink": [8, 16, 39, 28]
+     "ink": [20, 11, 36, 28]
     },
     {
      "id": "soldier/death/3",
      "px": [48, 28],
-     "ink": [8, 16, 43, 28]
+     "ink": [21, 15, 43, 28]
     }
    ]
   },

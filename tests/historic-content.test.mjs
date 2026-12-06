@@ -66,6 +66,10 @@ test('v0.6 实际发布的旧哨所按原来的装粮语义存读，物件能进
   const hash='312f2b8e8fafbac31b97cd1ca0f13f6e6f70a80c99694e7c92da409cc896eee1';
   const pack=await archivedPack(dir,hash,'992bad12cad413de7a830a8ad639bff1e4090d93b2663732171f55e29f27609c');
   const manifest=pack.descriptor.manifest,site=pack.region.id;
+  const pinned=manifest.presentationDependencies.assets.find(asset=>asset.id==='site-fixtures');
+  assert.equal(pinned.version,1);
+  const fixtureTexture='shared/site-fixtures/3/'+pinned.contentHash;
+  assert.equal(pack.region.presentationTextures['site-fixtures'],fixtureTexture);
   assert.equal(pack.region.episode.fixtureActions,undefined);
   const initial={...newAdventure(pack.descriptor.validation.testedBaseBuildId),...manifest.target};
   initial.whitebriar.victory=initial.branchId+':1';
@@ -93,6 +97,8 @@ test('v0.6 实际发布的旧哨所按原来的装粮语义存读，物件能进
   });
   assert.deepEqual(saved.state.player,snapshot.player);
   assert.deepEqual(saved.state.decisions,snapshot.decisions);
+  assert.deepEqual(saved.state.activePackages,snapshot.activePackages);
+  assert.equal(saved.catalog.get(site).presentationTextures['site-fixtures'],fixtureTexture);
   const cart=saved.catalog.locate(manifest.packageId+'/cart').place;
   assert.equal(saved.state.player.bag.grain,1);
   assert.equal(cart.fixture.state,'loaded');

@@ -30,12 +30,12 @@ for(const record of catalog) {
   assetVersions.set(presentationKey(asset),asset);
   if((assetCatalog.get(asset.id)?.version ?? 0)<asset.version) assetCatalog.set(asset.id,asset);
 }
-// Some published saves pin the original v0.9.0 art. Resolve only the exact
-// known source and replacement hashes; downloads still verify the replacement bytes.
+// Published maps can pin the original sheets or the previous public sheets.
+// Each known reference resolves to the registered sheet verified when loaded.
 for (const {id,previous,current} of replacements) {
   const replacement=assetVersions.get(presentationKey({id,...current}));
   if (!replacement) throw Error('公开版替代素材未登记 '+id);
-  assetVersions.set(presentationKey({id,...previous}),replacement);
+  for (const source of previous) assetVersions.set(presentationKey({id,...source}),replacement);
 }
 export type FrameRect = readonly [x:number,y:number,width:number,height:number];
 type PropSlice = readonly [id:string,rect:FrameRect];

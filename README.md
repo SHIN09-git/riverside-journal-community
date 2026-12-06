@@ -47,8 +47,8 @@
 
 在项目目录运行 `npm ci --include=dev`，再按 [PLAY.md](PLAY.md) 带上当前作者参数运行 `npm run play`。启动器会在需要时构建客户端。运行 `npm run build` 和 `npm test` 可检查构建和游戏规则。纯本地模拟作者可用环境变量 `RIVERSIDE_AGENT=mock` 和 `npm start` 启动。专门重放 v0.1 原版界面的浏览器用例另需以 `RIVERSIDE_LEGACY_CLIENT` 指定该版历史构建。
 
-构建完成后，用 Python 3 运行 `python scripts/player-package.py`，分享包与 SHA-256 校验文件会写到 `output/`。Windows 可用 `Get-FileHash .\riverside-journal-v0.9.3-player.zip -Algorithm SHA256` 与校验文件对照。
+构建完成后，用 Python 3 运行 `python scripts/player-package.py`，分享包与 SHA-256 校验文件会写到 `output/`。Windows 可用 `Get-FileHash .\riverside-journal-v0.9.4-player.zip -Algorithm SHA256` 与校验文件对照。
 
 ## 代码与素材许可
 
-项目原创代码采用 MIT，允许商用、修改和分发，需保留版权与许可声明。第三方代码、字体和美术分别遵循原许可。随包的 Sprout Lands Basic 改编素材限非商业游戏使用，另有署名等条件。若要发行商业版，请先替换这些素材或向作者取得相应许可。[MIT](LICENSE) · [素材与使用条件](docs/玩家包素材署名.txt) · [第三方代码声明](docs/third-party-code/THIRD_PARTY_NOTICES.txt)
+项目原创代码采用 MIT，允许商用、修改和分发，需保留版权与许可声明。第三方代码、字体和美术分别遵循各自许可。本游戏的非商业发行使用 Kenmi 的 Cute Fantasy Free、Zerie 的 Soldier 图集和 Cup Nooble 的 Sprout Lands Basic。各素材的作者、用途及许可说明见随包署名文件。[MIT](LICENSE) · [素材与使用条件](docs/玩家包素材署名.txt) · [第三方代码声明](docs/third-party-code/THIRD_PARTY_NOTICES.txt)

@@ -41,7 +41,7 @@ function add(group,id,canvas,footprint) {
   if(x1<0) throw Error(id+' 完全透明');
   const asset={id,px:[w,h],ink:[x0,y0,x1+1,y1+1],...(footprint && {blocks:footprint})};
   group.assets.push(asset);
-  if(group.source.startsWith('Riverside') ||
+  if(group.source.startsWith('Cute Fantasy') || group.source.startsWith('Tiny RPG') ||
       group.purpose==='断旗关专用场景与角色' || group.purpose==='木桥村三位人物的动作与肖像')
     samples.push({id,canvas});
   return asset;
@@ -64,7 +64,7 @@ export async function catalog(bitmaps) {
   if(sheet.width!==registration.width || sheet.height!==registration.height)
     throw Error(fixtureBitmap.source+' 与共享图片登记的尺寸不符');
   const fixtures=family('作者可以摆进新地图的门、粮车、粮架和乐器台',
-    registration.file+'，项目原创像素组件。粮架和麦穗由像素图形绘制。源图在 src/client/assets/adventure，合成源在 scripts/site-fixture-art.py。',
+    registration.file+'，项目原创像素组件。粮架麦穗裁自已登记的 Cute Fantasy Free / Outdoor_Decor_Free.png。源图在 src/client/assets/adventure，合成源在 scripts/site-fixture-art.py。',
     '每件占一格，从相邻格互动。门打开后可以穿过。',
     '门关闭或打开，车空载或装粮，粮架空或有粮，乐器台演奏或休息。演奏曲目 market-reel。触发条件是本段节点和选项，保存实际选择后可重放。',
     '下沿中央 (16,32)，按所在格脚底的纵坐标排序');
@@ -82,10 +82,10 @@ export async function catalog(bitmaps) {
   }
   const frameSizes=[...new Set(fixtures.assets.map(({px})=>px.join(' × ')))];
   fixtures.px='图集 '+sheet.width+' × '+sheet.height+'，每帧 '+frameSizes.join('、');
-  const scenes=family('冒险地图场景','Riverside · 公开版地形、房屋、树、围栏、桥与装饰','与地图网格一致','村庄、关卡和生成地图共用比例','左上角');
+  const scenes=family('Cute Fantasy 地图场景','Cute Fantasy Free · 地形、房屋、树、围栏、桥与场景装饰；项目调色地面','与地图网格一致','村庄、关卡和生成地图共用比例','左上角');
   add(scenes,'adventure/whitebriar',villageGround(whiteMaps.whitebriar,shared.get('ground')));
   add(scenes,'adventure/banner-pass',passCliffs(villageGround(whiteMaps['banner-pass'],shared.get('ground')),image,whiteMaps['banner-pass']));
-  const actors=family('冒险角色与半身像','Riverside · 玩家动作与村民','脚下 1 格','玩家 3 个原生方向，左向镜像。居民固定站位。','玩家 (16,25)，采集 (24,33)，白棘三人 (12,24)，旧版居民 (8,24)');
+  const actors=family('冒险角色与半身像','Cute Fantasy Free · Player、Player_Actions 与 Riverside 原创居民','脚下 1 格','玩家 3 个原生方向，左向镜像。居民固定站位。','玩家 (16,25)，采集 (24,33)，白棘三人 (12,24)，旧版居民 (8,24)');
   for(const dir of ['down','right','up','left']) {
     add(actors,'hero/idle/'+dir,adventurePlayer(image('player'),dir,'idle',0));
     for(const action of ['walk','attack']) {
@@ -105,7 +105,7 @@ export async function catalog(bitmaps) {
     for(const mood of Object.keys(bundle.expressions))
       add(featured,bundle.id+'/portrait/'+mood,adventurePortrait(image(bundle.portraitSetId),skin,bundle,mood));
   }
-  const propsGroup=family('村庄及生成地区景物','Riverside · 场景与室外物件','沿用物件阻挡格','按实际不同像素登记');
+  const propsGroup=family('村庄及生成地区景物','Cute Fantasy Free · 室外物件；其余由游戏程序绘制','沿用物件阻挡格','按实际不同像素登记');
   for(const kind of propKinds) {
     const cells=[];
     for(let y=-3;y<=3;y++) for(let x=-3;x<=3;x++) if(blocks({x:0,y:0,kind,variant:0},{x,y})) cells.push([x,y]);
@@ -123,12 +123,12 @@ export async function catalog(bitmaps) {
     add(propsGroup,'adventure/chest/'+spent,adventureChest(image,spent));
     for(const kind of ['grain','herb']) add(propsGroup,'adventure/'+kind+'/'+spent,adventureGatherable(image,kind,spent));
   }
-  const monsters=family('林地遭遇','Riverside · 林地怪物','活体 1 格','史莱姆待机、腾跃。骷髅待机与受击；预警由宿主绘制。','史莱姆 (16,32)，骷髅 (16,25)');
+  const monsters=family('林地遭遇','Cute Fantasy Free · Slime_Green 与 Skeleton','活体 1 格','史莱姆待机、腾跃。骷髅待机与受击；预警由宿主绘制。','史莱姆 (16,32)，骷髅 (16,25)');
   for(const active of [false,true]) for(let f=0;f<(active?8:4);f++) add(monsters,'slime/'+(active?'jump':'idle')+'/'+f,adventureCreature(image,false,active,f));
   for(const dir of ['down','right','left','up']) {
     for(const f of [0,2,4]) add(monsters,'skeleton/idle/'+dir+'/'+f,adventureCreature(image,true,false,f,dir));
   }
-  const soldiers=family('白棘村残甲兵','Riverside · 甲兵','活体 1 格','横向面向，镜像左向。运行时用命中事件驱动后半段挥刀。','源 (49,60)，裁切后 (24,28)');
+  const soldiers=family('白棘村残甲兵','Tiny RPG Character Asset Pack 01 v2.0 Free Soldier&Orc · 无阴影 Soldier','活体 1 格','横向面向，镜像左向。运行时用命中事件驱动后半段挥刀。','源 (49,60)，裁切后 (24,28)');
   for(const [action,[,count]] of Object.entries(soldierActions)) {
     const seen=new Set();
     for(let f=0;f<count;f++) {

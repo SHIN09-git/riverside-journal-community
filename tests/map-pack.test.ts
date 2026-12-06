@@ -16,7 +16,8 @@ import {
 import { newWorld, WorldStore } from '../src/world/store';
 import { PackageManager, restoreWorld } from '../src/runtime/packages';
 import type {SaveCoordinator} from '../src/world/save';
-import {assetCatalog, bindPresentation, presentationKey, resolvePresentation, verifyPngHeader, verifyFrame} from '../src/contracts/assets';
+import {assetCatalog, assetVersions, bindPresentation, presentationKey, resolvePresentation, verifyPngHeader, verifyFrame} from '../src/contracts/assets';
+import replacements from '../content/presentation/legacy-art-replacements.json';
 
 const dir = new URL('../content/packs/north-fair/', import.meta.url);
 async function fixture() {
@@ -123,7 +124,7 @@ test('过时的前提或不同分支不能占用入口，旧存档可保持原�
   });
 });
 
-test('共享表现依赖走独立的 V2 清单，原版地图的身份和表现分支保持可恢复', async()=>{
+test('旧格式地图和固定 v2 图集的地图保留发布身份与表现分支', async()=>{
   const {descriptor,files,manifest,world} = await fixture();
   const original = await checkDescriptor(structuredClone(descriptor),descriptor.contentHash);
   assert.equal((await checkPayload(original,files)).region.presentationProfile,'riverside-seed-1');
@@ -142,16 +143,27 @@ test('共享表现依赖走独立的 V2 清单，原版地图的身份和表现�
   assert.notEqual(newer.contentHash,descriptor.contentHash);
   const sheets=pack.presentationAssets.map(asset=>[asset.id,presentationKey(asset)]);
   assert.deepEqual(pack.region.presentationTextures,Object.fromEntries(sheets));
-  await world.activate(pack,async()=>{});
+  const publishedRefs=new Map(replacements.map(({id,previous})=>[id,previous.find(ref=>ref.version===2)!]));
+  const publishedDependencies={...presentationDependencies,assets:presentationDependencies.assets.map(asset=>{
+    const published=publishedRefs.get(asset.id);
+    return published ? {id:asset.id,...published} : asset;
+  })};
+  const published=await describe({...modern,presentationDependencies:publishedDependencies},updated,world.state.buildId);
+  const previousPack=await checkPayload(await checkDescriptor(published,published.contentHash),updated);
+  assert.notEqual(published.contentHash,newer.contentHash);
+  assert.deepEqual(previousPack.region.presentationTextures,pack.region.presentationTextures);
+  assert.equal((await world.activate(previousPack,async()=>{})).phase,'active');
   const ground=assetCatalog.get('ground')!;
   assetCatalog.set('ground',{...ground,version:ground.version+1,contentHash:'b'.repeat(64)});
   try {
     assert.notEqual(bindPresentation(map).assets.find(asset=>asset.id==='ground')?.contentHash,ground.contentHash);
     const restored=await restoreWorld(world.state,world.state.buildId,async hash=>{
-      assert.equal(hash,newer.contentHash);
-      return checkPayload(await checkDescriptor(newer,hash),updated);
+      assert.equal(hash,published.contentHash);
+      return checkPayload(await checkDescriptor(published,hash),updated);
     });
     assert.deepEqual(restored.catalog.get(pack.region.id).presentationTextures,pack.region.presentationTextures);
+    assert.deepEqual(restored.state.activePackages,world.state.activePackages);
+    assert.deepEqual(restored.packs[0].descriptor.manifest,published.manifest);
   } finally {assetCatalog.set('ground',ground);}
   const mismatch=structuredClone(newer);
   assert.equal(mismatch.manifest.formatVersion,2);
@@ -165,6 +177,14 @@ test('表现目录核对文件、切片、角色套装、变体和遭遇能力',
     const bytes=await readFile(new URL('../src/client/assets/adventure/'+asset.file,import.meta.url));
     verifyPngHeader(asset,bytes);
     assert.equal(await sha256(bytes),asset.contentHash);
+  }
+  for(const {id,previous,current} of replacements) {
+    const asset=assetCatalog.get(id)!;
+    assert.equal(asset.version,3,id);
+    assert.equal(asset.contentHash,current.contentHash,id);
+    assert.deepEqual(previous.map(ref=>ref.version),[1,2],id);
+    assert.equal(asset.contentHash,previous[0].contentHash,id);
+    for(const source of previous) assert.equal(assetVersions.get(presentationKey({id,...source})),asset,id);
   }
   const chest=assetCatalog.get('chest')!;
   assert.throws(()=>verifyFrame(chest,[1,0,chest.width,chest.height]),/asset_gap chest\.frameRect/);
@@ -188,17 +208,21 @@ test('固定主角的动作套装与已发布的旧图集引用可以同时解�
   assert.throws(()=>bindPresentation(ivy('archive/guide',2)),/asset_gap .*bundleId/);
 });
 
-test('公开版只将已知的旧地表指纹映射到可分发的像素图', () => {
+test('新地图登记 v3 地表，两代旧地表只接受原来发布的版本与指纹组合', () => {
   const map = {props:[], places:[]};
-  const old = bindPresentation(map);
-  const ref = old.assets.find(asset=>asset.id==='ground')!;
-  Object.assign(ref,{version:1,contentHash:'53d59e72da2de8dbe325f4bb7b77ae279b8e80eb0fd72ee35030233dfeb30fd3'});
-  const replacement = resolvePresentation(map,old).find(asset=>asset.id==='ground')!;
-  assert.ok(replacement.version>ref.version);
-  assert.notEqual(replacement.contentHash,ref.contentHash);
-  assert.deepEqual(replacement,assetCatalog.get('ground'));
-  ref.contentHash='f'.repeat(64);
-  assert.throws(()=>resolvePresentation(map,old),/asset_gap/);
+  const originalHash='53d59e72da2de8dbe325f4bb7b77ae279b8e80eb0fd72ee35030233dfeb30fd3';
+  const publishedHash='005b5f1e086e357cb7e9cc74ed5e0f9eeab4ab7a516dcf4caa9a4e5e6d24478e';
+  const dependencies = bindPresentation(map);
+  const ground = dependencies.assets.find(asset=>asset.id==='ground')!;
+  assert.deepEqual(ground,{id:'ground',version:3,contentHash:originalHash});
+  for(const [version,contentHash] of [[1,originalHash],[2,publishedHash]] as const) {
+    Object.assign(ground,{version,contentHash});
+    assert.equal(resolvePresentation(map,dependencies).find(asset=>asset.id==='ground'),assetCatalog.get('ground'));
+  }
+  for(const [version,contentHash] of [[1,publishedHash],[2,originalHash],[3,publishedHash],[4,originalHash]] as const) {
+    Object.assign(ground,{version,contentHash});
+    assert.throws(()=>resolvePresentation(map,dependencies),/asset_gap manifest\.presentationDependencies\.ground/);
+  }
 });
 
 test('共享图片准备失败时保留旧世界，重试后只在安全点激活一次', async t=>{

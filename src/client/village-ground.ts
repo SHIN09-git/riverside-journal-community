@@ -9,14 +9,14 @@ export const legacyVillageGroundKey = 'village-ground';
 export const legacyVillageGround = (region: Region, sheet: CanvasImageSource) => villageGround(region, sheet, true);
 
 const meadowInk: Record<number,number> = {
-  0x6d916e:0x72936c, 0x729475:0x789775, 0x7a9a73:0x829e74, 0x5d805f:0x5f825b,
-  0x86a274:0x8ca578, 0xa1ac79:0xa6af7f,
-  0xc39c74:0xc3a17c, 0xbc926c:0xbe9974, 0xd0aa80:0xccad87, 0xad8767:0xae916e,
-  0xb89b67:0xab956d,
+  0x57975b:0x688a62, 0x54a35c:0x769665, 0x467949:0x597951, 0x64714b:0x6e7952,
+  0x3b8356:0x547859, 0xaac37d:0xa4ad70, 0x58ae55:0x829969, 0xaaa248:0xb0a16b,
+  0xd9a273:0xc4a078, 0xdba374:0xc6a27a, 0xdda475:0xc7a37b, 0xdfa576:0xc9a47c,
+  0xb89b67:0xa89468,
 };
 const heathInk: Record<number,number> = {
-  0x6d916e:0x646f69, 0x729475:0x6c7771, 0x7a9a73:0x757f76, 0x5d805f:0x576662,
-  0x86a274:0x788374, 0xa1ac79:0x8b917c,
+  0x57975b:0x626e68, 0x54a35c:0x6f796d, 0x467949:0x56625f, 0x64714b:0x646c60,
+  0x3b8356:0x596860, 0xaac37d:0x8c9076, 0x58ae55:0x737d6f, 0xaaa248:0x8f896e,
 };
 
 function gradeGround(pixels:Pixels, palette:Record<number,number>) {
@@ -96,8 +96,8 @@ export function villageGround(region: Region, sheet: CanvasImageSource, legacy =
       const bank = coverage(px + 1, py + 1, stream) + roughness;
       const path = coverage(px + 1, py + 1, road) + roughness;
       if (bank > .46) {
-        if (bank < .54) ground.rect(px, py, 2, 2, legacy ? '#a09e64' : '#9e886c');
-        else if (bank < .64) ground.rect(px, py, 2, 2, legacy ? '#bbdac0' : '#75a8ae');
+        if (bank < .54) ground.rect(px, py, 2, 2, legacy ? '#a09e64' : '#a2855d');
+        else if (bank < .64) ground.rect(px, py, 2, 2, legacy ? '#bbdac0' : '#64b6bf');
         else if (ripples) ctx.drawImage(sheet, water * TILE + dx, 2 * TILE + dy, 2, 2, px, py, 2, 2);
         else ctx.drawImage(sheet, 0, 2 * TILE, 1, 1, px, py, 2, 2);
       } else if (path > .48) {

@@ -29,7 +29,7 @@ try {
   const result=await page.evaluate(async phaserPath=>{
     const {default:Phaser}=await import(phaserPath);
     const {AssetLoadingScene}=await import('/src/client/asset-loading.ts');
-    const {assetCatalog,presentationKey}=await import('/src/contracts/assets.ts');
+    const {assetCatalog,bindPresentation,presentationKey,resolvePresentation}=await import('/src/contracts/assets.ts');
     const {textureKey}=await import('/src/contracts/content.ts');
     const {sharedKey}=await import('/src/client/presentation.ts');
     const assets=new AssetLoadingScene();
@@ -38,21 +38,31 @@ try {
     });
     try {
       const ground=assetCatalog.get('ground'), npcs=assetCatalog.get('npcs');
-      const npcKey=presentationKey(npcs);
-      const region={id:'test/site',seed:12,grid:{width:3,height:3,terrain:['ggg','gpg','ggg'],blocked:['000','000','000']},
-        presentationTextures:{ground:presentationKey(ground),npcs:npcKey}};
+      const groundKey=presentationKey(ground), npcKey=presentationKey(npcs);
+      const map={props:[],places:[{id:'test/resident',kind:'speaker'}]};
+      const current=bindPresentation(map);
+      const pack=(id,version,contentHash)=>{
+        const dependencies={...current,assets:current.assets.map(ref=>
+          ref.id==='ground' ? {id:ref.id,version,contentHash} : ref)};
+        const presentationAssets=resolvePresentation(map,dependencies);
+        const region={id,seed:12,grid:{width:3,height:3,terrain:['ggg','gpg','ggg'],blocked:['000','000','000']},
+          presentationProfile:dependencies.profileId,
+          presentationTextures:Object.fromEntries(presentationAssets.map(asset=>[asset.id,presentationKey(asset)]))};
+        return {descriptor:{contentHash:id},region,assets:new Map(),presentationAssets};
+      };
+      const original=pack('first',1,'53d59e72da2de8dbe325f4bb7b77ae279b8e80eb0fd72ee35030233dfeb30fd3');
+      const published=pack('second',2,'005b5f1e086e357cb7e9cc74ed5e0f9eeab4ab7a516dcf4caa9a4e5e6d24478e');
       assetCatalog.set('npcs',{...npcs,version:npcs.version+1,contentHash:'b'.repeat(64)});
-      const pinned=sharedKey('npcs',region)===npcKey && sharedKey('npcs')!==npcKey;
-      const pack=id=>({descriptor:{contentHash:id},region:{...region,id},
-        assets:new Map(),presentationAssets:[ground,npcs]});
+      const pinned=sharedKey('npcs',original.region)===npcKey && sharedKey('npcs')!==npcKey &&
+        sharedKey('ground',original.region)===groundKey && sharedKey('ground',published.region)===groundKey;
       let failure;
-      try {await assets.prepare(pack('first'));}
+      try {await assets.prepare(original);}
       catch(error) {failure=error.message;}
-      const cleaned=![ground,npcs].some(asset=>game.textures.exists(presentationKey(asset)));
-      await assets.prepare(pack('first'));
-      const first=game.textures.get(npcKey);
-      await assets.prepare(pack('second'));
-      const same=first===game.textures.get(npcKey);
+      const cleaned=original.presentationAssets.every(asset=>!game.textures.exists(presentationKey(asset)));
+      await assets.prepare(original);
+      const first=game.textures.get(npcKey), restoredGround=game.textures.get(groundKey);
+      await assets.prepare(published);
+      const same=first===game.textures.get(npcKey) && restoredGround===game.textures.get(groundKey);
       game.textures.addCanvas(npcKey+'/test-slice',document.createElement('canvas'));
       assets.release('first');
       const held=game.textures.exists(npcKey+'/test-slice') && game.textures.exists(npcKey) && first===game.textures.get(npcKey) &&
@@ -67,7 +77,7 @@ try {
   assert.equal(result.same,true);
   assert.equal(result.held,true);
   assert.equal(result.released,true);
-  console.log('Phaser 实测：必需图集失败后可重试。两个地区共用纹理，先卸载的地区不影响另一区。');
+  console.log('Phaser 实测通过。v1 和 v2 地图引用共用恢复后的 v3 图集，加载失败可重试，纹理随最后一个地区释放。');
 } finally {
   await browser?.close();
   await server.close();

@@ -3,6 +3,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 assets = Path(__file__).resolve().parents[1] / 'src/client/assets/adventure'
+decor = Image.open(assets / 'Outdoor_Decor_Free.png').convert('RGBA')
 frames = Image.new('RGBA', (64, 128))
 edge, dark, wood, light = '#3c3035', '#664330', '#a96f43', '#d59b5c'
 stone, cream, iron = '#746875', '#eac383', '#9fa9a5'
@@ -14,15 +15,6 @@ def sack(draw, x, y):
     draw.polygon(outline, fill=wood, outline=edge)
     draw.line((x+3,y+5,x+2,y+10), fill=cream, width=2)
     draw.line((x+4,y+3,x+8,y+3), fill=dark)
-
-
-def wheat_stook(draw, x, y):
-    for stem, height in ((0, 6), (3, 9), (6, 7)):
-        tip = (x + stem, y + 9 - height)
-        draw.line((x + 3, y + 9, *tip), fill=dark)
-        draw.line((*tip, tip[0] + 1, tip[1] + 2), fill=cream, width=2)
-        draw.point((tip[0] + 1, tip[1]), fill='#f5d795')
-    draw.line((x + 1, y + 7, x + 5, y + 7), fill='#9e664a')
 
 
 for row in range(4):
@@ -65,7 +57,7 @@ for row in range(4):
             if col:
                 sack(d,3,10)
                 sack(d,14,11)
-                wheat_stook(d,13,10)
+                frame.alpha_composite(decor.crop((78,77,96,92)).resize((10,9),Image.Resampling.NEAREST),(13,10))
         else:
             d.rectangle((2,19,30,26),fill=wood,outline=edge)
             d.line((3,21,29,21),fill=light)
