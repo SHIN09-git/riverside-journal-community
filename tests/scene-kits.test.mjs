@@ -12,6 +12,7 @@ import {sceneKitVariants} from '../src/contracts/scene-authoring.ts';
 import {firstStops,white} from '../src/contracts/whitebriar.ts';
 import {restoreWorld} from '../src/runtime/packages.ts';
 import {episodePrompt,writeEpisode} from '../src/server/episode-author.mjs';
+import {applyDraftPatch,assertBoundedRevision,chapterEndPatchFromRevision,digest,episodeDiagnostic,repairablePaths} from '../src/server/generation-recovery.mjs';
 import {destinationSchema,parseDestinationDraft} from '../src/server/journey-agent.mjs';
 import {dangerTiles,localEncounters} from '../src/world/encounters.ts';
 import {authorWorld} from '../src/world/episodes.ts';
@@ -248,6 +249,55 @@ test('送信人获救后可以暂不确认邮路，主目标按失败记录，�
   assert.equal(game.catalog.locate(placeId('door')).place.fixture.state,'open');
   assert.equal(game.catalog.locate(placeId('courier')).region.id,delivered);
   assert.ok(!Object.keys(game.state.edits.evidence).some(key=>key.endsWith('/birch-post-north-route')));
+  await leave(game);
+});
+
+test('自愿离开的冲突只允许局部清除失败登记，保留选择本身和成功结尾',async t=>{
+  const {game,request,eventId}=setup();
+  request.deliveryScope='complete_scene';
+  const draft=sampleRuinedPost(request);
+  const raw={proposal:{kind:'episode',causes:[eventId],reads:[],content:draft}};
+  draft.experiencePlan.optionalExits[0].state='abandoned';
+  const base={sha256:digest(JSON.stringify(raw))};
+  let issue;
+  await assert.rejects(writeEpisode(undefined,draft,request,prefix),error=>{
+    issue=episodeDiagnostic(error,raw);
+    return issue?.code==='voluntary_exit_failure_conflict';
+  });
+  assert.equal(issue.pointer,'/proposal/content/episode/playContract/chapterEnds/1');
+  assert.match(issue.message,/compare-letter\/1.*remove/);
+  const paths=repairablePaths([issue],raw);
+  assert.deepEqual(paths,[issue.pointer]);
+  const operation={op:'remove',path:issue.pointer,oldValue:issue.oldValue};
+  const patch={baseDraftHash:base.sha256,operations:[operation]};
+  const revised=applyDraftPatch(base,raw,patch,paths,[issue]);
+  const expected=structuredClone(raw);
+  expected.proposal.content.episode.playContract.chapterEnds.pop();
+  assert.deepEqual(revised,expected);
+  assert.equal(draft.episode.playContract.chapterEnds[1].state,'failed');
+  assert.deepEqual(chapterEndPatchFromRevision(base,raw,revised).patch,patch);
+  const altered=structuredClone(revised);
+  altered.proposal.content.episode.moments[0].choices[0].pay={item:'gold',amount:1};
+  assert.equal(chapterEndPatchFromRevision(base,raw,altered),undefined);
+  assert.throws(()=>assertBoundedRevision(raw,altered));
+  assert.throws(()=>applyDraftPatch(base,raw,patch,paths,[]));
+  assert.throws(()=>applyDraftPatch(base,raw,{...patch,operations:[{...operation,oldValue:{}}]},paths,[issue]));
+
+  const actualFailure=structuredClone(raw);
+  actualFailure.proposal.content.experiencePlan.optionalExits[0].state='failed';
+  assert.deepEqual(repairablePaths([issue],actualFailure),[]);
+  assert.throws(()=>applyDraftPatch(base,actualFailure,patch,paths,[issue]));
+  assert.equal(chapterEndPatchFromRevision(base,actualFailure,revised),undefined);
+  const hasNextGoal=structuredClone(raw);
+  const endings=hasNextGoal.proposal.content.episode.playContract.chapterEnds;
+  endings[1].nextGoals=structuredClone(endings[0].nextGoals);
+  assert.deepEqual(repairablePaths([issue],hasNextGoal),[]);
+
+  const {pack}=await compile(t,request,revised.proposal.content);
+  await enter(game,pack);
+  await choose(game,'intro');await choose(game,'stone');await choose(game,'witness');await choose(game,'choose-method',1);
+  await crossSideBridge(game);await choose(game,'release');await choose(game,'testimony');await choose(game,'compare-letter',1);
+  assert.equal(game.state.chapters.at(-1).result,undefined);
   await leave(game);
 });
 

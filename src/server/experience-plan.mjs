@@ -1,4 +1,4 @@
-import {choiceChanges} from '../contracts/episode.ts';
+import {choiceChanges,EpisodeCheckError} from '../contracts/episode.ts';
 import {experienceTarget} from '../contracts/scene-authoring.ts';
 
 const key=({nodeId,choiceIndex})=>nodeId+'/'+choiceIndex;
@@ -25,7 +25,8 @@ export function checkExperiencePlan(episode,plan,scope,world) {
   const nodes=new Map(episode.moments.map(node=>[node.id,node]));
   const start=episode.moments[0].id;
   const near=(step)=>nodes.get(step.nodeId)?.choices[step.choiceIndex];
-  const ends=new Map((episode.playContract?.chapterEnds ?? []).map(end=>[key(end),end.state ?? 'completed']));
+  const chapterEnds=episode.playContract?.chapterEnds ?? [];
+  const ends=new Map(chapterEnds.map(end=>[key(end),end.state ?? 'completed']));
   const lead=plan.earlyLead;
   if(lead) {
     const node=nodes.get(lead.after.nodeId),first=nodes.get(start);
@@ -45,8 +46,11 @@ export function checkExperiencePlan(episode,plan,scope,world) {
   const exits=new Map();
   for(const exit of plan.optionalExits) {
     const id=key(exit),choice=near(exit),ending=ends.get(id);
-    if(exits.has(id) || !choice || choice.next || ending==='completed' || (exit.state==='failed')!==(ending==='failed'))
+    if(exits.has(id) || !choice || choice.next || ending==='completed' || exit.state==='failed' && ending!=='failed')
       throw Error('自愿退出或失败须指向彼此不同的非成功结尾：'+id+'。');
+    if(exit.state!=='failed' && ending==='failed')
+      throw new EpisodeCheckError('自愿离开 '+id+' 同时被登记为章节失败。','voluntary_exit_failure_conflict',
+        ['episode','playContract','chapterEnds',chapterEnds.findLastIndex(end=>matches(exit,end))]);
     exits.set(id,exit.state);
   }
   if(plan.routes.filter(r=>r.kind==='main').length!==1 || new Set(plan.routes.map(r=>r.id)).size!==plan.routes.length)

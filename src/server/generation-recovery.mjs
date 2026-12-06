@@ -7,6 +7,7 @@ import {assetCatalog, assetVersions} from '../contracts/assets.ts';
 import {canonical} from '../contracts/content.ts';
 import {EpisodeCheckError, sceneEpisodeDraft, episodeSchema, momentTargetReferences} from '../contracts/episode.ts';
 import {ChapterEndBindingError, PromiseBindingError, chapterEndLocation, chapterEndTargets, playContract} from '../contracts/play-contract.ts';
+import {completeScenePlan} from '../contracts/scene-authoring.ts';
 import {replaceSnapshot} from './local.mjs';
 
 export const draftSchemaVersion = 'riverside-author-draft-v1';
@@ -14,7 +15,7 @@ export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 export const hashJSON = value => digest(canonical(JSON.parse(JSON.stringify(value))));
 
 const validationFiles = ['../contracts/episode.ts','../contracts/episode-work.ts','../contracts/play-contract.ts',
-  '../contracts/content.ts','../contracts/assets.ts','./destination.mjs','./episode-author.mjs','./gameplay.mjs',
+  '../contracts/content.ts','../contracts/assets.ts','./destination.mjs','./episode-author.mjs','./experience-plan.mjs','./gameplay.mjs',
   './mechanic-author.mjs','./packages.mjs','./rule-compiler.mjs','./verify-mechanic.mjs','./story-review.mjs',
   './player-text.mjs','./generation-recovery.mjs'];
 const validatorVersion = hashJSON(validationFiles.map(name => digest(readFileSync(new URL(name, import.meta.url)))));
@@ -285,6 +286,7 @@ export function episodeDiagnostic(error, raw) {
   if (!(error instanceof EpisodeCheckError || error instanceof PromiseBindingError || error instanceof ChapterEndBindingError) || !raw) return;
   const keys = [...draftRoot(raw),...error.draftPath], oldValue = lookup(raw,keys), pointer = jsonPointer(keys);
   if (keys.at(-1)==='next') return draftNextDiagnostics(raw).find(issue=>issue.pointer===pointer);
+  if (error.code==='voluntary_exit_failure_conflict') return voluntaryExitFailureDiagnostic(raw,keys,error.message);
   if (error instanceof ChapterEndBindingError) {
     const candidates=chapterEndScope(raw,keys);
     const message=error.message+(candidates.length?' 只提交结尾定位，保留原结果与下一目标。value 是 [{"nodeId":"节点 ID","choiceIndex":0}] 这样的数组。':
@@ -355,17 +357,53 @@ function cycleDiagnostics(raw) {
 const linkDiagnostics = (raw,errors) => [...draftNextDiagnostics(raw),
   ...(errors.some(issue=>issue.code==='cyclic_next') ? cycleDiagnostics(raw) : [])];
 const sameLocation = (a,b) => a.nodeId===b.nodeId && a.choiceIndex===b.choiceIndex;
+const chapterEndsPath = raw => [...draftRoot(raw),'episode','playContract','chapterEnds'];
+function chapterEndIndex(raw,keys) {
+  const path=chapterEndsPath(raw);
+  if (keys.length===path.length+1 && path.every((key,index)=>keys[index]===key) && /^[0-3]$/u.test(keys.at(-1)))
+    return Number(keys.at(-1));
+}
+
 function chapterEndScope(raw,keys) {
-  const rest=keys.slice(draftRoot(raw).length);
-  if (rest.length!==4 || rest[0]!=='episode' || rest[1]!=='playContract' || rest[2]!=='chapterEnds' || !/^[0-3]$/u.test(rest[3])) return [];
+  const index=chapterEndIndex(raw,keys);
+  if (index===undefined) return [];
   const episode=readEpisode(raw);
-  return episode ? chapterEndTargets(episode,Number(rest[3])) : [];
+  return episode ? chapterEndTargets(episode,index) : [];
+}
+
+function removableVoluntaryFailure(raw,keys) {
+  const index=chapterEndIndex(raw,keys);
+  if (index===undefined) return false;
+  const episode=readEpisode(raw), ends=episode?.playContract?.chapterEnds, end=ends?.[index];
+  if (end?.state!=='failed' || end.nextGoals?.length || ends.filter(other=>sameLocation(other,end)).length!==1) return false;
+  const node=episode.moments.find(node=>node.id===end.nodeId);
+  if (node?.on!=='choice' || node.choices[end.choiceIndex]?.next!==null) return false;
+  const plan=completeScenePlan.safeParse(lookup(raw,[...draftRoot(raw),'experiencePlan'])).data;
+  const exits=plan?.optionalExits.filter(exit=>sameLocation(exit,end));
+  return exits?.length===1 && exits[0].state!=='failed';
+}
+
+function voluntaryExitFailureDiagnostic(raw,keys,message='自愿离开同时被登记为章节失败。') {
+  const oldValue=lookup(raw,keys), mayRemove=removableVoluntaryFailure(raw,keys);
+  return {code:'voluntary_exit_failure_conflict',pointer:jsonPointer(keys),oldValue,received:summarizeValue(oldValue),
+    message:message+(mayRemove?' 保留现场的离开选项。用 remove 删除这条失败登记，并把整条登记填入 oldValue。':''),
+    ...(mayRemove && {repair:{operations:['remove']}})};
 }
 
 export function chapterEndPatchFromRevision(base,raw,revised) {
   const original=readEpisode(raw), replacement=readEpisode(revised);
   if (!original || !replacement) return;
   const ends=original.playContract?.chapterEnds ?? [];
+  const revisedEnds=replacement.playContract?.chapterEnds;
+  if (revisedEnds?.length===ends.length-1) {
+    const removed=ends.findIndex((end,index)=>!revisedEnds[index] || !sameLocation(end,revisedEnds[index]));
+    const issue=voluntaryExitFailureDiagnostic(raw,[...chapterEndsPath(raw),removed]);
+    if (issue.repair) {
+      const patch={baseDraftHash:base.sha256,operations:[{op:'remove',path:issue.pointer,oldValue:issue.oldValue}]};
+      const paths=[issue.pointer], errors=[issue];
+      if (canonical(applyDraftPatch(base,raw,patch,paths,errors))===canonical(revised)) return {patch,paths,errors};
+    }
+  }
   const unbound=ends.flatMap((end,index)=>{
     const node=original.moments.find(node=>node.id===end.nodeId), choice=node?.choices[end.choiceIndex];
     return !choice || choice.next || node.on==='enter'?[{end,index,choice}]:[];
@@ -425,7 +463,9 @@ export function repairablePaths(errors, raw) {
       continue;
     }
     if (keys.includes('chapterEnds')) {
-      if (code==='chapter_end_binding' && repair?.chapterEndTargets?.length && chapterEndScope(raw,keys).length) result.add(pointer);
+      if (code==='chapter_end_binding' && repair?.chapterEndTargets?.length && chapterEndScope(raw,keys).length ||
+          code==='voluntary_exit_failure_conflict' && repair?.operations?.includes('remove') && removableVoluntaryFailure(raw,keys))
+        result.add(pointer);
       continue;
     }
     if (repair) { result.add(pointer); continue; }
@@ -568,8 +608,15 @@ export function applyDraftPatch(base, raw, patch, allowedPaths, diagnostics = []
         !scope?.candidateReferences?.length || oldValue===undefined || canonical(oldValue)!==canonical(issue.oldValue)))
       throw patchError(path,'只能单独替换已核对的无效行动索引。');
     if (keys.includes('chapterEnds')) {
-      const candidates=chapterEndScope(raw,keys), selected=z.array(chapterEndLocation).min(1).max(4).safeParse(value);
       const index=Number(keys.at(-1)), end=lookup(raw,keys);
+      if (issue?.code==='voluntary_exit_failure_conflict') {
+        if (operations.length!==1 || op!=='remove' || value!==undefined || !scope?.operations?.includes('remove') ||
+            !removableVoluntaryFailure(raw,keys) || oldValue===undefined || canonical(oldValue)!==canonical(end))
+          throw patchError(path,'只能删除自愿离开选项上冲突的失败登记。');
+        lookup(revised,keys.slice(0,-1)).splice(index,1);
+        continue;
+      }
+      const candidates=chapterEndScope(raw,keys), selected=z.array(chapterEndLocation).min(1).max(4).safeParse(value);
       if (operations.length!==1 || op!=='replace' || issue?.code!=='chapter_end_binding' || !candidates.length ||
           !selected.success || oldValue===undefined || canonical(oldValue)!==canonical(end) ||
           selected.data.some((location,i)=>selected.data.slice(0,i).some(prior=>sameLocation(prior,location)) ||
@@ -616,13 +663,40 @@ export function applyDraftPatch(base, raw, patch, allowedPaths, diagnostics = []
   return revised;
 }
 
-// The only automatic rename is a misplaced moment key. Validate the entire exact
-// output shape and resolve the same target before submitting the merged candidate.
-export function momentTargetPatch(base, raw, shape, world) {
-  const wrapped = !!raw?.proposal;
-  const content = wrapped ? raw.proposal.content : raw;
-  const episode = content?.episode;
-  if (!Array.isArray(episode?.moments) || shape.safeParse(raw).success) return;
+function localTargetOperations(episode, world, momentsPath) {
+  const site = episode.site;
+  if (!world || !Array.isArray(site?.people)) return [];
+  const targets = new Set(momentTargetReferences('choice',site,{}).map(ref=>ref.value));
+  const unavailable = new Set(['site','scene','return',world.region]);
+  // A bare ID shared with an existing place or another scene entity is ambiguous.
+  for (const place of world.places ?? []) unavailable.add(place.id.split('/').at(-1));
+  for (const group of [world.areas,world.work,world.workAfterOpening,site.encounters])
+    if (Array.isArray(group)) for (const entry of group) unavailable.add(entry?.id);
+  const declared = new Set();
+  for (const person of site.people) {
+    const id = person?.id;
+    if (declared.has(id)) unavailable.add(id);
+    declared.add(id);
+  }
+  for (const moment of episode.moments)
+    if (Array.isArray(moment?.choices)) for (const choice of moment.choices) unavailable.add(choice?.visitor?.id);
+
+  const operations = [];
+  function add(oldValue, keys) {
+    if (typeof oldValue !== 'string' || oldValue.includes('/') || unavailable.has(oldValue)) return;
+    const value = 'local/'+oldValue;
+    if (targets.has(value)) operations.push({op:'replace',path:jsonPointer(keys),oldValue,value});
+  }
+  for (const [index,moment] of episode.moments.entries()) {
+    const keys = [...momentsPath,index];
+    if (moment?.on === 'choice') add(moment.at,[...keys,'at']);
+    if (Array.isArray(moment?.choices)) for (const [choiceIndex,choice] of moment.choices.entries())
+      add(choice?.witness?.at,[...keys,'choices',choiceIndex,'witness','at']);
+  }
+  return operations;
+}
+
+function misplacedTargetOperations(episode, world, momentsPath) {
   const misplaced = episode.moments.map((moment,index) => ({moment,index})).filter(({moment}) =>
     moment && Object.hasOwn(moment,'site') && !Object.hasOwn(moment,'at'));
   if (misplaced.length !== 1) return;
@@ -634,13 +708,26 @@ export function momentTargetPatch(base, raw, shape, world) {
   if (!value.startsWith('local/') && value !== 'site' && !world?.places?.some(place =>
     place.id === value || place.region === value) && !world?.areas?.some(area => area.id === value) &&
     ![...(world?.work ?? []),...(world?.workAfterOpening ?? [])].some(work => work.id === value)) return;
-  const keys = [...(wrapped ? ['proposal','content'] : []),'episode','moments',index];
-  const paths = [jsonPointer([...keys,'site']),jsonPointer([...keys,'at'])];
-  const patch = {baseDraftHash:base.sha256,operations:[
-    {op:'remove',path:paths[0],oldValue:value},{op:'add',path:paths[1],value}
-  ]};
+  const keys = [...momentsPath,index];
+  return [{op:'remove',path:jsonPointer([...keys,'site']),oldValue:value},
+    {op:'add',path:jsonPointer([...keys,'at']),value}];
+}
+
+// Normalize known location syntax through the existing archived draft and patch.
+// The merged candidate still goes through the regular episode and story checks.
+export function momentTargetPatch(base, raw, shape, world) {
+  if (raw?.proposal && raw.proposal.kind !== 'episode') return;
+  const root = draftRoot(raw), episode = lookup(raw,[...root,'episode']);
+  if (!Array.isArray(episode?.moments) || shape.safeParse(raw).success) return;
+  const momentsPath = [...root,'episode','moments'];
+  const prefixOps = localTargetOperations(episode,world,momentsPath);
+  const operations = prefixOps.length ? prefixOps : misplacedTargetOperations(episode,world,momentsPath);
+  if (!operations) return;
+  const patch = {baseDraftHash:base.sha256,operations};
+  if (!draftPatchSchema.safeParse(patch).success) return;
+  const paths = operations.map(op=>op.path);
   const merged = applyDraftPatch(base, raw, patch, paths);
-  if (!shape.safeParse(merged).success) return;
+  if (!shape.safeParse(merged).success || prefixOps.length && draftNextDiagnostics(merged).length) return;
   return {patch, merged, paths};
 }
 

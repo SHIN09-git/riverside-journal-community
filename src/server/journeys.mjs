@@ -12,7 +12,7 @@ import { writeEpisode,knownEpisodeFacts,legacyOpeningPassageFailure,normalizeOpe
 import {assertPlayerText,collectPlayerText,playerTextIssues} from './player-text.mjs';
 import {generationFailure} from '../contracts/generation-feedback.ts';
 import {changedPremise} from '../contracts/candidate.ts';
-import {languageRepairPaths,assertTextRevision,assertReviewedStoryRevision,reviewedStoryCopyPaths,
+import {languageRepairPaths,assertTextRevision,assertReviewedStoryRevision,reviewedStoryCopyPaths,reviewedStoryCopyPatch,
   openingGateReviewConflict,openingGateReviewVersion,readStoryCandidate} from './story-review.mjs';
 import { requestsSluice, writeMechanic } from './mechanic-author.mjs';
 import { worldContext } from '../contracts/episode.ts';
@@ -214,7 +214,7 @@ function savedDraft(checkpoint) {
 
 function canResume(j) {
   return j.production && !controlInvalidates(j) && resumable.has(j.stage) && !['requested','unknown'].includes(j.production.stop?.state) &&
-    (j.production.checkpoint.recoveredOutput || savedDraft(j.production.checkpoint) || canAuthor(j)) &&
+    (j.production.checkpoint.recoveredOutput || savedDraft(j.production.checkpoint) || savedExitRevision(j) || canAuthor(j) || spareRepairAllowance(j)) &&
     (productionLeft(j.production.budget) > 0 || !j.production.budget.extensions.length);
 }
 
@@ -521,6 +521,10 @@ export function directorFor(t, subjectEventId) {
     enabled,
     instanceId,
     pendingSubjectEventId: pending ? subjectEventId : undefined,
+    waitingForAuthorEventId: request && [...controllers.keys()].some(id=>{
+      const other=jobsById.get(id);
+      return other && key(other.request.target)!==key(target);
+    }) ? request.triggerEventId : undefined,
     continuationNotice:diagnostics.notice,
     pendingResponses:diagnostics.pending,
     upcomingPlan:upcomingStatus(branch),
@@ -1225,7 +1229,7 @@ async function enqueue(request, buildId) {
   const id = randomUUID(), kind = plannedBudget(request), previous = priorRun(request);
   const p = previous?.production;
   if (p?.stop?.state==='unknown' || p?.stop?.state==='requested') return summary(previous);
-  const continuation = !!request.continuationOfJobId && !!p;
+  const continuation = !!p && request.continuationOfJobId===previous.id && request.retryOfJobId!==previous.id;
   const profile = p?.budget.profile ?? request.profile ?? 'standard';
   const plannedUnits = request.journey && profile === 'large' ? 2 : 1;
   const budget = p ? continuation ? nextUnitBudget(p.budget) : structuredClone(budgetSnapshot(p.budget)) :
@@ -1351,17 +1355,38 @@ function restoreRemoteCheckpoint(j) {
     submissionState:p.checkpoint.providerTurnId?'confirmed':'possibly_submitted',status:'unknown'};
 }
 
-function beginProviderTurn(j, token, phase) {
-  const p = j.production;
-  const measurement = j.attempts.find(attempt=>attempt.token===token);
+function issuedProviderCalls(j, currentToken) {
   const calls = attempt => {
     if (attempt.providerCalls) return attempt.providerCalls.length;
     const authored = !['revalidate','local_basis'].includes(attempt.kind) && Boolean(attempt.sessionId ?? attempt.artifact ?? attempt.patch);
-    const reviewed = attempt.token!==token && Boolean(attempt.storyReview?.started);
+    const reviewed = attempt.token!==currentToken && Boolean(attempt.storyReview?.started);
     return Number(authored)+Number(reviewed);
   };
-  const issued = productionLineage(j).flatMap(job=>job.attempts).reduce((sum,attempt)=>sum+calls(attempt),0);
-  const limit = p.attemptPolicy.providerCalls ?? p.attemptPolicy.total*2;
+  return productionLineage(j).flatMap(job=>job.attempts).reduce((sum,attempt)=>sum+calls(attempt),0);
+}
+
+function providerCallLimit(j) {
+  const {attemptPolicy,budget}=j.production;
+  return attemptPolicy?.providerCalls ?? (attemptPolicy?.total ?? (j.request.attemptAllowance ?? 2)*budget.plannedUnits)*2;
+}
+
+async function beginProviderTurn(j, token, phase, signal) {
+  const p = j.production;
+  const measurement = j.attempts.find(attempt=>attempt.token===token);
+  if (j.source!=='mock') {
+    const usage=authorUsage(j.request.target);
+    await usage.ready;
+    signal.throwIfAborted();
+    const needsReview=phase==='repairing' && p.checkpoint.pendingRepair?.reviewAttemptId;
+    if (usage.snapshot(needsReview?2:1).exhausted)
+      throw Object.assign(Error('本次旅程的创作额度已用完。'),{budgetExhausted:true});
+  }
+  const issued = issuedProviderCalls(j,token);
+  // Only a player retry can reserve an additional call to verify the bounded copy patch.
+  const copyReview = phase==='reviewing' && productionLineage(j).some(job=>job.attempts.some(attempt=>
+    attempt.repairAllowance==='review_copy_retry' && (attempt===measurement || attempt.artifact?.sha256 &&
+      attempt.artifact.sha256===p.checkpoint.artifact?.sha256)));
+  const limit = providerCallLimit(j)+Number(copyReview);
   if (issued>=limit) throw Object.assign(Error('这份草稿已用完原请求的作者调用次数。'),{budgetExhausted:true});
   (measurement.providerCalls ??= []).push({phase,at:clock.now()});
   p.activeTurn = phase;
@@ -1757,19 +1782,34 @@ async function validateReplanDraft(j, pending, base, revised, signal) {
   return draft;
 }
 
-function storedReviewIssues(j,pending,base) {
+function storedReviewAttempt(j,pending,base) {
   if(j.source==='mock' || pending.baseDraftHash!==base.sha256 || !pending.errors?.length) return;
   for(const job of productionLineage(j)) {
     const attempt=job.attempts.findLast(attempt=>{
       const checked=attempt.storyReview, issues=checked?.issues;
-      return attempt.artifact?.sha256===base.sha256 && checked?.ended && issues?.length===pending.errors.length &&
+      return (checked?.draftHash ?? attempt.artifact?.sha256)===base.sha256 && checked?.ended && issues?.length===pending.errors.length &&
         issues.every(({kind,path,fix},i)=>{
           const error=pending.errors[i];
           return kind===error.code && (path ?? '')===error.pointer && fix===error.message;
         });
     });
-    if(attempt) return attempt.storyReview.issues;
+    if(attempt) return attempt;
   }
+}
+
+function reviewCopyPatch(j,base,raw,attempt) {
+  if (!attempt?.patch || attempt.artifact?.kind!=='merged' || attempt.artifact.sha256!==base.sha256) return;
+  const firstReview = productionLineage(j).reverse().filter(job=>job.production.unitId===j.production.unitId)
+    .flatMap(job=>job.attempts).find(attempt=>attempt.storyReview?.ended);
+  if (attempt===firstReview) return reviewedStoryCopyPatch(raw,attempt.storyReview.issues);
+}
+
+function selectReviewCopyRepair(j,base,raw,attempt,report) {
+  const copy = reviewCopyPatch(j,base,raw,attempt);
+  if (!copy) return false;
+  j.production.checkpoint.pendingRepair={kind:'patch',baseDraftHash:base.sha256,reviewAttemptId:attempt.token,
+    paths:copy.paths,errors:copy.errors,report};
+  return true;
 }
 
 async function validateDraftShape(j, measurement, signal, artifact, shape, parsed) {
@@ -1854,11 +1894,25 @@ async function acceptBasisRepair(j, measurement, signal, shape, pending, base, p
   return draft;
 }
 
-async function acquireDraft(j, dir, measurement, signal, valid, shape, useSaved) {
+async function acquireDraft(j, dir, measurement, signal, valid, shape, useSaved, exitRevision) {
   const checkpoint = j.production.checkpoint;
   const retained = checkpoint.recoveredOutput, recovered = retained && retained.phase!=='reviewing' && retained.phase!=='review' ? retained : null;
   const pending = checkpoint.pendingRepair;
   const saved = savedDraft(checkpoint);
+  if (exitRevision && !retained) {
+    const base = checkpoint.artifact, raw = JSON.parse(await loadArtifact(j,base));
+    const archived = await loadArtifact(j,exitRevision).then(parseJSON,()=>({valid:false}));
+    const local = archived.valid && chapterEndPatchFromRevision(base,raw,archived.value);
+    if (local?.errors[0]?.code==='voluntary_exit_failure_conflict' &&
+        !draftDiagnostics(shape,archived.value,j.request.activity?.world).length) {
+      signal.throwIfAborted();
+      checkpoint.pendingRepair={kind:'patch',baseDraftHash:base.sha256,paths:local.paths,errors:local.errors,report:local.errors[0].message};
+      await captureArtifact(j,measurement,signal,{kind:'patch',text:JSON.stringify(local.patch,null,2),complete:true});
+      await productionEvent(j,'local_repair',{allowedPatchPaths:local.paths,baseArtifactHash:base.sha256,reusedArtifactHash:exitRevision.sha256});
+      return mergedDraft(j,measurement,signal,base,archived.value,true);
+    }
+    if (!saved) throw Error('已保存的修稿超出原稿允许的改动范围。');
+  }
   if (useSaved && saved && !recovered) {
     if (pending?.kind==='design_replan') {
       measurement.artifact = saved;
@@ -1897,15 +1951,24 @@ async function acquireDraft(j, dir, measurement, signal, valid, shape, useSaved)
   if (!raw && partial && partial.outputKind !== 'patch') inputs.partial = await loadArtifact(j,partial);
   let textRepair;
   if (pending?.kind === 'text' && base) textRepair = {draft:normalizeDraft(j,raw,base),paths:pending.paths};
+  let reviewCopy;
+  if (pending?.reviewAttemptId) {
+    const reviewed = productionLineage(j).flatMap(job=>job.attempts).find(attempt=>attempt.token===pending.reviewAttemptId);
+    reviewCopy = reviewCopyPatch(j,base,raw,reviewed);
+    if (!reviewCopy || hashJSON(reviewCopy.errors)!==hashJSON(pending.errors) || hashJSON(reviewCopy.paths)!==hashJSON(pending.paths))
+      throw Error('保存的审读意见与原稿不符。');
+  }
   const fixtureCopy = pending?.kind==='patch' && pending.errors.length && pending.errors.every(issue=>issue.code==='fixture_copy_conflict');
-  const repair = base && {schemaVersion:draftSchemaVersion,baseDraftHash:base.sha256,...(!fixtureCopy && {draft:raw}),
+  const repair = base && {schemaVersion:draftSchemaVersion,baseDraftHash:base.sha256,...(!fixtureCopy && !reviewCopy && {draft:raw}),
     errors:pending.errors,allowedPatchPaths:pending.paths ?? [],preservedFactsHash:checkpoint.dependencies?.factsHash,
     dependencies:checkpoint.dependencies,
-    remainingProductionMs:productionLeft(j.production.budget),outputMode:'patch'};
+    remainingProductionMs:productionLeft(j.production.budget),outputMode:'patch',
+    ...(reviewCopy && {requiredPatchPaths:reviewCopy.errors.map(issue=>issue.pointer),
+      relatedText:reviewCopy.related.map(({pointer,oldValue})=>({pointer,oldValue}))})};
   if (pending?.kind === 'patch' && repair) inputs.repair = repair;
   let reviewIssues;
   if (pending?.kind === 'full' && repair) {
-    reviewIssues=storedReviewIssues(j,pending,base);
+    reviewIssues=storedReviewAttempt(j,pending,base)?.storyReview.issues;
     const copyPaths=reviewedStoryCopyPaths(raw,reviewIssues);
     inputs.fullRevision = {...repair,outputMode:'bounded_full_revision',scopeReason:pending.report,
       ...(copyPaths && {reviewedCopyPaths:copyPaths})};
@@ -1924,9 +1987,10 @@ async function acquireDraft(j, dir, measurement, signal, valid, shape, useSaved)
   signal.throwIfAborted();
   let result;
   try {
-    if (!recovered) await beginProviderTurn(j,measurement.token,phase);
+    if (!recovered) await beginProviderTurn(j,measurement.token,phase,signal);
     signal.throwIfAborted();
-    const work = author.generateDestination(dir,j.request,signal,pending?.report,
+    const feedback = reviewCopy ? pending.report+' 逐处替换已指出的原文。其他可改文字只用于同步修正同一个说法。' : pending?.report;
+    const work = author.generateDestination(dir,j.request,signal,feedback,
       stats => authorProgress(j,measurement,valid,stats,phase),textRepair,inputs);
     void work.then(() => {
       if (signal.aborted && !measurement.lateArtifact) {
@@ -1973,8 +2037,12 @@ async function acquireDraft(j, dir, measurement, signal, valid, shape, useSaved)
       await captureArtifact(j,measurement,signal,{kind:'patch',text:JSON.stringify(result),complete:true,parentHash:base.sha256});
     if (checkpoint.artifact !== base) throw Error('修稿对应的原稿已更新。');
     if (pending.basisGrant) return acceptBasisRepair(j,measurement,signal,shape,pending,base,result);
-    const revised = applyDraftPatch(base,raw,result,pending.paths,pending.errors,
+    const errorsForPatch=reviewCopy ? [...reviewCopy.errors,...reviewCopy.related] : pending.errors;
+    const revised = applyDraftPatch(base,raw,result,pending.paths,errorsForPatch,
       j.request.activity?.world?knownEpisodeFacts(j.request):[]);
+    const omitted=reviewCopy?.errors.find(issue=>!result.operations.some(operation=>
+      operation.path===issue.pointer && operation.value!==operation.oldValue));
+    if (omitted) throw Object.assign(Error('审读补丁须替换指出的每一处原文。'),{pointer:omitted.pointer});
     const errors = draftDiagnostics(shape,revised,j.request.activity?.world);
     if (errors.length) {
       const rejected = await captureArtifact(j,measurement,signal,{kind:'merged',text:JSON.stringify(revised,null,2),
@@ -2070,7 +2138,7 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
     const paths=languageRepairPaths(fields,issues);
     const errors=issues.map(({path,quote,fix})=>({code:'language',pointer:path,message:'「'+quote+'」。'+fix}));
     const report=errors.map(issue=>issue.pointer+' '+issue.message).join(' ').slice(0,2400);
-    checkpoint.pendingRepair={kind:paths?'text':'full',paths,errors,report};
+    checkpoint.pendingRepair={kind:paths?'text':'full',baseDraftHash:draftHash,paths,errors,report};
     await validationRecord(j,measurement,errors);
     throw Object.assign(Error(report),{draftDiagnosed:true});
   });
@@ -2092,7 +2160,7 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
   await productionEvent(j,'milestone',{id:'structure',artifactHash:contentHash});
   if (j.source!=='mock' && draft.episode && !draft._mechanic) {
     const openingGate=openingGateEvidence(branch,j.request,draft);
-    const reading = measurement.storyReview = {started:clock.now(),...(openingGate && {openingGate})};
+    const reading = measurement.storyReview = {started:clock.now(),draftHash,...(openingGate && {openingGate})};
     j.production.status = 'reviewing';
     await productionEvent(j,'reading_story');
     const recovered = ['reviewing','review'].includes(checkpoint.recoveredOutput?.phase) ? checkpoint.recoveredOutput : null;
@@ -2106,7 +2174,7 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
     }
     let issues;
     try {
-      if (!recovered) await beginProviderTurn(j,measurement.token,'reviewing');
+      if (!recovered) await beginProviderTurn(j,measurement.token,'reviewing',signal);
       signal.throwIfAborted();
       const storyDraft=j.play?.openingPassage ? {...draft,episode:normalizeOpeningKitPassage(draft.episode,j.play.openingPassage)} : draft;
       issues = await abortable(signal,readStoryCandidate(authors,dir,j.request,storyDraft,signal,stats=>{
@@ -2148,8 +2216,8 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
       const languageReport = paths && '这次仅修正文案，允许更改的字段为 '+paths.join('、')+'。保持其他字段、选项顺序和实际效果。'+reasons;
       const report = fixtureCopy?.report ?? (languageReport || reasons);
       if (replan) replan.rejected = true;
-      else if (paths || !base) checkpoint.pendingRepair = {kind:paths?'text':'full',paths,errors,report};
-      else if (!fixtureCopy) selectRepair(j,base,raw,errors,report);
+      else if (paths || !base) checkpoint.pendingRepair = {kind:paths?'text':'full',baseDraftHash:base?.sha256,paths,errors,report};
+      else if (!fixtureCopy && !selectReviewCopyRepair(j,base,raw,measurement,report)) selectRepair(j,base,raw,errors,report);
       await validationRecord(j,measurement,errors,replan ? {designReplanRejected:true,checkedArtifactHash:measurement.artifact?.sha256} : {});
       const error = Error(report);
       error.draftDiagnosed = true;
@@ -2180,6 +2248,21 @@ function ensureCurrent(j, branch) {
   j.error = reason;
   j.times.superseded = clock.now();
   throw Error(reason);
+}
+
+function retainDraftInputs(j,branch) {
+  const p=j.production, artifact=p.checkpoint.artifact, source=artifact && jobsById.get(artifact.jobId);
+  const original=source?.request, request=j.request;
+  if (!original?.activity || !request.activity || !failedRetry(j) || source.production?.requestId!==p.requestId ||
+      source.production.unitId!==p.unitId || original.triggerEventId!==request.triggerEventId) return;
+  const {clues,evidence,causalEvents,trigger}=original.activity;
+  const visible=eventId=>!!eventFor(branch,eventId);
+  if (clues.some(clue=>clue.eventId && !visible(clue.eventId))) throw Error('原稿引用的行动不在当前存档中。');
+  Object.assign(request.activity,{clues,evidence,causalEvents:causalEvents?.filter(event=>visible(event.eventId)),trigger});
+  request.causeEventIds=original.causeEventIds?.filter(visible);
+  request.relatedHistory=original.relatedHistory?.filter(event=>visible(event.id));
+  request.recentPlay=original.recentPlay;
+  request.experiences=original.experiences;
 }
 
 async function prepareRun(j, branch, signal) {
@@ -2219,6 +2302,7 @@ async function prepareRun(j, branch, signal) {
   if (branch && j.request.planningFacts && j.resumeSaved && !j.request.upcoming) {
     await branch.waitForCurrent(signal);
     ensureCurrent(j,branch);
+    retainDraftInputs(j,branch);
     delete j.candidate;
     const latest = branch.latest;
     j.request.snapshotStateRevision = latest.snapshotStateRevision;
@@ -2254,11 +2338,19 @@ async function prepareRun(j, branch, signal) {
     await productionEvent(j,'recovered_output_archived',{artifactHash:recovered.sha256,reason:'changed_dependencies'});
   }
   const base = p.checkpoint.artifact;
-  if (!reopened && previousRepair?.kind==='full' && base?.sha256 && previousRepair.baseDraftHash===base.sha256 && !p.checkpoint.recoveredOutput) {
-    const reviewed = productionLineage(j).flatMap(job=>job.attempts).findLast(attempt=>
+  if (!reopened && (previousRepair?.kind==='full' || previousRepair?.reviewAttemptId) && base?.sha256 &&
+      previousRepair.baseDraftHash===base.sha256 && !p.checkpoint.recoveredOutput) {
+    const attempts = productionLineage(j).flatMap(job=>job.attempts);
+    const reviewed = previousRepair.reviewAttemptId ? attempts.find(attempt=>attempt.token===previousRepair.reviewAttemptId) :
+      storedReviewAttempt(j,previousRepair,base);
+    const fixtureReview = !previousRepair.reviewAttemptId && attempts.findLast(attempt=>
       attempt.artifact?.sha256===base.sha256 && attempt.storyReview?.issues?.length);
-    if (reviewed && selectFixtureCopyRepair(j,base,JSON.parse(await loadArtifact(j,base)),reviewed.storyReview.issues))
+    if (fixtureReview && selectFixtureCopyRepair(j,base,JSON.parse(await loadArtifact(j,base)),fixtureReview.storyReview.issues))
       await productionEvent(j,'repair_selected',{mode:'patch',baseArtifactHash:base.sha256});
+    else if (reviewed) {
+      const raw = JSON.parse(await loadArtifact(j,base));
+      if (shape.safeParse(raw).success) selectReviewCopyRepair(j,base,raw,reviewed,previousRepair.report);
+    }
   }
   markMilestone(j,'scope',hashJSON(p.scope));
   await productionEvent(j,'milestone',{id:'scope',changed});
@@ -2357,6 +2449,46 @@ function canAuthor(j) {
   return !p.checkpoint.pendingRepair.rejected && replans<(p.attemptPolicy?.designReplans ?? 1)+Number(!!promiseRetryUnitId);
 }
 
+function failedRetry(j) {
+  const p=j.production, request=j.request, previous=jobsById.get(request.retryOfJobId);
+  if (previous?.stage==='failed' && previous.production?.unitId===p.unitId &&
+      (request.intentRevision ?? p.intentRevision)===p.intentRevision && request.triggerEventId===previous.request.triggerEventId) return previous;
+}
+
+function savedExitRevision(j) {
+  const previous=failedRetry(j), base=j.production.checkpoint.artifact, pending=previous?.production.checkpoint.pendingRepair;
+  if (!base?.complete || base.internal || pending?.kind!=='full' || pending.baseDraftHash!==base.sha256 ||
+      pending.errors?.length!==1 || pending.errors[0].code!=='gameplay' ||
+      !pending.errors[0].message.startsWith('自愿退出或失败须指向彼此不同的非成功结尾：')) return;
+  return productionLineage(j).flatMap(job=>job.attempts).find(attempt=>attempt.kind==='repair' && attempt.error &&
+    attempt.artifact?.complete && !attempt.artifact.internal && attempt.artifact.kind==='draft' &&
+    attempt.artifact.parentArtifactHash===base.sha256)?.artifact;
+}
+
+function spareRepairAllowance(j) {
+  const p = j.production, {pendingRepair:pending,artifact} = p.checkpoint, request = j.request;
+  if (p.checkpoint.openingPassageRecovery || !artifact?.complete || pending?.baseDraftHash!==artifact.sha256 ||
+      !['patch','text','full'].includes(pending.kind) || pending.basisGrant || pending.mergedArtifact) return;
+  if (knownAuthorUsage(request.target)?.exhausted) return;
+  const attempts = productionLineage(j).flatMap(job=>job.attempts);
+  if (attempts.some(attempt=>attempt.repairAllowance)) return;
+  if (request.chainRoot) {
+    const chain = [...jobsById.values()].filter(job=>job.request.target.worldId===request.target.worldId &&
+      job.request.chainRoot===request.chainRoot);
+    if (chain.reduce((sum,job)=>sum+authorAttempts(job),0)>=configuredLimit('RIVERSIDE_CHAIN_ATTEMPTS',8)) return;
+  }
+  const issued = issuedProviderCalls(j), limit = providerCallLimit(j);
+  const sameRetry = failedRetry(j);
+  if (pending.reviewAttemptId) {
+    if (issued+2<=limit) return 'review_copy';
+    if (sameRetry && issued+2===limit+1) return 'review_copy_retry';
+    return;
+  }
+  const callsNeeded = j.source!=='mock' && j.budgetKind==='content' ? 2 : 1;
+  if (sameRetry && issued+callsNeeded<=limit && attempts.some(attempt=>attempt.kind==='repair' && attempt.error &&
+        (attempt.artifact?.parentArtifactHash ?? attempt.patch?.parentArtifactHash)===artifact.sha256)) return 'player_retry';
+}
+
 async function produce(j, ctl, dir) {
   const branch = observationsFor(j.request.target), p = j.production, signal = ctl.signal;
   const shape = await prepareRun(j,branch,signal);
@@ -2366,14 +2498,19 @@ async function produce(j, ctl, dir) {
   const perUnit = j.request.attemptAllowance ?? 2;
   const total = perUnit*p.budget.plannedUnits;
   p.attemptPolicy ??= {perUnit,total,designReplans:1,providerCalls:total*2};
-  while (useSaved && (p.checkpoint.recoveredOutput || savedDraft(p.checkpoint)) || localBasisRepair(p.checkpoint.pendingRepair) || canAuthor(j)) {
+  for (;;) {
+    const exitRevision = useSaved && savedExitRevision(j);
+    const revalidate = useSaved && (p.checkpoint.recoveredOutput || savedDraft(p.checkpoint) || exitRevision);
+    const local = localBasisRepair(p.checkpoint.pendingRepair);
+    const write = !revalidate && !local && canAuthor(j);
+    const repairAllowance = !revalidate && !local && !write && spareRepairAllowance(j);
+    if (!revalidate && !local && !write && !repairAllowance) throw Error('这份草稿已用完本次允许的作者尝试。');
     signal.throwIfAborted();
     const prior = j.attempts.at(-1);
     const measurement = {number:j.attempts.length+1,token:randomUUID(),parentAttemptId:prior?.token ?? jobsById.get(j.previousJobId)?.attempts.at(-1)?.token,
       authorRuntimeRevision:activeRuntimeRevision,
-      kind:useSaved && (p.checkpoint.recoveredOutput || savedDraft(p.checkpoint))?'revalidate':
-        localBasisRepair(p.checkpoint.pendingRepair)?'local_basis':p.checkpoint.pendingRepair?.kind==='design_replan'?'design_replan':
-          p.checkpoint.pendingRepair?'repair':'author'};
+      kind:revalidate?'revalidate':local?'local_basis':p.checkpoint.pendingRepair?.kind==='design_replan'?'design_replan':
+        p.checkpoint.pendingRepair?'repair':'author',...(repairAllowance && {repairAllowance})};
     j.attempt = measurement.number;
     j.attemptToken = measurement.token;
     const valid = () => {
@@ -2384,7 +2521,7 @@ async function produce(j, ctl, dir) {
     j.stage = 'running';
     let built, draft;
     try {
-      draft = await acquireDraft(j,dir,measurement,signal,valid,shape,useSaved);
+      draft = await acquireDraft(j,dir,measurement,signal,valid,shape,useSaved,exitRevision);
       if (!valid()) throw Error('作者结果属于已结束的一次尝试。');
       j.times.generated = measurement.generated = clock.now();
       j.stage = 'validating';
@@ -2433,7 +2570,7 @@ async function produce(j, ctl, dir) {
           ...(pending?.kind==='design_replan' && {designReplanRejected:true,checkedArtifactHash:revised?.sha256})});
       }
       if (measurement.kind==='local_basis' && localBasisRepair(p.checkpoint.pendingRepair)) p.checkpoint.pendingRepair.kind = 'basis_unbound';
-      if (!localBasisRepair(p.checkpoint.pendingRepair) && !canAuthor(j)) throw error;
+      if (!localBasisRepair(p.checkpoint.pendingRepair) && !canAuthor(j) && !spareRepairAllowance(j)) throw error;
       delete j.candidate;
       useSaved = false;
       p.status = 'repairing';
@@ -2491,7 +2628,6 @@ async function produce(j, ctl, dir) {
     await productionEvent(j,'staged',{contentHash:j.hash});
     return;
   }
-  throw Error('这份草稿已用完本次允许的作者尝试。');
 }
 
 function completeUpcomingPublication(j) {

@@ -10,7 +10,10 @@ import path from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
-const root=path.resolve(process.argv[2]),runtime=await mkdtemp(path.join(tmpdir(),'riverside-current-chat-'));
+const [directory,mode,evidence,...extra]=process.argv.slice(2);
+if (!directory || extra.length || mode && (mode!=='--opening' || !evidence))
+  throw Error('用法：node tests/host-release.mjs <玩家包安装目录> [--opening <证据目录>]');
+const root=path.resolve(directory),runtime=await mkdtemp(path.join(tmpdir(),'riverside-current-chat-'));
 const socket=createServer().listen(0,'127.0.0.1');
 await once(socket,'listening');
 const port=socket.address().port,base='http://127.0.0.1:'+port+'/';
@@ -71,4 +74,12 @@ try {
 } finally {
   host.kill(); await stopped;
   await rm(runtime,{recursive:true,force:true,maxRetries:5,retryDelay:150});
+}
+
+const openingEvidence=mode==='--opening' ? path.resolve(evidence) :
+  process.env.CI==='true' ? path.resolve('output','installed-journey','host-opening') : undefined;
+if (openingEvidence) {
+  (await import('tsx/esm/api')).register();
+  const {verifyHostOpening}=await import('./verify-host-opening.mjs');
+  await verifyHostOpening(root,openingEvidence);
 }

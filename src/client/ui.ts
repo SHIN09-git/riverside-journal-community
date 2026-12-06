@@ -1229,7 +1229,7 @@ export class GameUI {
       if(closure?.eventId===inquiry.subjectEventId) talk.lines.push(closure.text);
       else if(localGap && state.whitebriar?.destination?.eventId===inquiry.subjectEventId)
         talk.lines.push('这张路引还画不出你说的地方。公会的悬赏厅和旧王道的商队已有消息，可以在这里改写第一站。');
-      else if(failed) talk.lines.push(generationFailure(failed.stage) ?? '这段路还没有接通。');
+      else if(failed) talk.lines.push(generationFailure(failed.stage,failed.checkpoint?.errors) ?? '这段路还没有接通。');
       else if(this.director.syncProblem) talk.lines.push(this.director.syncProblem);
       else if(chapter?.kind==='chapter' && chapter.intentEventId===inquiry.subjectEventId) {
         talk.lines.push('这趟路还没有回信。等一等，或过会儿再来看看。');
@@ -1246,7 +1246,7 @@ export class GameUI {
         if(lead) talk.notes.push(lead.text);
       }
       if(failed && !this.director.expectingNews(inquiry.subjectEventId)) {
-        if(this.director.needsRetry && this.director.status?.latest?.id===failed.id) talk.replies.push(btn('generation-retry','重试当前路引'));
+        if(this.director.canRetry(failed)) talk.replies.push(btn('generation-retry','重试当前路引'));
         else talk.replies.push(btn('menu-generation','看看眼下能做什么'));
       }
       const activity=availableActivities(state,this.world.catalog,inquiry.personId)[0];
@@ -2138,7 +2138,7 @@ export class GameUI {
     if(!chapter || chapter.result || !status) return '';
     if(status.budget?.exhausted) return '本次旅程的创作额度已用完。已经接入的地点还可以走访。';
     const job=[...(status.recent ?? [])].reverse().find(j=>j.chapterId===chapter.rootEventId);
-    const issue=job && generationFailure(job.stage);
+    const issue=job && generationFailure(job.stage,job.checkpoint?.errors);
     return status.continuationNotice?.text ?? issue ?? '';
   }
   private updateChapterStart(words:string) {
@@ -2204,12 +2204,14 @@ export class GameUI {
       const note=view.title+'。'+view.detail;
       if(label.textContent!==note) label.textContent=note;
     }
-    const heading=(upcoming ?? view!.title)+' · 看进度';
+    const heading=!upcoming && view?.title==='生成失败'?'第一站已停工 · 查看原因与重试':(upcoming ?? view!.title)+' · 看进度';
     if(button.textContent!==heading) button.textContent=heading;
+    const detail=upcoming ?? view?.detail ?? '';
+    if(button.title!==detail) button.title=detail;
   }
   private jobForIntent(event:string) {
     const status=this.director.status;
-    return [status?.upcomingPlan?.generation,status?.activeGeneration,status?.latest,...(status?.recent ?? []).slice().reverse()]
+    return [status?.upcomingPlan?.generation,status?.latest,status?.activeGeneration,...(status?.recent ?? []).slice().reverse()]
       .find(job=>job?.triggerEventId===event || job && !job.triggerEventId && job.topicEventIds?.includes(event)) ?? undefined;
   }
   private firstStopStatus() {
@@ -2217,6 +2219,7 @@ export class GameUI {
     if(!w || !event) return;
     const job=this.jobForIntent(event),delivery=job?.hash && this.packages?.entries.get(job.hash)?.stage;
     return firstStopProgress({job,delivery,place:firstStopSite(state,catalog)?.name,
+      waitingForAuthorSlot:this.director.status?.waitingForAuthorEventId===event,
       connected:navigator.onLine && this.director.isConnected,enabled:this.director.status?.enabled,gateOpen:!!w.victory,paused:!!state.directorPaused});
   }
   private updateGeneration() {
@@ -2270,9 +2273,7 @@ export class GameUI {
     el('generation-author').textContent=authorName==='mock'?'本地模拟作者':
       ['本次作者',authorName,model,effort].filter(Boolean).join(' · ')+(job?.authorConfig?.route==='host'?'。'+hostProgress(job):'');
     el('generation-subject').textContent=wish?.words || job?.story?.detail || job?.intent || job?.basis?.text || '';
-    const promiseFailed=job?.stage==='failed' && job.checkpoint?.errors?.some(e=>e.code==='unbound_promise');
-    el('generation-time').textContent=promiseFailed ? '草稿里的任务承诺还没有对应的游戏结果。重试当前路引，作者会再写一稿。' :
-      (opening && opening.title!=='正在准备第一站' && opening.detail) || production?.detail || view.detail;
+    el('generation-time').textContent=(opening && opening.title!=='正在准备第一站' && opening.detail) || production?.detail || view.detail;
     el('generation-scope').textContent=job && !old && !delayed?'先交付一处能进入的地点，在现场完成与你的目标有关的活动。'+
       (job.scope?.plannedUnits && job.scope.plannedUnits>1?'本次约定分 '+job.scope.plannedUnits+' 段。':''):'';
     el('generation-artifact').textContent=production?'最近成果　'+production.artifact+(job?.lastMilestone?.at?' · '+new Date(job.lastMilestone.at).toLocaleTimeString():''):'';
@@ -2299,9 +2300,9 @@ export class GameUI {
       button.disabled=this.changingGeneration || !this.director.isConnected;
     }
     const stop=el('dialog-body').querySelector<HTMLButtonElement>('[data-act="generation-stop"]')!;
-    stop.hidden=!current;
+    stop.hidden=!current || current.stage==='failed';
     const retry=el('dialog-body').querySelector<HTMLButtonElement>('[data-act="generation-retry"]')!;
-    retry.hidden=!this.director.needsRetry || !!current || !!old || !connected || job?.id!==status?.latest?.id;
+    retry.hidden=!connected || !this.director.canRetry(job);
     const gap=job && !old && ['capability_gap','asset_gap'].includes(job.stage);
     const alternative=el('dialog-body').querySelector<HTMLButtonElement>('[data-act="generation-alternative"]')!;
     alternative.hidden=!gap || !this.director.canChangeDestination || !this.director.isConnected || !this.alternativeWish();
@@ -2346,7 +2347,7 @@ export class GameUI {
       status +
       (job?.basis ? '。依据「' + job.basis.text + '」' : '') +
       (job?.possibility ? '。推想：' + job.possibility : '') +
-      (job?.error ? '。' + (generationFailure(job.stage) ?? '现在还没有新消息。') : '');
+      (job?.error ? '。' + (generationFailure(job.stage,job.checkpoint?.errors) ?? '现在还没有新消息。') : '');
     el('toggle-director').textContent = paused
       ? '恢复主动开发'
       : this.director.needsRetry

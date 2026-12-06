@@ -31,7 +31,7 @@ class WorldUsage {
       }
     }
   }
-  snapshot() {
+  snapshot(requiredCalls=1) {
     const totals={calls:0,input_tokens:0,output_tokens:0};
     let missing=0;
     for(const records of this.branches.values()) for(const r of records.values()) {
@@ -41,7 +41,8 @@ class WorldUsage {
     }
     const exhausted=Object.keys(limits).some(k=>{
       const setting=process.env[limits[k]];
-      return setting!==undefined && setting!=='' && Number.isFinite(Number(setting)) && totals[k]>=Number(setting);
+      const used=totals[k]+(k==='calls' ? requiredCalls-1 : 0);
+      return setting!==undefined && setting!=='' && Number.isFinite(Number(setting)) && used>=Number(setting);
     });
     return {...totals,unreported:missing,exhausted};
   }
@@ -60,7 +61,7 @@ export class AuthorUsage {
     this.records=this.world.records(target.branchId);
     this.ready=this.world.ready.then(()=>mkdir(this.dir,{recursive:true}));
   }
-  snapshot() {return this.world.snapshot();}
+  snapshot(requiredCalls) {return this.world.snapshot(requiredCalls);}
   async write(record) {
     const dest=path.join(this.dir,record.id+'.json');
     await writeFile(dest+'.tmp',JSON.stringify(record),{flush:true});

@@ -21,6 +21,68 @@ const milestone=(at,proof,job)=>proof==null?{status:'not_observed',at:null,proof
   {status:'observed',at:at ?? null,proof,jobId:job?.jobId ?? null,contentHash:job?.hash ?? null,intentRevision:job?.intentRevision ?? null};
 const dimensions=['intent','agency','causality','guidance','pacing','continue_and_presentation'];
 const technicalFailures=new Set(['failed','timed_out','rejected','capability_gap','asset_gap','budget_exhausted']);
+const assessedCases=new Set(['O-04','M-01','M-03']);
+const sameBranch=(a,b)=>Boolean(a?.worldId && a.branchId && a.worldId===b?.worldId && a.branchId===b.branchId);
+const hasProof=milestone=>milestone?.status==='observed' && milestone.proof!=null;
+
+function installedRouteComplete(stages) {
+  const {entered,wishFulfilled,chapterOutcome,nextIntentConfirmed,nextEntered,nextStep}=stages ?? {};
+  const sameDraft=(first,second)=>['jobId','requestId','intentEventId','contentHash']
+    .every(key=>typeof first?.[key]==='string' && first[key] && first[key]===second?.[key]);
+  const causedBy=(stage,eventId)=>Array.isArray(stage?.causeEventIds) && stage.causeEventIds.includes(eventId);
+  return sameDraft(entered,wishFulfilled) && sameDraft(entered,chapterOutcome) && sameDraft(nextEntered,nextStep) &&
+    entered.eventId && entered.regionId && wishFulfilled.eventId && wishFulfilled.regionId===entered.regionId &&
+    chapterOutcome.state==='completed' && chapterOutcome.eventId && causedBy(chapterOutcome,wishFulfilled.eventId) &&
+    nextEntered.eventId && nextEntered.from===entered.regionId && nextEntered.regionId===nextStep.regionId &&
+    nextEntered.regionId && nextEntered.regionId!==entered.regionId && nextEntered.contentHash!==entered.contentHash &&
+    nextEntered.requestId!==entered.requestId && nextIntentConfirmed?.eventId===nextEntered.intentEventId &&
+    causedBy(nextIntentConfirmed,chapterOutcome.eventId) && nextStep.nodeId && nextStep.visibleChoice;
+}
+
+function routeFailure({qualityCase,buildId,target,route,observed,requests,supply,installedStages}) {
+  const {id,chapters}=qualityCase;
+  if (id==='O-04') return installedRouteComplete(installedStages) ? null : '安装包回执缺少同一条路线的首站结算、下一站入图或可操作证据。';
+  const wanted=chapters ?? (assessedCases.has(id)?3:null);
+  if (!wanted) return null;
+  const selected=requests.filter(request=>sameBranch(request.target,target));
+  if (route?.completed!==true || !sameBranch(route.target,target) || route.buildId!==buildId) {
+    const lastFailure=selected.findLast(request=>request.status==='technical_failure')?.jobs?.at(-1);
+    const detail=lastFailure ? ' '+lastFailure.stage+' '+(lastFailure.error ?? '') : '';
+    return '未取得同一构建和存档分支的完整路线。'+detail.trimEnd();
+  }
+  if (id!=='M-01' && id!=='M-03') return null;
+  const completed=selected.filter(request=>request.requestId && ['chapter_completed','fulfilled'].includes(request.status) &&
+    hasProof(request.milestones?.accepted) && hasProof(request.milestones.chapterOutcome) &&
+    request.chapterResult?.state==='completed' && request.chapterResult.rootEventId && Number.isFinite(request.chapterResult.at));
+  const chaptersByRoot=new Map(completed.map(request=>[request.chapterResult.rootEventId,request]));
+  if (chaptersByRoot.size<wanted) return '同一分支已核对的完结章节只有 '+chaptersByRoot.size+' 章，目标为 '+wanted+' 章。';
+  if (id==='M-01') return route.continuity?.revisitState?.status==='passed' && route.continuity?.saveReloadState?.status==='passed' ?
+    null : '三章记录缺少回访或存档重开证据。';
+
+  const entries=sameBranch(observed?.target,target) && Array.isArray(observed.entries) ? observed.entries : [];
+  const stations=[...chaptersByRoot.values()].filter(request=>hasProof(request.milestones.entered) && request.contentHash &&
+    request.milestones.entered.contentHash===request.contentHash && entries.some(entry=>entry?.chapterRoot===request.chapterResult.rootEventId &&
+      entry.region===request.chapterResult.regionId && entry.hash===request.contentHash))
+    .sort((a,b)=>a.chapterResult.at-b.chapterResult.at);
+  const first=stations.slice(0,wanted);
+  if (first.length<wanted || new Set(first.map(request=>request.chapterResult.regionId)).size<wanted)
+    return '入图回执没有对应到同一分支的 '+wanted+' 处不同地点及其结章。';
+  const linked=first.slice(1).every((next,index)=>{
+    const parent=first[index].chapterResult;
+    return supply.some(plan=>sameBranch(plan.target,target) && plan.parentChapterRoot===parent.rootEventId && plan.stage==='published' &&
+      plan.jobId===next.milestones.entered.jobId && plan.requestId===next.requestId && plan.contentHash===next.contentHash &&
+      plan.firstEnteredAt===next.milestones.entered.at && plan.parentOutcomeAt===parent.at &&
+      plan.authorStartedBeforeParentOutcome===true && Number.isFinite(plan.nextAuthorStartedAt) && plan.nextAuthorStartedAt<parent.at);
+  });
+  return linked ? null : '下一站的入图与前章结算缺少同一预约的提前开工证据。';
+}
+
+export function qualityRunVerdict({error,route,requests=[],supply=[],...context}) {
+  const runnerError=error ? String(error.message || error) : route?.error || null;
+  const failure=runnerError ?? routeFailure({route,requests,supply,...context});
+  return {technicalStatus:failure?'failed':assessedCases.has(context.qualityCase.id)?'passed':'not_observed',
+    runnerStatus:runnerError?'failed':'finished',error:failure};
+}
 
 export async function qualityBuild({root,health,baselineCommit,playerZip,installed=false}) {
   const git=async args=>(await exec('git',args,{cwd:root,windowsHide:true})).stdout.trim();
@@ -290,9 +352,17 @@ export async function writeQualityRun({art,root,runtime,qualityCase,health,build
   if(!modelRequest) reasons.requestedModel='未发现单一的显式模型请求。';
   if(!effortRequest) reasons.requestedEffort='未发现单一的显式档位请求。';
   if(!identities.length) reasons.authorIdentity='运行证据无作者身份回执。';
+  const routeText=await readFile(path.join(art,routeReport),'utf8').catch(absent);
+  let route=null;
+  if (routeText!==null && (qualityCase.chapters || ['M-01','M-03'].includes(qualityCase.id))) {
+    try { route=JSON.parse(routeText); }
+    catch (e) { reasons.routeReport=e.message; }
+  }
+  const verdict=qualityRunVerdict({qualityCase,buildId:build.buildId,target,error,route,observed,requests,
+    supply:report?.supply ?? [],installedStages});
   const evidence={playReportPath,artifactIndexPath,...(performanceEvidence && {performancePath:'quality-performance.json'}),
     ...(acceptedEventsPath && {acceptedEventsPath}),
-    routeReportPath:await readFile(path.join(art,routeReport)).then(()=>routeReport).catch(absent),
+    routeReportPath:routeText===null?null:routeReport,
     startSavePath:await savePath('quality-start-save.json',startSave),endSavePath:await savePath('quality-end-save.json',endSave),
     screenshots:(await readdir(art)).filter(name=>name.endsWith('.png')).sort(),humanNotesPath:null};
   if(!evidence.screenshots.length) reasons.screenshots='本次运行未留截图。';
@@ -310,10 +380,10 @@ export async function writeQualityRun({art,root,runtime,qualityCase,health,build
     target,intent,externalModelCalls,requests,evidence,supply:report?.supply ?? [],sceneRoutes:report?.sceneRoutes ?? [],
     excludedJobs:(report?.jobs ?? []).filter(job=>!ids.has(job.jobId)).map(job=>({jobId:job.jobId,requestId:job.requestId,
       buildId:job.buildId,authorRuntimeRevision:job.authorRuntimeRevision,reason:sameBuild(job,build)?'outside_case':'unmatched_build'})),
-    results:{technicalStatus:error?'failed':installedStages?.nextStep || qualityCase.id==='M-03' && observed?.entries?.length===3 &&
-      report?.supply?.filter(p=>p.firstEnteredAt!=null && p.authorStartedBeforeParentOutcome===true).length===2?'passed':'not_observed',runnerStatus:error?'failed':'finished',
-      error:error?.message ?? error ?? null,experience:dimensions.map(dimension=>({dimension,score:null,status:'not_observed',evidence:null}))},
+    results:{...verdict,experience:dimensions.map(dimension=>({dimension,score:null,status:'not_observed',evidence:null}))},
     cost:measureCost(calls,externalModelCalls),unknownReasons:reasons});
+  if (!error && qualityCase.chapters && verdict.technicalStatus==='failed')
+    throw Error(verdict.error+' 质量记录已保留于 '+file);
   return file;
 }
 
@@ -329,7 +399,9 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
       const art=path.dirname(path.resolve(values.installed));
       const receipt=await readJSON(values.installed);
       const manifest=await readQualityCases();
-      console.log(await writeQualityRun({art,root:path.resolve(values['install-dir']),runtime:path.join(art,'runtime'),
+      const error=receipt.status!=='passed' ? receipt.error || '安装包路线未通过。' :
+        receipt.provider!=='mock' || receipt.externalModelCalls!==0 || receipt.injectedState!==false ? '安装包回执缺少固定作者和新档实走的来源证明。' : null;
+      const file=await writeQualityRun({art,root:path.resolve(values['install-dir']),runtime:path.join(art,'runtime'),
         qualityCase:{id:'O-04',baselineCommit:manifest.baselineCommit},health:receipt,mode:'mock',kind:'fixed_fixture',
         startedAt:receipt.startedAt ?? null,endedAt:receipt.endedAt ?? null,
         sessionId:receipt.sessionId ?? 'installed-'+digest(JSON.stringify([receipt.startedAt,receipt.target,receipt.buildId])),
@@ -337,7 +409,9 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
         endSave:await readJSON(path.join(art,'quality-end-save.json')).catch(absent),browser:receipt.browser,viewport:receipt.viewport,
         routeSource:receipt.environment?.authorConfigSource ?? 'installed_runner',routeReport:path.basename(values.installed),installedStages:receipt.stages ?? {},
         recordedEnvironment:receipt.environment,
-        sampleMode:'installed_first_stop',error:receipt.status==='passed'?null:receipt.error ?? '安装包路线未通过。',playerZip:values['player-zip']}));
+        sampleMode:'installed_first_stop',error,playerZip:values['player-zip']});
+      console.log(file);
+      if((await readJSON(file)).results.technicalStatus!=='passed') process.exitCode=1;
     }
   } catch(error) {console.error(error.message);process.exitCode=1;}
 }

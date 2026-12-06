@@ -34,8 +34,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const qualityCase=await selectQualityCase(process.argv.slice(2));
 const installedPath=process.argv.find(arg=>arg.startsWith('--installed-game='))?.slice('--installed-game='.length);
 const playerZip=process.argv.find(arg=>arg.startsWith('--player-zip='))?.slice('--player-zip='.length);
-if(installedPath && !(qualityCase?.id==='M-03' && qualityCase.variant==='fixture' && playerZip && process.argv.includes('--provider=mock')))
-  throw Error('安装目录续走验收需要 M-03 固定稿和安装用的 ZIP。');
+if(installedPath && !(qualityCase && playerZip))
+  throw Error('实装验收需要指定游玩案例和安装用的 ZIP。');
 const gameRoot=installedPath?path.resolve(installedPath):root;
 const qualitySession=qualityCase && {sessionId:randomUUID(),startedAt:Date.now()};
 const qualityTools=qualityCase && await import('../scripts/quality-run.mjs');

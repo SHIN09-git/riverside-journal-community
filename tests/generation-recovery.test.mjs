@@ -175,7 +175,7 @@ test('本地制作流程故障回放',async t=>{
   const api=await import('../src/server/journeys.mjs');
   const {readPlayReport}=await import('../scripts/play-report.mjs');
   const {offersFor}=await import('../src/server/packages.mjs');
-  const {applyDraftPatch,digest}=await import('../src/server/generation-recovery.mjs');
+  const {applyDraftPatch,digest,momentTargetPatch}=await import('../src/server/generation-recovery.mjs');
   const evidenceDir=process.env.RIVERSIDE_PRODUCTION_EVIDENCE_DIR;
   const evidence=async (filename,value)=>{
     if (!evidenceDir) return;
@@ -196,6 +196,22 @@ test('本地制作流程故障回放',async t=>{
   };
   try {
     await api.restoreJobs();
+    await t.test('同一安装的另一局占用作者时，新路引显示排队，轮到该局再显示写作',async()=>{
+      const one=worldFixture(api), two=worldFixture(api), hold=Promise.withResolvers();
+      setScenario(one.target,async ({request})=>{await hold.promise;return openingDraft(request,true);});
+      setScenario(two.target,({request})=>openingDraft(request,true));
+      await one.ask();
+      try {
+        await waitFor(one.latest,j=>j.stage==='running');
+        await two.ask();
+        const pending=api.directorFor(two.target);
+        assert.equal(pending.latest,null);
+        assert.equal(pending.waitingForAuthorEventId,two.game.state.whitebriar.destination.eventId);
+      } finally {hold.resolve();}
+      await settled(one.latest);
+      await settled(two.latest);
+      assert.equal(api.directorFor(two.target).waitingForAuthorEventId,undefined);
+    });
     await t.test('A08 王宫索引 8→0 最小变体沿同一请求完成本地补丁与后续校验',async t=>{
       const advance=virtualClock(t), w=worldFixture(api), pointer='/proposal/content/basisIndex';
       let original, clueId;
@@ -364,6 +380,68 @@ test('本地制作流程故障回放',async t=>{
           receipt:await recorded(done.id),events:await events(done.id)});
       });
     }
+
+    await t.test('已声明锚点补齐 local/ 后保留首稿并审读合并稿',async ()=>{
+      const w=worldFixture(api), finishReview=Promise.withResolvers();
+      const momentsPath='/proposal/content/episode/moments';
+      const operations=['/0/at','/2/at','/2/choices/0/witness/at'].map(path=>
+        ({op:'replace',path:momentsPath+path,oldValue:'clerk',value:'local/clerk'}));
+      const episode=raw=>raw.proposal.content.episode;
+      let original, expected, reviewed;
+      const scenario=setScenario(w.target,({request,recovery})=>{
+        assert.equal(recovery.repair,undefined);
+        expected=wellBountyDraft(request);
+        original=structuredClone(expected);
+        const [offer,,claim]=episode(original).moments;
+        offer.at=claim.at=claim.choices[0].witness.at='clerk';
+        const world=request.activity.world;
+        const normalize=(raw,context=request)=>momentTargetPatch({sha256:digest(JSON.stringify(raw))},raw,
+          destinationSchema(context),context.activity.world);
+        const mixed=structuredClone(original), existing=world.places[0].id;
+        episode(mixed).moments[0].choices[1].witness={at:existing,text:'此处可查看记录。'};
+        const normalized=normalize(mixed);
+        assert.deepEqual(normalized.patch.operations,operations);
+        assert.equal(episode(normalized.merged).moments[0].choices[1].witness.at,existing);
+        for (const [label,alter] of [
+          ['未声明的短 ID',e=>{e.moments[0].at='unknown-clerk';}],
+          ['遭遇 ID',e=>{e.moments[0].at='well-slime';}],
+          ['重复的短 ID',e=>{e.site.people.push(e.site.people.find(person=>person.id==='clerk'));}],
+          ['自动触发节点',e=>{e.moments[1].at='clerk';}],
+          ['断开的后继节点',e=>{e.moments[0].choices[0].next='missing-node';}]
+        ]) {
+          const rejected=structuredClone(original);
+          alter(episode(rejected));
+          assert.equal(normalize(rejected),undefined,label);
+        }
+        const collision={...world,places:[...world.places,{...world.places[0],id:'seed/other/clerk'}]};
+        assert.equal(normalize(original,{...request,activity:{...request.activity,world:collision}}),undefined);
+        return original;
+      },{proposalEnvelope:true,async review(_signal,{prompt}) {
+        reviewed=JSON.parse(prompt.split('\n\n').at(-1)).candidate;
+        await finishReview.promise;
+        return {issues:[]};
+      }});
+      try {
+        await w.ask();
+        const reading=await waitFor(w.latest,j=>j.productionStatus==='reviewing' && reviewed);
+        assert.deepEqual(await offersFor(w.target,true),[]);
+        assert.deepEqual(reviewed.episode,episode(expected));
+        finishReview.resolve();
+        const done=await settled(w.latest);
+        assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+        await recorded(done.id);
+        assert.equal(scenario.turns,1);
+        const saved=await state(done.id), [attempt]=saved.attempts;
+        assert.deepEqual(saved.attempts.map(value=>value.kind),['author']);
+        assert.deepEqual(attempt.storyReview.issues,[]);
+        const originalText=await readFile(path.join(dir(done.id),'attempt-'+attempt.token,'draft-1.json'),'utf8');
+        assert.deepEqual(JSON.parse(originalText),original);
+        assert.equal(attempt.artifact.parentArtifactHash,digest(originalText));
+        assert.deepEqual(await artifact(done,attempt.patch),{baseDraftHash:digest(originalText),operations});
+        assert.deepEqual(await artifact(done,attempt.artifact),expected);
+        assert.equal(reading.checkpoint.draftHash,attempt.artifact.sha256);
+      } finally {finishReview.resolve();}
+    });
 
     await t.test('E03 补丁不能换掉首稿的有效目标或造出新目标',async ()=>{
       for (const mode of ['改有效目标','造不存在目标']) {
@@ -641,6 +719,37 @@ test('本地制作流程故障回放',async t=>{
         unitId:done.unitId,turns:scenario.turns,budget:done.budget,
         artifacts:{original:first.artifact,diagnostic:first.validation,revision:rejected.artifact,validation:rejected.validation},
         original,firstCheck,attempted,validation,publishedPackageCount:offers.length,events:lineage});
+    });
+
+    await t.test('玩家重试可沿用原稿与剩余调用修补被拒的连边',async ()=>{
+      const w=worldFixture(api);
+      let fixture;
+      const scenario=setScenario(w.target,({request,recovery})=>{
+        if (!fixture) {
+          fixture=nextRepairFixture(request);
+          return fixture.bad;
+        }
+        const {baseDraftHash,allowedPatchPaths}=recovery.repair;
+        assert.equal(baseDraftHash,digest(JSON.stringify(fixture.bad)));
+        assert.deepEqual(allowedPatchPaths,[fixture.path]);
+        return {baseDraftHash,operations:[{op:'replace',path:fixture.path,oldValue:17,
+          value:scenario.turns===2?'unknown':fixture.newValue}]};
+      });
+      await w.ask();
+      const failed=await settled(w.latest);
+      assert.equal(failed.stage,'failed');
+      assert.equal(scenario.turns,2);
+      assert.deepEqual(await offersFor(w.target,true),[]);
+      await w.pulse(api,{retryId:failed.id,buildId:'updated-test-build'});
+      const done=await waitFor(w.latest,job=>job.id!==failed.id && terminal.has(job.stage));
+      assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+      assert.equal(scenario.turns,3);
+      assert.equal(done.requestId,failed.requestId);
+      assert.equal(done.unitId,failed.unitId);
+      assert.equal(done.budget.approvedProductionLimitMs,failed.budget.approvedProductionLimitMs);
+      assert.equal(done.attempts.at(-1).repairAllowance,'player_retry');
+      assert.deepEqual(done.attempts.at(-1).providerCalls.map(call=>call.phase),['repairing','reviewing']);
+      await recorded(done.id);
     });
 
     await t.test('N02 取消后收到合法修稿也不能投递旧任务',async ()=>{
@@ -1004,6 +1113,69 @@ test('本地制作流程故障回放',async t=>{
           }
         }
       }
+    });
+
+    await t.test('结构补丁后的混合审读意见只修原有文字，玩家重试才可使用额外复审',async ()=>{
+      const w=worldFixture(api);
+      const pointers=['/proposal/content/episode/changes/0/text','/proposal/content/episode/moments/0/text'];
+      const targetPath='/proposal/content/episode/moments/0/at';
+      const findings=[{path:'episode.changes[0].text',kind:'consequence',quote:'核对了界石的位置',fix:'记下路牌写的是渡口。'},
+        {path:'episode.moments[0].text',kind:'meaning',quote:'右边的界石',fix:'现场只有路牌，改为描写牌上的箭头。'}];
+      const replacements=['西岔路牌上写着渡口。','西边的箭头旁写着渡口。'];
+      let original,reads=0;
+      const scenario=setScenario(w.target,({request,recovery})=>{
+        if (!original) {
+          const eventId=request.triggerEventId;
+          const content=earlyFollowup(request,white.gate,'关外的路牌','路牌右边的界石清楚可见。','你记下了西岔的方向。');
+          const episode=content.episode, node=episode.moments[0], choice=node.choices[0];
+          episode.choiceContract='choice-actions/v1';
+          episode.site={width:16,height:12,ground:'g',open:true,passage:'去关外看路牌',patches:[],props:[],
+            people:[{id:'sign',name:'路牌',role:'sign',text:'路牌立在西岔路口。',x:8,y:7}]};
+          episode.changes=[{kind:'evidence',key:'marker-read',at:'local/sign',node:'check',option:0,text:'亲自核对了界石的位置。'}];
+          episode.playContract={purpose:'discovery',localGoal:'查看路牌。',factsUsed:[],intentEventRefs:[eventId],promises:[],
+            chapterEnds:[{nodeId:'check',choiceIndex:0,state:'completed',nextGoals:[]}]};
+          node.at=17;
+          choice.action={kind:'observe'};
+          choice.witness.at='local/sign';
+          original={proposal:{kind:'episode',causes:[eventId],reads:[],content}};
+          return original;
+        }
+        const {baseDraftHash,allowedPatchPaths,requiredPatchPaths,relatedText,errors,draft}=recovery.repair;
+        if (scenario.turns===2) {
+          assert.deepEqual(allowedPatchPaths,[targetPath]);
+          return {baseDraftHash,operations:[{op:'replace',path:targetPath,oldValue:17,value:'local/sign'}]};
+        }
+        assert.equal(draft,undefined);
+        assert.deepEqual(requiredPatchPaths,pointers);
+        assert.ok(pointers.every(pointer=>allowedPatchPaths.includes(pointer)));
+        assert.ok(relatedText.every(({pointer})=>!pointer.endsWith('/at') && !pointer.endsWith('/next')));
+        return {baseDraftHash,operations:errors.map((issue,index)=>({op:'replace',path:issue.pointer,
+          oldValue:issue.oldValue,value:replacements[index]}))};
+      },{proposalEnvelope:true,structuredChoices:true,review:()=>({issues:++reads===1?findings:[]})});
+
+      await w.ask();
+      const failed=await settled(w.latest);
+      assert.equal(failed.stage,'failed');
+      assert.equal(reads,1);
+      assert.equal(scenario.turns,2);
+      assert.deepEqual(await offersFor(w.target,true),[]);
+      await w.pulse();
+      assert.equal(w.latest().id,failed.id);
+      await w.pulse(api,{retryId:failed.id,buildId:'updated-test-build'});
+      const done=await waitFor(w.latest,job=>job.id!==failed.id && terminal.has(job.stage));
+      assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+      assert.equal(reads,2);
+      assert.equal(scenario.turns,3);
+      assert.equal(done.requestId,failed.requestId);
+      assert.equal(done.attempts.at(-1).repairAllowance,'review_copy_retry');
+      assert.deepEqual(done.attempts.at(-1).providerCalls.map(call=>call.phase),['repairing','reviewing']);
+      await recorded(done.id);
+      const result=await artifact(done,done.attempts.at(-1).artifact);
+      const expected=structuredClone(original).proposal.content.episode;
+      expected.moments[0].at='local/sign';
+      expected.changes[0].text=replacements[0];
+      expected.moments[0].text=replacements[1];
+      assert.deepEqual(result.proposal.content.episode,expected);
     });
 
     await t.test('N04/N09 两种规模软提醒不停，硬截止和取消确认拒绝迟到稿',async t=>{

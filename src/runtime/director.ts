@@ -29,7 +29,7 @@ export type Project = {
   basis?: {kind: World['history'][number]['kind'] | 'walk' | 'talk'; text: string};
   possibility?: string; error?: string; hash?:string; triggerEventId?:string; causeEventIds?:string[]; topicEventIds?:string[]; deliveredCauseIds?:string[]; deliveryState?:string;
 };
-type Status = {enabled: boolean; instanceId?:string; mode?:string; budget?:{exhausted:boolean}; pendingSubjectEventId?:string;
+type Status = {enabled: boolean; instanceId?:string; mode?:string; budget?:{exhausted:boolean}; pendingSubjectEventId?:string; waitingForAuthorEventId?:string;
   upcomingPlan?:{planId:string;revision:number;status:UpcomingPlanStatus;jobId?:string;generation?:Project};
   timing?:{samples:number;lowMs?:number;highMs?:number;mockWriteMs?:number};
   continuationNotice?:{reason:'depth'|'attempts'|'capacity';eventId:string;text:string};
@@ -226,6 +226,9 @@ export class Director {
   }
   get canChangeDestination() { return this.world.canChangeDestination; }
   get needsRetry() { return this.failed && !this.retryId; }
+  canRetry(job:Pick<Project,'id'>|null|undefined) {
+    return !!job && this.needsRetry && job.id===this.status?.latest?.id && job.id!==this.world.state.generationControl?.jobId;
+  }
   async controlDraft(action:'pause'|'resume'|'query'|'retry-stop',job:Project,extensionMs?:number,useCurrentAuthor?:boolean) {
     const reconcile=action==='query'||action==='retry-stop';
     const response=await fetch('/api/journey/'+(reconcile?'reconcile':action),{method:'POST',headers:{'Content-Type':'application/json'},

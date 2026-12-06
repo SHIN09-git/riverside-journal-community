@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {canonical} from '../contracts/content.ts';
 import {choiceActionContract,fixtureActionOutcome} from '../contracts/site-fixtures.ts';
+import {jsonPointer} from './generation-recovery.mjs';
 import {collectPlayerText} from './player-text.mjs';
 
 const details={kind:z.enum(['unbound_promise','intent','knowledge','consequence','repetition','meaning','language','fixture_conflict']),
@@ -84,7 +85,8 @@ const evidenceCopy=/^episode\.changes\[(\d+)\]\.text$/u;
 export function reviewedStoryCopyPaths(raw,issues) {
   const draft=raw?.proposal?.content ?? raw;
   if(raw?.proposal && raw.proposal.kind!=='episode' || draft?.episode?.choiceContract!==choiceActionContract ||
-      !issues?.length || !review.safeParse({issues}).success || issues.some(issue=>!['consequence','intent'].includes(issue.kind))) return;
+      !issues?.length || !review.safeParse({issues}).success || !issues.some(issue=>['consequence','intent'].includes(issue.kind)) ||
+      issues.some(issue=>!['consequence','intent','meaning'].includes(issue.kind))) return;
   const fields=collectPlayerText(draft);
   const paths=fields.flatMap(({path})=>{
     const person=placeCopy.exec(path), evidence=evidenceCopy.exec(path);
@@ -95,7 +97,8 @@ export function reviewedStoryCopyPaths(raw,issues) {
   if(issues.some(issue=>{
     const matches=fields.filter(field=>(issue.path ? field.path===issue.path : field.nodeId===issue.nodeId) &&
       field.text.includes(issue.quote));
-    return matches.length!==1 || !paths.includes(matches[0].path);
+    return matches.length!==1 || !paths.includes(matches[0].path) ||
+      issue.kind==='meaning' && evidenceCopy.test(matches[0].path);
   })) return;
   const plan=draft.experiencePlan;
   if(draft.editorial) for(const field of ['question','decision','consequence','distinction']) paths.push('editorial.'+field);
@@ -107,6 +110,28 @@ export function reviewedStoryCopyPaths(raw,issues) {
     plan.optionalExits.forEach((_,index)=>paths.push(`experiencePlan.optionalExits[${index}].reason`));
   }
   return paths;
+}
+
+export function reviewedStoryCopyPatch(raw,issues) {
+  const paths=reviewedStoryCopyPaths(raw,issues);
+  if (!paths) return;
+  const draft=raw.proposal?.content ?? raw, fields=collectPlayerText(draft);
+  const root=raw.proposal ? ['proposal','content'] : [];
+  const permission={operations:['replace'],valueType:'string'};
+  const keys=path=>path.split(/[.\[\]]+/u).filter(Boolean);
+  const pointer=path=>jsonPointer([...root,...keys(path)]);
+  const errors=issues.map(issue=>{
+    const field=fields.find(field=>(issue.path ? field.path===issue.path : field.nodeId===issue.nodeId) &&
+      field.text.includes(issue.quote));
+    return {code:issue.kind,pointer:pointer(field.path),oldValue:field.text,quote:issue.quote,message:issue.fix,repair:permission};
+  });
+  const required=new Set(errors.map(issue=>issue.pointer)), related=[];
+  if (required.size!==errors.length) return;
+  for (const path of paths) {
+    const oldValue=keys(path).reduce((value,key)=>value?.[key],draft), target=pointer(path);
+    if (typeof oldValue==='string' && !required.has(target)) related.push({pointer:target,oldValue,repair:permission});
+  }
+  return {errors,related,paths:[...required,...related.map(field=>field.pointer)]};
 }
 
 export function assertReviewedStoryRevision(original,revised,issues) {

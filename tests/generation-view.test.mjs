@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generationProgress} from '../src/client/generation.ts';
+import {generationProgress,firstStopProgress,hostProgress,productionReadout} from '../src/client/generation.ts';
 import {generationTiming} from '../src/server/generation-timing.mjs';
 import {composeSite} from '../src/server/site-scenery.mjs';
 import {Director} from '../src/runtime/director.ts';
@@ -24,7 +24,10 @@ test('旧观察回执不能吃掉玩家在等待回执期间发起的章节重�
       latestSnapshotStateRevision:body.snapshotStateRevision,needsFullSync:false});
   });
   const director=new Director(game,{pendingEvents:async()=>[]},()=>true,()=>{},()=> 'field',()=>undefined);
-  director.status={enabled:true,total:2,latest:{id:retryId,stage:'failed',journeyKind:'chapter'}};
+  const savedFailure={id:retryId,stage:'failed',journeyKind:'chapter',canResume:true};
+  director.status={enabled:true,total:2,latest:savedFailure,activeGeneration:savedFailure};
+  assert.equal(director.canRetry(director.activeGeneration),true);
+  assert.equal(director.canRetry({id:'previous-failure'}),false);
   const older=director.flush();
   await arrived.promise;
   try {await director.resume();}
@@ -56,6 +59,29 @@ test('作者估时只用同一模式、模型和任务类型的完成记录；�
   assert.equal(show('published',6000,'staged').step,3);
   assert.equal(show('published',6000,'active').step,4);
   assert.equal(generationProgress(job,estimate,undefined,false,false,false).step,undefined);
+});
+
+test('本地复验旧稿和聊天交稿后的审读失败，在首站与制作详情中显示各自停点',()=>{
+  const base={stage:'failed',source:'host',authorConfig:{route:'host'},productionStatus:'failed'};
+  const checkpoint={draftHash:'saved',errors:[{code:'gameplay',pointer:'',message:'private diagnostics'}]};
+  const retry={...base,hostActivity:'unknown',checkpoint};
+  const review={...base,productionStatus:'reviewing',hostActivity:'delivered',hostLastReportAt:1000,
+    checkpoint:{...checkpoint,errors:[{code:'consequence',pointer:'',message:'private diagnostics'}]}};
+  assert.equal(hostProgress(retry),'游戏已保留一份草稿。');
+  assert.match(hostProgress(review),/已交稿.*最近一次聊天回报/);
+  assert.equal(hostProgress({...base,hostActivity:'awaiting_claim'}),'路引正在等待当前聊天领取。');
+  const unclaimed={...base,stage:'running',productionStatus:'waiting_provider',hostActivity:'awaiting_claim'};
+  assert.match(firstStopProgress({job:unclaimed,connected:true}).detail,/原聊天.*领取/);
+  assert.match(productionReadout(unclaimed,false,false).detail,/原聊天.*领取/);
+  for (const [job,reason] of [[retry,'玩法检查'],[review,'审读']]) {
+    for (const view of [firstStopProgress({job,connected:true,enabled:true,gateOpen:true,paused:false}),
+      productionReadout(job,false,false)]) {
+      assert.equal(view.title,'生成失败');
+      assert.ok(view.detail.includes(reason));
+      assert.match(view.detail,/已停工.*重试/);
+      assert.doesNotMatch(view.detail,/private diagnostics|估计还需/);
+    }
+  }
 });
 
 test('素材组合可为短稿补景，保留作者的动线、后续改变的格子与互动点',()=>{

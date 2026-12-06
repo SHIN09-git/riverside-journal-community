@@ -104,6 +104,8 @@ export function episodePrompt(request, feedback) {
       '本轮游玩余量较短。多用已有场景和熟人，先完成一件有独立结果的事。已接下的承诺优先，玩家明确要去新地点就交付可进入的小场景。'),
     scope==='complete_scene' &&
       '本次交付 complete_scene。围绕一个玩家能兑现的目标写完整活动。experiencePlan 逐条写所有成功路线。每条路线分 5 到 7 段，每段列实际的 nodeId、choiceIndex、动作、新信息、可见变化和估计秒数。普通首玩每条路线的设计预算为 '+experienceTarget.min+' 到 '+experienceTarget.max+' 秒。互斥分支独立计算。生成等待、空走路、重复对话、挂机和强制计时不计入。估计属于设计预算，留给实玩验证。保留自愿离开的选项。成功结尾写进 chapterEnds，payoff 绑定实际生效的动作或世界变化。',
+    scope==='complete_scene' &&
+      '自愿谢绝或离开的选项用 next=null，只在 experiencePlan.optionalExits 填 declined 或 abandoned。确实以失败结束本章时，才在 optionalExits 与 episode.playContract.chapterEnds 为同一个选项登记 failed。',
     scope==='entry_fragment' &&
       '本次明确交付 entry_fragment。写出可亲自开始的现场步骤，在 experiencePlan 标明 firstAction 和 remainingWork。活动保持部分完成，chapterEnds 不登记成功。',
     scope && '下一站用 earlyLead 写一个自然且无剧透的建议。after 绑定前两项中会让当前活动继续的现场选项，anchorId 填已在场的出发点，label 写给玩家看的短题，words 写玩家确认后的目的。继续当前活动无需选下一站。后继方向保持独立，不假设这里的结果。',
