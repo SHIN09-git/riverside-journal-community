@@ -29,7 +29,7 @@ for await (const line of createInterface({input:process.stdin})) {
         item('item/completed',{item:{id:'answer',type:'agentMessage',phase:'final_answer',text}});
         send({method:'turn/completed',params:{...params,turn:{id,status:'completed'}}});
         scheduled.delete(id);
-      },beforeMs+afterMs);
+      },beforeMs+(Array.isArray(afterMs)?afterMs[turn-1]:afterMs));
       scheduled.set(id,[header,finish]);
     } else if (id === '1') {
       const pids = [process.pid];

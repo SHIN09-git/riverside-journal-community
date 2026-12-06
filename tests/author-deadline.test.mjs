@@ -68,7 +68,8 @@ test('剧情与机关使用各自从提交起算的总期限，途中选写机�
     assert.ok(chosen.times.generated-chosen.times.submitted>1300);
     const late=await play(unspecified,{contentMs:5000,codeMs:500,beforeMs:750,afterMs:40});
     assert.equal(late.stage,'timed_out');assert.equal(late.times.generated,undefined);
-    const repair=await play(explicit,{contentMs:5000,codeMs:2000,beforeMs:0,afterMs:1200,invalidFirst:true});
+    // Acknowledge the invalid first draft promptly. The repair spans the original deadline.
+    const repair=await play(explicit,{contentMs:5000,codeMs:7000,beforeMs:0,afterMs:[350,75_000],invalidFirst:true});
     assert.equal(repair.stage,'timed_out');assert.equal(repair.attempts.length,2);
   } finally {
     authors.closeAll();

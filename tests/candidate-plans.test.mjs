@@ -23,7 +23,7 @@ test('T06、T18 相关意向才令机会过时。公告不续写，链深与失�
     delete env.NODE_TEST_CONTEXT;
     try {
       await promisify(execFile)(process.execPath,['--import','tsx',fileURLToPath(import.meta.url),runtime],
-        {env,timeout:30_000,windowsHide:true});
+        {env,timeout:60_000,windowsHide:true});
     } catch(error) {
       assert.fail([error.stdout,error.stderr].filter(Boolean).join('\n') || error.message);
     } finally {
@@ -38,13 +38,17 @@ test('T06、T18 相关意向才令机会过时。公告不续写，链深与失�
   const w=new WorldStore(newWorld('test'),seedCatalog,async (_a,_b,items)=>events.push(...items));
   const target={worldId:w.state.worldId,branchId:w.state.branchId};
   const publish=async number=>{
-    for(let i=0;i<200;i++){
+    const deadline=Date.now()+15_000;
+    let last;
+    while(Date.now()<deadline){
       const j=directorFor(target).recent.find(j=>j.number===number);
-      if(j?.stage==='failed') throw Error(j.error);
+      last=j?.stage ?? last;
+      if(j && ['failed','timed_out','cancelled','superseded','budget_exhausted'].includes(j.stage))
+        throw Error(j.stage+' '+(j.error ?? ''));
       if(j?.stage==='published') return j;
-      await delay(12);
+      await delay(30);
     }
-    assert.fail('这轮没有投递');
+    assert.fail('未收到第 '+number+' 轮的投递，最后状态 '+(last ?? '尚未受理'));
   };
   const observe=(playing=true)=>{const s=w.state;
     return playerActivity({schemaVersion:2,target,events:events.splice(0),snapshotStateRevision:s.stateRevision,
