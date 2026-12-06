@@ -396,12 +396,14 @@ try {
   }
   if(qualityCase) try {
     const current=page && !page.isClosed();
-    const authorPrefix=mode==='mock'?null:'RIVERSIDE_'+mode.toUpperCase()+'_';
+    const authorPrefix=mode==='mock' || replayConcert?null:'RIVERSIDE_'+mode.toUpperCase()+'_';
     const file=await qualityTools.writeQualityRun({art,root,runtime:path.join(temp,'runtime'),qualityCase,health:connectedHealth,build:qualityBuild,
       ...qualitySession,mode,kind:replayConcert?'archive_replay':mode==='mock'?'mock':'real_provider',
       startSave:qualityStartSave,endSave:current?await saved().catch(()=>null):null,
       browser:current?await page.evaluate(()=>({userAgent:navigator.userAgent,headless:true})).catch(()=>null):null,
-      viewport:current?page.viewportSize():null,error:qualityFailure,
+      viewport:current?page.viewportSize():null,
+      audioSettings:current?await page.evaluate(()=>JSON.parse(localStorage.getItem('riverside.sound.v1') ?? 'null')).catch(()=>null):null,
+      error:qualityFailure,
       routeSource:providerArg?'--provider':process.argv.includes('--real') && process.env.RIVERSIDE_AGENT?'RIVERSIDE_AGENT':'runner_default',
       requestedModel:authorPrefix?process.env[authorPrefix+'MODEL']:null,requestedEffort:authorPrefix?process.env[authorPrefix+'EFFORT']:null,
       sampleMode:process.argv.some(arg=>arg==='--check-safe-delivery' || arg.startsWith('--episode-choice='))?'controlled':'natural',

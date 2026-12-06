@@ -168,6 +168,10 @@ export async function verifyInstalledJourney(root,directory) {
         await whenState(state=>state.player.region===region,'前往'+name);
         await wait(180);
       }});
+    for(const stage of actions) {
+      expect(stage);
+      assert.ok(report.stages[stage],'缺少阶段证据 '+stage);
+    }
     expect('browserErrors');
     assert.deepEqual(report.browserErrors,[]);
     report.status='passed';

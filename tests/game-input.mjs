@@ -26,6 +26,7 @@ export function readSavedWorld(page) {
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;
+      if (!db.objectStoreNames.contains('worlds')) { db.close(); resolve(undefined); return; }
       const tx = db.transaction('worlds','readonly');
       const current = tx.objectStore('worlds').get('current');
       tx.oncomplete = () => { db.close(); resolve(current.result); };

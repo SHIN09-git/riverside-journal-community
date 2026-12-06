@@ -148,7 +148,7 @@ export function qualityRequests({report,jobEvents,caseId,build,startedAt,startSa
   return rows;
 }
 
-export async function writeQualityRun({art,root,runtime,qualityCase,health,build:capturedBuild,mode,kind,startedAt,sessionId=randomUUID(),
+export async function writeQualityRun({art,root,runtime,qualityCase,health,build:capturedBuild,mode,kind,startedAt,endedAt=Date.now(),sessionId=randomUUID(),
     startSave,endSave,browser,viewport,routeSource,routeReport='实机路线.json',error,pace,continueAfterGap=false,
     sampleMode='natural',installedStages,playerZip,requestedModel=null,requestedEffort=null,recordedEnvironment,audioSettings}) {
   const reasons={};
@@ -232,7 +232,8 @@ export async function writeQualityRun({art,root,runtime,qualityCase,health,build
   if(!evidence.screenshots.length) reasons.screenshots='本次运行未留截图。';
   const file=path.join(art,'quality-run.json');
   await writeJSON(file,{schemaVersion:'quality-run/v1',recordStatus:'recorded',sessionId,caseId:qualityCase.id,
-    variant:qualityCase.variant ?? null,requestedIntent:qualityCase.intent ?? null,startedAt:startedAt ?? null,endedAt:Date.now(),build,
+    variant:qualityCase.variant ?? null,requestedIntent:qualityCase.intent ?? null,startedAt:startedAt ?? null,endedAt,build,
+    ...(installed && {reviewedAt:Date.now()}),
     environment:{...environment,browser:browser ?? null,viewport:viewport ?? null,
       input:{methods:['mouse','keyboard'],text:installed?'fixture_selection':'automated_fill',ime:'not_used'},audioSettings:audioSettings ?? null},
     author:{kind,route:mode,requestedModel:modelRequest,reportedModel,
@@ -258,7 +259,9 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
     const manifest=await readQualityCases();
     console.log(await writeQualityRun({art,root:path.resolve(values['install-dir']),runtime:path.join(art,'runtime'),
       qualityCase:{id:'O-04',baselineCommit:manifest.baselineCommit},health:receipt,mode:'mock',kind:'fixed_fixture',
-      startedAt:receipt.startedAt ?? null,sessionId:receipt.sessionId,startSave:await readJSON(path.join(art,'quality-start-save.json')).catch(absent),
+      startedAt:receipt.startedAt ?? null,endedAt:receipt.endedAt ?? null,
+      sessionId:receipt.sessionId ?? 'installed-'+digest(JSON.stringify([receipt.startedAt,receipt.target,receipt.buildId])),
+      startSave:await readJSON(path.join(art,'quality-start-save.json')).catch(absent),
       endSave:await readJSON(path.join(art,'quality-end-save.json')).catch(absent),browser:receipt.browser,viewport:receipt.viewport,
       routeSource:receipt.environment?.authorConfigSource ?? 'installed_runner',routeReport:path.basename(values.installed),installedStages:receipt.stages ?? {},
       recordedEnvironment:receipt.environment,

@@ -47,13 +47,16 @@ export async function verifyRevisit({page,btn,saved,whenState,travel,origin,art,
   const question=await revealReply(page,'「药畦边的帮手」后来怎么样了？');
   assert.equal(await question.getAttribute('data-act'),'news-ask:'+decision.eventId);
   await question.click();
-  await page.getByText('我这里还没听到新消息。',{exact:true}).waitFor();
+  const offlineReply='暂时连不上行记服务，稍后会重试。';
+  await page.getByText(offlineReply,{exact:true}).waitFor();
   assert.equal(await btn('我在这里听回信').count(),0);
   await whenState(s=>s.history.some(e=>e.text.includes('药畦边的帮手」后来怎么样了')),'采药人听到了玩家问的这件事');
+  await page.screenshot({path:path.join(art,'stream-revisit-offline.png')});
   assert.deepEqual(errors,[]);
   await writeFile(path.join(art,'stream-revisit.json'),JSON.stringify({source:'generated-data',author:'offline',
     originalBranch:original.branchId,branch:after.branchId,build:after.buildId,viewport:page.viewportSize(),scale:125,
     exact:after.activePackages.map(r=>[r.regionId,r.contentHash]),guest:{id:guestId,...g},choices:after.decisions[region.id],
-    precedingAction:before.history.filter(e=>e.text.includes('小岚')).slice(-4),testimony,askedAbout:decision.eventId,offlineRestored:true,errors},null,2));
+    precedingAction:before.history.filter(e=>e.text.includes('小岚')).slice(-4),testimony,askedAbout:decision.eventId,
+    offlineReply,offlineRestored:true,errors},null,2));
   console.log('真实作者写的药畦和采药人按原版本回到游戏。与来客同格交谈、托付药根、离线重开和回顾均成功。');
 }

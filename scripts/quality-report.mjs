@@ -10,6 +10,7 @@ const stages=['accepted','validDraft','published','resourcesReady','activated','
 const measures=['calls','inputTokens','cachedInputTokens','outputTokens','reasoningTokens'];
 const usageFields={inputTokens:'input_tokens',cachedInputTokens:'cached_input_tokens',outputTokens:'output_tokens',reasoningTokens:'reasoning_output_tokens'};
 const hasProof=milestone=>milestone?.status==='observed' && milestone.proof!=null;
+const recordedAt=run=>run.reviewedAt ?? run.endedAt ?? 0;
 function countBy(values) {
   const counts=Object.create(null);
   for(const value of values) counts[value]=(counts[value] ?? 0)+1;
@@ -33,7 +34,7 @@ function collectRequestSnapshots(sources) {
     const target=request.target ?? run.target;
     const key=JSON.stringify(target?.worldId && target.branchId ? [target.worldId,target.branchId] : [run.sessionId ?? source,index]);
     if(!worlds.has(key)) worlds.set(key,[]);
-    worlds.get(key).push({source,sessionId:run.sessionId,request,target,at:run.endedAt ?? 0,index});
+    worlds.get(key).push({source,sessionId:run.sessionId,request,target,at:recordedAt(run),index});
   }
   return worlds;
 }
@@ -124,7 +125,7 @@ function countCohort(key,sources) {
 }
 
 export function summarizeQualityRuns(sources,manifest) {
-  const runs=sources.slice().sort((a,b)=>(a.run.endedAt ?? 0)-(b.run.endedAt ?? 0) || a.source.localeCompare(b.source));
+  const runs=sources.slice().sort((a,b)=>recordedAt(a.run)-recordedAt(b.run) || a.source.localeCompare(b.source));
   const sessions=new Map();
   for(const {source,run} of runs) {
     if(run.schemaVersion!=='quality-run/v1' || !run.caseId || !Array.isArray(run.requests)) throw Error('质量运行记录格式无效：'+source);
@@ -178,10 +179,12 @@ function qualityMarkdown(report) {
     '', '| 案例 | 状态 | 批次 |','| --- | --- | ---: |',
     ...report.cases.map(item=>`| ${clean(item.caseId+' '+item.title)} | ${item.status} | ${item.cohorts} |`)];
   for(const cohort of report.cohorts) {
+    const calls=cohort.requestedCost.calls;
     lines.push('',`## ${clean(cohort.caseId)} · ${clean(cohort.authorKind)} · ${clean(cohort.operator)}`,'',
       `构建 ${clean(cohort.build.buildId)}，作者运行版本 ${clean(cohort.build.authorRuntimeRevision)}，作者渠道 ${clean(cohort.route)}。`,
       `记录 ${cohort.sessions} 个会话，${cohort.requests} 个请求记录。已确认受理 ${cohort.accepted} 个，请求身份未知 ${cohort.unknownRequestIdentity} 个。`,
-      `会话状态 ${states(cohort.sessionStatuses)}。请求状态 ${states(cohort.requestStatuses)}。`,'',
+      `会话状态 ${states(cohort.sessionStatuses)}。请求状态 ${states(cohort.requestStatuses)}。`,
+      `已登记的作者调用合计 ${clean(calls.knownTotal)} 次。${calls.unknownRequests} 个请求的调用数未知。`,'',
       '| 阶段 | 已确认受理的请求 | 缺受理证据的请求 |','| --- | ---: | ---: |',
       ...stages.map(stage=>`| ${stage} | ${cohort.funnel[stage]} | ${cohort.observedWithoutAcceptance[stage]} |`));
   }
