@@ -8,10 +8,10 @@ import { FERRY_DOCK } from '../../content/seed/regions.ts';
 import { packCandidate, publishBuilt, requestWithdrawal, offerResolution, saveOfferDecision } from './packages.mjs';
 import { instanceId, replaceSnapshot, runtimeDir } from './local.mjs';
 import { writeDestination } from './destination.mjs';
-import { writeEpisode,knownEpisodeFacts,legacyOpeningPassageFailure,openingKitPassage } from './episode-author.mjs';
+import { writeEpisode,knownEpisodeFacts,legacyOpeningPassageFailure,normalizeOpeningKitPassage,openingKitPassage } from './episode-author.mjs';
 import {assertPlayerText,collectPlayerText} from './player-text.mjs';
 import {generationFailure} from '../contracts/generation-feedback.ts';
-import {languageRepairPaths,assertTextRevision,readStoryCandidate} from './story-review.mjs';
+import {languageRepairPaths,assertTextRevision,openingGateReviewConflict,openingGateReviewVersion,readStoryCandidate} from './story-review.mjs';
 import { requestsSluice, writeMechanic } from './mechanic-author.mjs';
 import { worldContext } from '../contracts/episode.ts';
 import {sceneAuthoringContract} from '../contracts/scene-authoring.ts';
@@ -1934,6 +1934,16 @@ async function acquireDraft(j, dir, measurement, signal, valid, shape, useSaved)
   return measurement.artifact ? validateDraftShape(j,measurement,signal,measurement.artifact,shape,result) : result;
 }
 
+function openingGateEvidence(branch,request,draft) {
+  if (request.journey?.kind!=='opening' || !draft.sceneKitPlan || draft.episode.anchor!==white.gate) return;
+  const victory=branch?.latest?.worldSummary.world?.frontier?.victory;
+  const event=victory && eventFor(branch,victory);
+  const verified=event?.kind==='combat_resolved' && event.origin==='player' && event.payload.hpAfter===0 &&
+    event.targetIds.includes(white.gate) && event.targetIds.includes(white.warden);
+  return {anchorId:white.gate,sourceRegion:white.pass,physicalPassage:'host_built',requires:'defeat_warden',
+    victoryEvent:verified ? {eventId:event.eventId,kind:event.kind,targetIds:event.targetIds} : null};
+}
+
 async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
   const candidate = path.join(dir,measurement.number===1?'candidate':'candidate-'+measurement.number);
   const draftHash = (measurement.artifact ?? j.production.checkpoint.artifact)?.sha256 ?? null;
@@ -1992,7 +2002,8 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
   markMilestone(j,'structure',contentHash);
   await productionEvent(j,'milestone',{id:'structure',artifactHash:contentHash});
   if (j.source!=='mock' && draft.episode && !draft._mechanic) {
-    const reading = measurement.storyReview = {started:clock.now()};
+    const openingGate=openingGateEvidence(branch,j.request,draft);
+    const reading = measurement.storyReview = {started:clock.now(),...(openingGate && {openingGate})};
     j.production.status = 'reviewing';
     await productionEvent(j,'reading_story');
     const recovered = ['reviewing','review'].includes(checkpoint.recoveredOutput?.phase) ? checkpoint.recoveredOutput : null;
@@ -2008,7 +2019,7 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
     try {
       if (!recovered) await beginProviderTurn(j,measurement.token,'reviewing');
       signal.throwIfAborted();
-      const storyDraft=j.play?.openingPassage ? {...draft,episode:{...draft.episode,site:{...draft.episode.site,open:true}}} : draft;
+      const storyDraft=j.play?.openingPassage ? {...draft,episode:normalizeOpeningKitPassage(draft.episode,j.play.openingPassage)} : draft;
       issues = await abortable(signal,readStoryCandidate(authors,dir,j.request,storyDraft,signal,stats=>{
         if (stats.turnSubmitted || stats.hostActivity==='awaiting_claim') point('submitted',stats.turnSubmitted);
         if (stats.hostActivity==='claimed') point('claimed');
@@ -2016,7 +2027,7 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
         if (stats.firstDelta || stats.hostActivity==='delivered') point('first_result',stats.firstDelta);
         if (stats.turnCompleted) point('provider_completed',stats.turnCompleted);
         return authorProgress(j,reading,valid,stats,'reviewing',measurement.token);
-      },measurement.token,fields,recoveredText));
+      },measurement.token,fields,recoveredText,openingGate));
       markProviderHandled(j,measurement.token,'reviewing');
       if (recovered) delete checkpoint.recoveredOutput;
     } catch (error) {
@@ -2176,26 +2187,47 @@ const authorAttempts = job => job.attempts.filter(attempt=>!['revalidate','local
 async function reopenFailedOpeningPassage(j,branch,validatorChanged) {
   const p=j.production, {artifact,pendingRepair}=p.checkpoint;
   const previous=j.request.retryOfJobId && jobsById.get(j.request.retryOfJobId);
+  if (previous?.stage!=='failed' || previous.request.journey?.kind!=='opening') return false;
   const diagnosis=pendingRepair?.errors?.[0];
-  if (previous?.stage!=='failed' || previous.request.journey?.kind!=='opening' || pendingRepair?.kind!=='full' ||
-      pendingRepair.errors.length!==1 || diagnosis?.code!=='gameplay' || diagnosis.pointer!=='' ||
-      diagnosis.message!==legacyOpeningPassageFailure) return false;
+  const priorGrant=previous.production.checkpoint.openingPassageRecovery, last=previous.attempts.at(-1);
+  const oldPassage=pendingRepair?.kind==='full' && pendingRepair.errors.length===1 && diagnosis?.code==='gameplay' &&
+    diagnosis.pointer==='' && diagnosis.message===legacyOpeningPassageFailure;
+  const reviewIssue=last?.storyReview?.issues?.[0];
+  const oldReview=priorGrant && last?.kind==='revalidate' && last.parentAttemptId===priorGrant.parentAttemptId &&
+    last.parentArtifactHash===priorGrant.baseArtifactHash && pendingRepair?.kind==='design_replan' &&
+    pendingRepair.errors.length===1 && diagnosis?.code==='fixture_conflict' && diagnosis.pointer===reviewIssue?.path &&
+    openingGateReviewConflict(last.storyReview?.issues,previous.play?.openingPassage);
+  if (priorGrant && (!oldReview || priorGrant.reviewRuleVersion===openingGateReviewVersion))
+    throw Error('这份首站已按当前的通道规则重验。已保存审读指出的问题。');
+  if (!oldPassage && !oldReview) return false;
   const old=previous.request.journey, current=j.request.journey, saved=previous.production.checkpoint.artifact;
   const chapter=branch?.latest?.worldSummary.world?.chapter, intent=branch && eventFor(branch,old.intentEventId);
-  const parent=previous.attempts.find(attempt=>attempt.kind==='author' && attempt.artifact?.sha256===artifact?.sha256 &&
+  const source=productionLineage(previous).find(job=>job.id===artifact?.jobId);
+  const parent=source?.attempts.find(attempt=>attempt.kind==='author' && attempt.artifact?.sha256===artifact?.sha256 &&
     attempt.artifact?.path===artifact?.path);
   if (!validatorChanged || !artifact?.complete || artifact.internal || artifact.kind!=='draft' || !parent ||
-      artifact.jobId!==previous.id || saved?.sha256!==artifact.sha256 || pendingRepair.baseDraftHash!==artifact.sha256 ||
+      saved?.sha256!==artifact.sha256 || pendingRepair.baseDraftHash!==artifact.sha256 ||
       p.requestId!==previous.production.requestId || p.unitId!==previous.production.unitId || !intent || p.intentRevision!==intent.eventSeq ||
       current?.kind!=='opening' || current.rootEventId!==old.rootEventId || current.intentEventId!==old.intentEventId || current.goal!==old.goal ||
       chapter?.rootEventId!==old.rootEventId || chapter?.intentEventId!==old.intentEventId || chapter?.goal!==old.goal ||
       intent.kind!=='intent_expressed' || intent.origin!=='player' || intent.payload.words!==old.goal)
     throw Error('当前路引与保存的首站原稿不再匹配，请核对当前愿望。');
   const raw=JSON.parse(await loadArtifact(j,artifact));
-  if (raw.proposal?.kind!=='episode' || !openingKitPassage(normalizeDraft(j,raw,artifact),j.request))
+  const draft=raw.proposal?.kind==='episode' && normalizeDraft(j,raw,artifact);
+  const passage=draft && openingKitPassage(draft,j.request);
+  if (!passage)
     throw Error('首站原稿需要不同的开路条件，无法沿用这次通道修正。');
-  p.checkpoint.openingPassageRecovery={sourceJobId:previous.id,parentAttemptId:parent.token,baseArtifactHash:artifact.sha256,
+  if (oldReview) {
+    const previousWorld=previous.request.activity.world, gate=openingGateEvidence(branch,j.request,draft);
+    if (priorGrant.baseArtifactHash!==artifact.sha256 || priorGrant.intentEventId!==intent.eventId ||
+        priorGrant.intentRevision!==p.intentRevision || !openingGateReviewConflict([reviewIssue],passage) ||
+        !gate?.victoryEvent || gate.victoryEvent.eventId!==previousWorld.frontier?.victory ||
+        previousWorld.fixtures?.some(fixture=>fixture.id===white.gate))
+      throw Error('保存的审读意见与这次核对的关门事实不一致。');
+  }
+  p.checkpoint.openingPassageRecovery={sourceJobId:source.id,parentAttemptId:parent.token,baseArtifactHash:artifact.sha256,
     intentEventId:old.intentEventId,intentRevision:p.intentRevision,validatorVersion:p.checkpoint.dependencies.validatorVersion,
+    reviewRuleVersion:openingGateReviewVersion,...(oldReview && {reviewedJobId:previous.id,reviewedAttemptId:last.token}),
     productionBudgetUsedMs:productionUsed(p.budget)};
   delete p.checkpoint.pendingRepair;
   await productionEvent(j,'opening_passage_recheck',p.checkpoint.openingPassageRecovery);

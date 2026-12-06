@@ -46,6 +46,12 @@ export function openingKitPassage(draft,request) {
   return {nodeId:first.id,choiceIndex:index};
 }
 
+export function normalizeOpeningKitPassage(episode,{choiceIndex}) {
+  const [first,...rest]=episode.moments;
+  const choices=first.choices.map((choice,index)=>index===choiceIndex ? {...choice,open:false} : choice);
+  return {...episode,site:{...episode.site,open:true},moments:[{...first,choices},...rest]};
+}
+
 export function episodePrompt(request, feedback) {
   const a = request.activity;
   const preference=request.authorConfig?.preference;
@@ -63,7 +69,7 @@ export function episodePrompt(request, feedback) {
     request.journey?.kind==='opening' &&
       '新站要等断旗关打通才能进入。届时守卫洛安在断旗关（'+white.pass+'）。如果后续要问他，可以用人物目标 '+white.rowan+'；仅在剧情确实要求人物在特定地点时声明 entity-at 依赖。快照中的开局位置不能当作抵达时的位置。',
     request.journey?.kind==='opening' &&
-      '首图用 episode.anchor="'+white.gate+'"、episode.route=null、site.open=true。site.open 只登记能往返的物理通道，玩家仍须真实解除断旗关的封锁才能通过。把首图的实质动作放在站内。关门处的出发选项只确认出发，可以暂不出发。首图入口无需交钱、交物或先去别处开路。',
+      '首图用 episode.anchor="'+white.gate+'"、episode.route=null、site.open=true。site.open 只登记能往返的物理通道，玩家仍须真实解除断旗关的封锁才能通过。把首图的实质动作放在站内。关门处的出发选项只确认出发，choice.open=false。玩家可以暂不出发。首图入口无需交钱、交物或先去别处开路。',
     openingConcert(request) && !scope &&
       '这张首站可以很小：在关外摆一个能直接到达的台口。使用 episode、site.open=true、site.scenery="recipe/inn-courtyard-v1"、site.music="market-reel"，音乐台初态 playing。一位本地乐手加一个可亲自做完的旁听选择就能成一场戏。听完曲终可用 rest-stage；不想留下也能回去。依照玩家原话决定是否邀请他参与。用能跨状态成立的简短物件名称和说明，舞台开演或歇息由真实物件显示。',
     openingConcert(request) && scope &&
@@ -245,10 +251,10 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
     throw Error('手写新图时须用 customScene 说明为何需要自定义布置。');
   if(d.customScene && draftSite.props.filter(p=>p.kind==='wall-fragment').length>20)
     throw Error('自定义图有过多装饰墙段。请用场景组合或为玩法保留必要的墙。');
-  const site=d.sceneKitPlan ? compileKitSite(draftSite,d.episode.moments,d.sceneKitPlan) : composeSite(draftSite,d.episode.moments);
+  const layout=d.sceneKitPlan ? compileKitSite(draftSite,d.episode.moments,d.sceneKitPlan) : composeSite(draftSite,d.episode.moments);
   const openingPassage=!mechanism && openingKitPassage({...d,authorBasis:_basis},request);
-  if (openingPassage) site.open=true;
-  const compiled=compileAuthoredChoices({...d.episode,site:d.sceneKitPlan ? site : draftSite});
+  const authored={...d.episode,site:d.sceneKitPlan ? layout : draftSite};
+  const compiled=compileAuthoredChoices(openingPassage ? normalizeOpeningKitPassage(authored,openingPassage) : authored);
   for (const resident of [
     ...(d.episode.site?.people ?? []),
     ...compiled.moments.flatMap(moment=>moment.choices.flatMap(choice=>choice.visitor ? [choice.visitor] : [])),
@@ -256,6 +262,7 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
     if (resident.persona && !localAppearanceId.safeParse(resident.persona.appearanceId).success)
       throw Error('当地人物 '+resident.id+' 的外观请从 people 目录中选择。伊芙、洛安和玛菈沿用固定身份。');
   }
+  const site=openingPassage ? compiled.site : layout;
   const e = {...compiled,site};
   if(request.journey?.kind==='opening' || !request.journey && request.story?.origin===white.village) {
     if(!site || e.anchor!==white.gate || e.route || !site.open) {
@@ -330,7 +337,8 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
   reviewEpisode(e,request,d.editorial);
   if (['reeds','terraces'].includes(request.story?.choice) && !site) throw Error('玩家选了去芦湾或梯田，请提供可进入的地点。');
   const play = describeEpisode({...d,episode:compiled},request.activity.world);
-  if(openingPassage) play.openingPassage={...openingPassage,path:'/episode/site/open',oldValue:false,value:true};
+  if(openingPassage) play.openingPassage={...openingPassage,path:'/episode/site/open',oldValue:false,value:true,
+    redundantChoiceOpenPath:'/episode/moments/0/choices/'+openingPassage.choiceIndex+'/open'};
   if(delivery) play.delivery=delivery;
   if(d.sceneKitPlan) play.sceneKit={id:d.sceneKitPlan.kitId,variant:d.sceneKitPlan.variant,compiledProps:site.props.length,
     authoredProps:0,layoutBytes:Buffer.byteLength(JSON.stringify(d.sceneKitPlan))+Buffer.byteLength(JSON.stringify(draftSite))};

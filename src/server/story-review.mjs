@@ -10,17 +10,25 @@ const review=z.strictObject({issues:z.array(z.union([
   z.strictObject({nodeId:z.string().min(1).max(36),...details})
 ])).max(3)});
 
+export const openingGateReviewVersion='built-in-opening-gate-v1';
+
+export function openingGateReviewConflict(issues,passage) {
+  return !!passage && issues?.length===1 && issues[0].kind==='fixture_conflict' &&
+    issues[0].path==='episode.moments[0].choices['+passage.choiceIndex+'].outcome';
+}
+
 // One reading per candidate, inside the same attempt deadline and author-call budget.
-export async function readStoryCandidate(authors,dir,request,draft,signal,progress,attempt,fields=collectPlayerText(draft),recoveredText) {
+export async function readStoryCandidate(authors,dir,request,draft,signal,progress,attempt,fields=collectPlayerText(draft),recoveredText,openingGate) {
   const structured=draft.episode?.choiceContract===choiceActionContract;
   const prompt=[
     '审读这份准备在游戏里发布的候选。用所给结构提交会影响游玩的具体问题；没有问题可以交空列表。',
-    structured && '沿可能的分支核对按钮、正文、证词和人物反应。只有 fixture 动作会改变门闩、粮车、粮架、舞台或当面交粮。观察允许描述真实的已有状态。自由文字若声称开门、装卸、交货、开演或收场已经发生，核对当前选项和之前经过的动作。发现冲突用 fixture_conflict，引用准确字段和短句，指出该补实际动作还是改写叙述。依赖已有物件现在的状态，要在 authorBasis.reads 写对应 fixture-state；引用过去发生的事要有事实来源。单纯表达偏好和听故事可以同物资、同通路收尾。',
+    openingGate && '断旗关的关门属于游戏内置通行条件。主持程序已核对首站的地理往返，实际进入仍须战胜守关人。请用 openingGate.victoryEvent 核对已经记录的胜利。值为 null 时，这份请求尚无已核实的胜利，出发仍要等关门打开。已经核实胜利后，从关门出发是行路。关门没有登记为剧情物件，通行依据由游戏维护。',
+    structured && '沿可能的分支核对按钮、正文、证词和人物反应。用 fixture 动作核查已登记物件的门闩、粮车、粮架、舞台和交粮。观察允许描述真实的已有状态。自由文字若声称这些物件的开门、装卸、交货、开演或收场已经发生，核对当前选项和之前经过的动作。发现冲突用 fixture_conflict，引用准确字段和短句，指出该补实际动作还是改写叙述。依赖这些物件现在的状态，要在 authorBasis.reads 写对应 fixture-state；引用过去发生的事要有事实来源。单纯表达偏好和听故事可以同物资、同通路收尾。',
     JSON.stringify({intent:request.story,clues:request.activity.clues,actions:request.activity.causalEvents,
       facts:request.activity.world,related:request.relatedHistory,experiences:request.storylinePlay,
       recentPlayerActions:request.recentPlay?.map(p=>({name:p.name,actions:p.novelty?.experience?.actions,
         consequences:p.novelty?.experience?.results,lastAction:p.lastAction})).slice(-4),
-      budget:request.continuationBudget,candidate:draft,fixtureResults:structured?fixtureActionOutcome:undefined,
+      budget:request.continuationBudget,candidate:draft,openingGate,fixtureResults:structured?fixtureActionOutcome:undefined,
       fields:fields.map(({text,...field})=>field)})
   ].filter(Boolean).join('\n\n');
   const result=review.parse(await authors.draft(request.target,dir,review,prompt,signal,progress,{

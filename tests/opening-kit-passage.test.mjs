@@ -7,7 +7,8 @@ import {distance} from '../content/seed/regions.ts';
 import {sampleFrontier} from '../content/authoring/sample-frontier.mjs';
 import {checkPayload,describe} from '../src/contracts/content.ts';
 import {firstStops,white} from '../src/contracts/whitebriar.ts';
-import {episodePrompt,legacyOpeningPassageFailure,openingKitPassage,writeEpisode} from '../src/server/episode-author.mjs';
+import {episodePrompt,legacyOpeningPassageFailure,normalizeOpeningKitPassage,openingKitPassage,writeEpisode} from '../src/server/episode-author.mjs';
+import {openingGateReviewConflict,readStoryCandidate} from '../src/server/story-review.mjs';
 import {authorWorld} from '../src/world/episodes.ts';
 import {face,newAdventure,WorldStore} from '../src/world/store.ts';
 import {whiteBattle} from '../src/world/whitebriar.ts';
@@ -45,12 +46,13 @@ test('组合首图打开物理往返，原稿与节点不变，胜利之前仍�
   t.after(()=>rm(directory,{recursive:true}));
   const play=await writeEpisode(directory,draft,request,packageId);
   assert.deepEqual(draft,original);
-  assert.deepEqual(play.openingPassage,{nodeId:'depart',choiceIndex:0,path:'/episode/site/open',oldValue:false,value:true});
+  assert.deepEqual(play.openingPassage,{nodeId:'depart',choiceIndex:0,path:'/episode/site/open',oldValue:false,value:true,
+    redundantChoiceOpenPath:'/episode/moments/0/choices/0/open'});
   const manifest=JSON.parse(await readFile(path.join(directory,'manifest.json'),'utf8'));
   const files=new Map(await Promise.all(manifest.files.map(async file=>[file,await readFile(path.join(directory,file))])));
   const pack=await checkPayload(await describe(manifest,files,'test'),files);
   assert.equal(pack.region.episode.site.open,true);
-  assert.equal(pack.region.episode.moments[0].choices[0].open,true);
+  assert.deepEqual(pack.region.episode.moments[0].choices[0],{...original.episode.moments[0].choices[0],open:false});
   assert.equal(pack.region.episode.moments[0].choices[1].next,null);
   assert.equal((await game.activate(pack,async()=>{})).phase,'active');
   const blocked=await game.perform(world=>world.takePassage(pack.region.id));
@@ -68,6 +70,32 @@ test('组合首图打开物理往返，原稿与节点不变，胜利之前仍�
   assert.ok((await game.perform(world=>world.takePassage(pack.region.id))).ok);
   assert.equal(game.state.player.region,pack.region.id);
   assert.match(episodePrompt(request),/site\.open=true[\s\S]*物理通道[\s\S]*真实解除断旗关/);
+});
+
+test('审读收到和实机一致的首站通路及内置关门证据，仍返回实际审读意见',async()=>{
+  const {request,draft}=fixture();
+  const passage=openingKitPassage(draft,request);
+  const episode=normalizeOpeningKitPassage(draft.episode,passage);
+  const gate={anchorId:white.gate,sourceRegion:white.pass,physicalPassage:'host_built',requires:'defeat_warden',
+    victoryEvent:{eventId:request.target.branchId+':25',kind:'combat_resolved',targetIds:[white.gate,white.warden]}};
+  const issue={kind:'fixture_conflict',path:'episode.moments[0].choices[0].outcome',
+    quote:draft.episode.moments[0].choices[0].outcome,fix:'仍须核对提到的路标。'};
+  const authors={draft(_target,_dir,_shape,prompt){
+    assert.match(prompt,/真实进入|实际进入仍须战胜守关人/);
+    const data=JSON.parse(prompt.split('\n').find(line=>line.startsWith('{"intent":')));
+    assert.deepEqual(data.openingGate,gate);
+    assert.equal(data.candidate.episode.site.open,true);
+    assert.equal(data.candidate.episode.moments[0].choices[0].open,false);
+    assert.equal(data.candidate.episode.moments[0].choices[0].outcome,issue.quote);
+    return {issues:[issue]};
+  }};
+  const result=await readStoryCandidate(authors,undefined,request,{...draft,episode},new AbortController().signal,()=>{},'test',
+    undefined,undefined,gate);
+  assert.deepEqual(result,[issue]);
+  assert.equal(openingGateReviewConflict(result,passage),true);
+  assert.equal(openingGateReviewConflict([{...issue,kind:'language'}],passage),false);
+  assert.equal(openingGateReviewConflict([{...issue,path:'episode.moments[1].choices[0].outcome'}],passage),false);
+  assert.equal(openingGateReviewConflict([issue,issue],passage),false);
 });
 
 test('有代价或奖励、依赖物资、从别处开路及手写首图沿用原门禁',async()=>{
