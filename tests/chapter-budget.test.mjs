@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -35,20 +35,29 @@ test('章内限额在改写和读档后仍累计，耗尽后可以放下目标',
     return chapter;
   };
   const status=()=>directorFor(target());
-  const wait=async(get)=>{
-    for(let i=0;i<160;i++) {
-      const value=get();
+  const wait=async(get,label)=>{
+    const deadline=Date.now()+15_000;
+    do {
+      const value=await get();
       if(value) return value;
-      await delay(15);
-    }
-    assert.fail(JSON.stringify(status().recent));
+      await delay(40);
+    } while(Date.now()<deadline);
+    assert.fail('等待'+label+'超时。'+JSON.stringify(status().recent));
   };
+  const waitForJob=(stage,matches)=>wait(async()=>{
+    const job=status().recent.find(candidate=>candidate.stage===stage && matches(candidate));
+    if (!job) return;
+    // The visible stage can change before writing the final checkpoint.
+    const saved=await readFile(path.join(temp,'journeys',job.id,'checkpoint.json'),'utf8')
+      .then(JSON.parse).catch(error=>{if(error.code!=='ENOENT') throw error;});
+    if (saved?.generationSeq===job.generationSeq && saved.budget.chargedSince===null) return job;
+  },stage+' 任务结清并保存');
   try {
     const original='从银色塔楼借一艘能飞的船';
     const retarget=goal=>game.perform(d=>d.changeDestination(goal));
     assert.ok((await retarget(original)).ok);
     const chapter=await upload();
-    await wait(()=>status().latest?.stage==='capability_gap');
+    await waitForJob('capability_gap',job=>job.triggerEventId===chapter.intentEventId);
     const root=chapter.rootEventId;
     const priorBranch=game.state.branchId;
     for(let i=1;i<8;i++) {
@@ -56,12 +65,12 @@ test('章内限额在改写和读档后仍累计，耗尽后可以放下目标',
       assert.ok((await retarget(original+'，方案'+i)).ok);
       const current=await upload();
       assert.equal(current.rootEventId,root);
-      await wait(()=>status().recent.some(j=>j.triggerEventId===current.intentEventId && j.stage==='capability_gap'));
+      await waitForJob('capability_gap',job=>job.triggerEventId===current.intentEventId);
     }
     assert.notEqual(game.state.branchId,priorBranch);
     assert.ok((await retarget(original+'，再换一份写法')).ok);
     await upload();
-    const cap=await wait(()=>status().continuationNotice);
+    const cap=await wait(()=>status().continuationNotice,'本章限额提示');
     assert.equal(cap.reason,'attempts');
     assert.equal(status().total,4);
     assert.equal(currentChapter(game.state).result,undefined);
@@ -80,7 +89,7 @@ test('章内限额在改写和读档后仍累计，耗尽后可以放下目标',
     assert.ok(asksHere(newChapter.anchorId));
     assert.equal(asksHere(white.gate),false);
     assert.equal(game.state.chapters.length,2);
-    await wait(()=>status().recent.some(j=>j.chapterId===newChapter.rootEventId && j.stage==='capability_gap'));
+    await waitForJob('capability_gap',job=>job.chapterId===newChapter.rootEventId);
     assert.ok((await game.perform(d=>d.chapterDecision('abandon'))).ok);
     assert.equal(asksHere(newChapter.anchorId),false);
 
@@ -92,10 +101,10 @@ test('章内限额在改写和读档后仍累计，耗尽后可以放下目标',
       game=new WorldStore(fresh,undefined,persist);
       assert.ok((await game.perform(d=>d.changeDestination('去边境城的冒险者公会接悬赏'))).ok);
       const started=await upload();
-      let timedOut=await wait(()=>status().latest?.stage==='timed_out' && status().latest);
+      let timedOut=await waitForJob('timed_out',job=>job.number===1 && job.triggerEventId===started.intentEventId);
       for(const number of [2,3]) {
         await upload({retryId:timedOut.id});
-        const next=await wait(()=>status().latest?.number===number && status().latest.stage==='timed_out' && status().latest);
+        const next=await waitForJob('timed_out',job=>job.number===number && job.triggerEventId===started.intentEventId);
         assert.equal(next.chapterId,started.rootEventId);
         assert.notEqual(next.id,timedOut.id);
         timedOut=next;
@@ -103,6 +112,7 @@ test('章内限额在改写和读档后仍累计，耗尽后可以放下目标',
       assert.deepEqual(status().recent.map(j=>j.stage),['timed_out','timed_out','timed_out']);
     });
   } finally {
+    process.env.RIVERSIDE_AUTONOMY='off';
     assert.match(path.basename(temp),/^river-chapter-budget-/);
     assert.equal(path.dirname(temp),path.resolve(tmpdir()));
     await rm(temp,{recursive:true,force:true,maxRetries:8,retryDelay:60});

@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
+import {fileURLToPath} from 'node:url';
+import {promisify} from 'node:util';
 import {WorldStore,newWorld,newAdventure,face} from '../src/world/store.ts';
 import {authorWorld,factsForCandidate} from '../src/world/episodes.ts';
 import {seedCatalog,distance,same} from '../content/seed/regions.ts';
@@ -12,7 +15,22 @@ import {checkDescriptor,checkPayload} from '../src/contracts/content.ts';
 import {candidateProblem} from '../src/contracts/candidate.ts';
 
 test('T06、T18 相关意向才令机会过时。公告不续写，链深与失败预算各自生效，独立行动仍可开新线', async t => {
-  const temp=await mkdtemp(path.join(tmpdir(),'river-causality-'));
+  const temp=process.argv[2];
+  if (!temp) {
+    // A published job can still be writing its receipt when the assertions finish.
+    const runtime=await mkdtemp(path.join(tmpdir(),'river-causality-'));
+    const env={...process.env};
+    delete env.NODE_TEST_CONTEXT;
+    try {
+      await promisify(execFile)(process.execPath,['--import','tsx',fileURLToPath(import.meta.url),runtime],
+        {env,timeout:30_000,windowsHide:true});
+    } catch(error) {
+      assert.fail([error.stdout,error.stderr].filter(Boolean).join('\n') || error.message);
+    } finally {
+      await rm(runtime,{recursive:true,force:true});
+    }
+    return;
+  }
   Object.assign(process.env,{RIVERSIDE_RUNTIME_DIR:temp,RIVERSIDE_AGENT:'mock',RIVERSIDE_AUTONOMY:'on',RIVERSIDE_MOCK_MS:'25'});
   const {playerActivity,directorFor,restoreJobs,confirmOffer,journeyEvent}=await import('../src/server/journeys.mjs');
   const {offersFor}=await import('../src/server/packages.mjs');
@@ -226,5 +244,5 @@ test('T06、T18 相关意向才令机会过时。公告不续写，链深与失�
       await upload();await delay(90);
       assert.equal(status().total,2,'尚未实际参与接续机会，不能预写第三段');
     });
-  } finally {await rm(temp,{recursive:true,force:true});}
+  } finally {process.env.RIVERSIDE_AUTONOMY='off';}
 });
