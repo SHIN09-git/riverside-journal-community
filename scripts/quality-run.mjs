@@ -5,8 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs,promisify} from 'node:util';
-import {readPlayReport,requestReadings} from './play-report.mjs';
+import {caseEventsForJob,readPlayReport,requestReadings} from './play-report.mjs';
 import {readQualityCases} from './quality-cases.mjs';
+import {hasCaseEvidence,loadCasePackages,readCaseEvidence} from './quality-case-evidence.mjs';
 import {archiveAuthorArtifacts} from './review-artifacts.mjs';
 
 const exec=promisify(execFile);
@@ -86,7 +87,7 @@ function readPerformanceChoice(evidence,job,chapter) {
   return null;
 }
 
-export function qualityRequests({report,jobEvents,caseId,build,startedAt,startSave,installedStages,externalModelCalls,performanceEvidence}) {
+export function qualityRequests({report,jobEvents,caseId,build,startedAt,startSave,installedStages,externalModelCalls,performanceEvidence,caseCapture}) {
   if(!report || report.build!==build.buildId) return [];
   const handoffs=new Map(report.handoffs.map(row=>[row.jobId,row]));
   const intents=new Map(report.journeyIntents.map(event=>[event.id,event]));
@@ -127,13 +128,15 @@ export function qualityRequests({report,jobEvents,caseId,build,startedAt,startSa
       stageChange(event,'resting','playing') && (!finish || event.at<=finish.at && event.receipt.targetId===finish.receipt.targetId));
     // A stage that was already playing also proves the performance when the player ends it.
     const performance=concert ? readPerformanceChoice(performanceEvidence,final,chapter) : null;
-    const activity=start || finish || performance || fromInstall('wishFulfilled');
-    const payoff=finish || fromInstall('wishFulfilled');
+    const localCase=readCaseEvidence(caseId,final,chapter,caseCapture);
+    const activity=start || finish || performance || fromInstall('wishFulfilled') || localCase?.activity;
+    const payoff=finish || fromInstall('wishFulfilled') || localCase?.payoff;
     const stopped=last.production?.stop ?? null;
     const stopConfirmed=stopped?.providerStopped===true || stopped?.state==='confirmed_stopped' && last.author!=='host';
     const calls=report.cost.records.filter(call=>row.jobIds.includes(call.jobId));
     return {requestId:row.requestId,lineageJobId:row.lineageJobId,identity:row.identity,target:row.target,
-      role:caseId==='M-01'?'chapter':index===0?'primary':'followup',status:requestStatus(last,jobEvents[last.jobId] ?? [],chapter,payoff,receipt,final.arrival),
+      role:caseId==='M-01'?'chapter':index===0?'primary':'followup',
+      status:requestStatus(last,jobEvents[last.jobId] ?? [],chapter,concert && payoff,receipt,final.arrival),
       intent:{verbatim:intent?.words ?? null,eventId:intent?.id ?? final.intentEventId,revision:final.intentRevision,acceptedAt:receipt?.at ?? null},
       jobIds:row.jobIds,jobs:lineage.map(job=>({jobId:job.jobId,requestId:job.requestId,previousJobId:job.previousJobId,
         contentHash:job.hash,intentRevision:job.intentRevision,stage:job.stage,error:job.error,attempts:job.attempts})),
@@ -147,7 +150,7 @@ export function qualityRequests({report,jobEvents,caseId,build,startedAt,startSa
         entered:milestone(final.arrival?.at,final.arrival,final),
         caseSpecificActivity:milestone(activity?.at,activity || null,final),caseSpecificPayoff:milestone(payoff?.at,payoff || null,final),
         chapterOutcome:milestone(chapter?.at,chapter,final), nextIntent:milestone(null,null)},
-      chapterResult:chapter ?? null,...(performance && {performance}),cancellation:stopped && {reason:stopped.reason,
+      chapterResult:chapter ?? null,...(performance && {performance}),...(localCase && {caseEvidence:localCase.trace}),cancellation:stopped && {reason:stopped.reason,
         scope:stopped.scope ?? (stopConfirmed?'provider_stop_confirmed':stopped.reason==='cancel' || stopped.state==='local_delivery_revoked'?'local_delivery_revoked':null),
         providerStopped:stopped.providerStopped ?? (stopConfirmed?true:'unknown'),receipt:stopped},
       failures:lineage.filter(job=>job.error || technicalFailures.has(job.stage))
@@ -170,6 +173,35 @@ export function qualityRequests({report,jobEvents,caseId,build,startedAt,startSa
       eventId:next.intent.eventId,causedBy:row.chapterResult.id,contentHash:next.contentHash});
   }
   return rows;
+}
+
+export async function reassessQualityCase(sourceFile,outputFile) {
+  const file=path.resolve(sourceFile), art=path.dirname(file), bytes=await readFile(file), record=JSON.parse(bytes);
+  if(record.schemaVersion!=='quality-run/v1' || !hasCaseEvidence(record.caseId)) throw Error('只可离线复判 S-02 或 S-03 的质量运行记录。');
+  const [play,raw,endSave]=await Promise.all([
+    record.evidence.playReportPath ? readJSON(path.join(art,record.evidence.playReportPath)).catch(absent) : null,
+    readJSON(path.join(art,record.evidence.acceptedEventsPath ?? '原始交接.json')).catch(absent),
+    record.evidence.endSavePath ? readJSON(path.join(art,record.evidence.endSavePath)).catch(absent) : null
+  ]);
+  const targetMatches=target=>!!target && target.worldId===record.target?.worldId && target.branchId===record.target?.branchId;
+  const events=raw?.buildId===record.build.buildId && targetMatches(raw.target) && Array.isArray(raw.batches) ? raw.batches.flatMap(batch=>
+    batch.events.map(event=>({...event,acceptedAt:batch.receivedAt}))) : [];
+  const jobs=play?.build===record.build.buildId && targetMatches(play.target) ? play.jobs.filter(job=>sameBuild(job,record.build)) : [];
+  const candidates=jobs.map(job=>({...job,caseEvents:job.caseEvents ?? caseEventsForJob(job,events)}));
+  const packages=await loadCasePackages(candidates,path.join(art,'实际接入内容'));
+  const requests=record.requests.map(request=>{
+    const job=candidates.findLast(job=>job.hash && job.hash===request.contentHash && request.jobIds.includes(job.jobId));
+    const chapter=job && request.chapterResult?.rootEventId===job.chapterId && request.chapterResult?.regionId===job.regionId ? request.chapterResult : null;
+    const candidate=job ?? {target:request.target,hash:null,regionId:null};
+    const found=readCaseEvidence(record.caseId,candidate,chapter,{packages,endSave});
+    return {...request,caseEvidence:found.trace,milestones:{...request.milestones,
+      caseSpecificActivity:found.activity ? milestone(found.activity.at,found.activity,candidate) : request.milestones.caseSpecificActivity,
+      caseSpecificPayoff:found.payoff ? milestone(found.payoff.at,found.payoff,candidate) : request.milestones.caseSpecificPayoff}};
+  });
+  const updated={...record,requests,reviewedAt:Date.now(),reassessment:{sourceRecord:file,sourceSha256:digest(bytes),externalModelCalls:0,
+    reviewScope:'archived_game_evidence'}};
+  await writeFile(outputFile,JSON.stringify(updated,null,2)+'\n',{flag:'wx'});
+  return outputFile;
 }
 
 export async function writeQualityRun({art,root,runtime,qualityCase,health,build:capturedBuild,mode,kind,startedAt,endedAt=Date.now(),sessionId=randomUUID(),
@@ -232,7 +264,11 @@ export async function writeQualityRun({art,root,runtime,qualityCase,health,build
     reasons.performance=error.code==='ENOENT'?'此场次没有采集演出观察。':error.message;
     return null;
   }) : null;
-  const requests=qualityRequests({report,jobEvents,caseId:qualityCase.id,build,startedAt,startSave,installedStages,externalModelCalls,performanceEvidence});
+  const rawEvents='原始交接.json';
+  const acceptedEventsPath=hasCaseEvidence(qualityCase.id) ? await readFile(path.join(art,rawEvents)).then(()=>rawEvents).catch(absent) : null;
+  const caseCapture=hasCaseEvidence(qualityCase.id) && {endSave,packages:await loadCasePackages(
+    (report?.jobs ?? []).filter(job=>sameBuild(job,build)),path.join(runtime,'packages'))};
+  const requests=qualityRequests({report,jobEvents,caseId:qualityCase.id,build,startedAt,startSave,installedStages,externalModelCalls,performanceEvidence,caseCapture});
   const expressed=(report?.journeyIntents ?? []).find(event=>Number.isFinite(startSave?.eventSeq) && event.sequence>startSave.eventSeq);
   const intent=requests[0]?.intent ?? {verbatim:expressed?.words ?? null,eventId:expressed?.id ?? null,revision:null,acceptedAt:null};
   const ids=new Set(requests.flatMap(request=>request.jobIds));
@@ -254,6 +290,7 @@ export async function writeQualityRun({art,root,runtime,qualityCase,health,build
   if(!effortRequest) reasons.requestedEffort='未发现单一的显式档位请求。';
   if(!identities.length) reasons.authorIdentity='运行证据无作者身份回执。';
   const evidence={playReportPath,artifactIndexPath,...(performanceEvidence && {performancePath:'quality-performance.json'}),
+    ...(acceptedEventsPath && {acceptedEventsPath}),
     routeReportPath:await readFile(path.join(art,routeReport)).then(()=>routeReport).catch(absent),
     startSavePath:await savePath('quality-start-save.json',startSave),endSavePath:await savePath('quality-end-save.json',endSave),
     screenshots:(await readdir(art)).filter(name=>name.endsWith('.png')).sort(),humanNotesPath:null};
@@ -280,19 +317,25 @@ export async function writeQualityRun({art,root,runtime,qualityCase,health,build
 
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   try {
-    const {values}=parseArgs({options:{installed:{type:'string'},'install-dir':{type:'string'},'player-zip':{type:'string'}}});
-    if(!values.installed || !values['install-dir']) throw Error('用法：node --import tsx scripts/quality-run.mjs --installed <installed-journey.json> --install-dir <游戏目录>');
-    const art=path.dirname(path.resolve(values.installed));
-    const receipt=await readJSON(values.installed);
-    const manifest=await readQualityCases();
-    console.log(await writeQualityRun({art,root:path.resolve(values['install-dir']),runtime:path.join(art,'runtime'),
-      qualityCase:{id:'O-04',baselineCommit:manifest.baselineCommit},health:receipt,mode:'mock',kind:'fixed_fixture',
-      startedAt:receipt.startedAt ?? null,endedAt:receipt.endedAt ?? null,
-      sessionId:receipt.sessionId ?? 'installed-'+digest(JSON.stringify([receipt.startedAt,receipt.target,receipt.buildId])),
-      startSave:await readJSON(path.join(art,'quality-start-save.json')).catch(absent),
-      endSave:await readJSON(path.join(art,'quality-end-save.json')).catch(absent),browser:receipt.browser,viewport:receipt.viewport,
-      routeSource:receipt.environment?.authorConfigSource ?? 'installed_runner',routeReport:path.basename(values.installed),installedStages:receipt.stages ?? {},
-      recordedEnvironment:receipt.environment,
-      sampleMode:'installed_first_stop',error:receipt.status==='passed'?null:receipt.error ?? '安装包路线未通过。',playerZip:values['player-zip']}));
+    const {values}=parseArgs({options:{installed:{type:'string'},'install-dir':{type:'string'},'player-zip':{type:'string'},
+      reassess:{type:'string'},out:{type:'string'}}});
+    if(values.reassess) {
+      if(!values.out) throw Error('请用 --out 指定一个独立的复判文件。');
+      console.log(await reassessQualityCase(values.reassess,values.out));
+    } else {
+      if(!values.installed || !values['install-dir']) throw Error('用法：node --import tsx scripts/quality-run.mjs --installed <installed-journey.json> --install-dir <游戏目录>');
+      const art=path.dirname(path.resolve(values.installed));
+      const receipt=await readJSON(values.installed);
+      const manifest=await readQualityCases();
+      console.log(await writeQualityRun({art,root:path.resolve(values['install-dir']),runtime:path.join(art,'runtime'),
+        qualityCase:{id:'O-04',baselineCommit:manifest.baselineCommit},health:receipt,mode:'mock',kind:'fixed_fixture',
+        startedAt:receipt.startedAt ?? null,endedAt:receipt.endedAt ?? null,
+        sessionId:receipt.sessionId ?? 'installed-'+digest(JSON.stringify([receipt.startedAt,receipt.target,receipt.buildId])),
+        startSave:await readJSON(path.join(art,'quality-start-save.json')).catch(absent),
+        endSave:await readJSON(path.join(art,'quality-end-save.json')).catch(absent),browser:receipt.browser,viewport:receipt.viewport,
+        routeSource:receipt.environment?.authorConfigSource ?? 'installed_runner',routeReport:path.basename(values.installed),installedStages:receipt.stages ?? {},
+        recordedEnvironment:receipt.environment,
+        sampleMode:'installed_first_stop',error:receipt.status==='passed'?null:receipt.error ?? '安装包路线未通过。',playerZip:values['player-zip']}));
+    }
   } catch(error) {console.error(error.message);process.exitCode=1;}
 }

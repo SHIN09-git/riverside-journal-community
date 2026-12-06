@@ -17,6 +17,33 @@ const matches=(a,b)=>a?.worldId===b.worldId && a?.branchId===b.branchId;
 const stamp=e=>e?{id:e.eventId,kind:e.kind,at:e.recordedAt ?? null,acceptedAt:e.acceptedAt,
   ...(e.checkpointBranch && {checkpointBranch:e.checkpointBranch})}:null;
 const causeIdsFor=job=>job.candidate?.causeEventIds ?? job.request.causeEventIds ?? (job.request.letterEventId?[job.request.letterEventId]:[]);
+const caseKinds=new Set(['clue_found','clues_compared','combat_evaded','combat_resolved','choice_committed','world_reacted']);
+
+export function caseEventsForJob(job,events) {
+  if(!job.hash || !job.regionId || !job.activation?.id || !job.arrival?.id) return [];
+  const branch=[...new Map(events.filter(event=>matches(event,job.target)).map(event=>[event.eventId,event])).values()]
+    .sort((a,b)=>a.eventSeq-b.eventSeq);
+  const activation=branch.find(event=>event.eventId===job.activation.id && event.kind==='package_activated' &&
+    event.payload.contentHash===job.hash && event.targetIds[0]===job.regionId);
+  const arrival=branch.find(event=>event.eventId===job.arrival.id && event.kind==='region_entered' &&
+    event.origin==='player' && event.payload.to===job.regionId);
+  if(!activation || !arrival || activation.eventSeq>=arrival.eventSeq) return [];
+  const local=[];
+  let atSite=true;
+  for(const event of branch) {
+    if(event.eventSeq>activation.eventSeq && event.kind==='package_activated' &&
+        event.targetIds[0]===job.regionId && event.payload.contentHash!==job.hash) break;
+    if(event.eventSeq<=arrival.eventSeq) continue;
+    if(event.kind==='region_entered') atSite=event.payload.to===job.regionId;
+    if(!atSite || !caseKinds.has(event.kind)) continue;
+    if(['choice_committed','world_reacted'].includes(event.kind) && event.payload.opportunityId!==job.regionId) continue;
+    if(['combat_resolved','combat_evaded'].includes(event.kind) && !event.targetIds.includes(job.regionId)) continue;
+    local.push({...stamp(event),sequence:event.eventSeq,origin:event.origin,targetIds:event.targetIds,payload:event.payload,
+      causeEventIds:event.causeEventIds,factsChanged:event.factsChanged});
+    if(event.kind==='combat_resolved' && event.payload.rescued && event.factsChanged.includes('player.region')) atSite=false;
+  }
+  return local;
+}
 
 async function readAccepted(dir,files,target,include) {
   const events=new Map();
@@ -115,7 +142,7 @@ function jobReport(job,events,byId,checkpoint) {
     firstDemand:t.demand ?? null,actuallyPlayable:t.actuallyPlayable ?? null,
     heard:heard?.recordedAt ?? null,encountered:firsthand?.recordedAt ?? null,outcomeCommitted:outcomes[0]?.recordedAt ?? null
   };
-  return {jobId:job.id,candidateId:candidate?.candidateId ?? null,target:job.request.target,
+  const report={jobId:job.id,candidateId:candidate?.candidateId ?? null,target:job.request.target,
     requestId:p?.requestId ?? null,unitId:p?.unitId ?? null,previousJobId:job.previousJobId ?? job.request.retryOfJobId ?? null,
     intentRevision:p?.intentRevision ?? null,
     name:job.name ?? null,stage:job.stage,deliveryState:job.deliveryState ?? null,error:job.failureDetail ?? job.error ?? null,
@@ -146,6 +173,7 @@ function jobReport(job,events,byId,checkpoint) {
       firstDelta:a.firstDelta ?? null,completed:a.turnCompleted ?? null,generated:a.generated ?? null,validated:a.validated ?? null,
       artifactHash:a.artifact?.sha256 ?? null,patchHash:a.patch?.sha256 ?? null,validationHash:a.validation?.sha256 ?? null,
       error:a.error ?? null,usage:a.usage ?? null,storyReview:a.storyReview ?? null}))};
+  return {...report,caseEvents:caseEventsForJob(report,events)};
 }
 
 function firstPersonalReply(jobs,subject,askedAt) {
