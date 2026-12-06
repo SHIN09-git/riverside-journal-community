@@ -85,12 +85,15 @@ const kitSite=z.strictObject({
 const authoredPlainChoice = plainChoice.extend({visitor:visitor.nullable()});
 const authoredFixtureChoice = authoredPlainChoice.omit({label:true,outcome:true,pay:true,gain:true,via:true})
   .extend({action:fixtureChoiceAction,flavor:prose.nullable()});
-const authoredEpisode = episodeSchema.extend({site:z.union([authoredSite,kitSite,z.null()]), moments: z.array(moment.extend({
+const authoredEpisode = episodeSchema.extend({site:authoredSite.nullable(), moments: z.array(moment.extend({
   choices: z.array(z.union([authoredPlainChoice,authoredPlainChoice.extend({action:conversationAction}),authoredFixtureChoice])).min(1).max(4)
 })).min(1).max(12) });
 export const episodeDraft = z.strictObject({
   name: word.max(24), english: word.max(45), arrival: narration, basisIndex: z.number().int().min(0).max(11),
-  possibility: word, episode: authoredEpisode, editorial:editorialNote.nullable().optional(),
+  possibility: word, episode: authoredEpisode, editorial:editorialNote.nullable().optional()
+});
+export const sceneEpisodeDraft=episodeDraft.extend({
+  episode:authoredEpisode.extend({site:z.union([authoredSite,kitSite,z.null()])}),
   sceneKitPlan:sceneKitPlan.optional(),customScene:customScene.optional(),experiencePlan:experiencePlan.optional()
 });
 export const worldContext = z.strictObject({
@@ -205,8 +208,7 @@ export function episodeShapeFor(world: WorldContext, structuredOutput=false, sha
   const inOldWorld = authoredShape.extend({playContract:contract,site:z.null(),route,changes,anchor:anchors,
     moments:z.array(z.union([manual,arrival.extend({at:oldArea}),sleep,challenge.extend({at:oldArea}),landmark,withGoods.extend({at:oldArea}),...field,
       ...walking.map(node=>node.extend({at:oldArea}))])).min(1).max(12)});
-  const draft=episodeDraft.omit({sceneKitPlan:true,customScene:true,experiencePlan:true})
-    .extend({editorial:structuredOutput?editorial.nullable():editorial.nullable().optional()});
+  const draft=episodeDraft.extend({editorial:structuredOutput?editorial.nullable():editorial.nullable().optional()});
   if(!scope) return draft.extend({episode:z.union([withSite,inOldWorld])});
   const scoped=draft.extend({experiencePlan:scope==='complete_scene'?completeScenePlan:entryFragmentPlan});
   const withKit=withSite.extend({site:kitSite.extend({

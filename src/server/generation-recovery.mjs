@@ -5,7 +5,7 @@ import path from 'node:path';
 import {z} from 'zod';
 import {assetCatalog, assetVersions} from '../contracts/assets.ts';
 import {canonical} from '../contracts/content.ts';
-import {EpisodeCheckError, episodeDraft, episodeSchema, momentTargetReferences} from '../contracts/episode.ts';
+import {EpisodeCheckError, sceneEpisodeDraft, episodeSchema, momentTargetReferences} from '../contracts/episode.ts';
 import {ChapterEndBindingError, PromiseBindingError, chapterEndLocation, chapterEndTargets, playContract} from '../contracts/play-contract.ts';
 import {replaceSnapshot} from './local.mjs';
 
@@ -277,7 +277,7 @@ export function episodeDiagnostic(error, raw) {
     ...(mayReplace && {repair:{operations:['replace'],...(candidates.length && {candidateReferences:candidates})}})};
 }
 
-const readEpisode = raw => episodeDraft.shape.episode.safeParse(lookup(raw,[...draftRoot(raw),'episode'])).data;
+const readEpisode = raw => sceneEpisodeDraft.shape.episode.safeParse(lookup(raw,[...draftRoot(raw),'episode'])).data;
 
 export function episodeDiagnostics(error,raw) {
   if (error instanceof EpisodeCheckError && error.code==='cyclic_next') {

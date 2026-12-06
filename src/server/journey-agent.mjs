@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { draftSchema, proactiveDraft } from './destination.mjs';
 import { episodeShapeFor } from '../contracts/episode.ts';
 import {deliveryScope} from '../contracts/scene-authoring.ts';
+export {sceneAuthoringContract} from '../contracts/scene-authoring.ts';
 import { authorFactPredicates } from '../contracts/candidate.ts';
 import { episodePrompt,knownEpisodeFacts,openingConcert } from './episode-author.mjs';
 import {mechanicPrompt,mechanicShapeFor,requestsSluice,sluiceBrief} from './mechanic-author.mjs';

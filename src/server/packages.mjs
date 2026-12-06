@@ -133,6 +133,10 @@ async function recordOnce(file, value, commit) {
       if (error.code !== 'EEXIST') throw error;
       if (JSON.stringify(JSON.parse(await readFile(file, 'utf8'))) !== JSON.stringify(value))
         throw Error('同一身份已经绑定到另一份内容。');
+      if(commit) {
+        commit.check();
+        commit.done();
+      }
     }
   } finally {
     await unlink(temp).catch((error) => {

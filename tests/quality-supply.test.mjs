@@ -27,3 +27,12 @@ test('保留所走短路线，逐条关联结章和人测覆盖；演练时长�
     reviewedRoutes:[{contentHash:'hash-a',resultEventId:'end',completeCoverage:true,evidence:'review-timeline'}]}});
   assert.equal(h.sceneMeaningfulPlayMs,60);assert.equal(h.ordinaryRouteUnder300s,true);
 });
+
+test('同一请求重拟成功后仍报告被弃旧稿，只归入旧稿期间发生的调用',()=>{
+  const calls=[{jobId:'b',started:40,usage:{output_tokens:320}},{jobId:'b',started:71,usage:{output_tokens:210}}];
+  const invalidations=new Map([['b',[{at:70,reason:'送信人已经离开',preparedArtifactHash:'old'}]]]);
+  const [p]=supplyReadings({...capture,calls,invalidations});
+  assert.equal(p.invalidatedWork.stage,'replanned');
+  assert.equal(p.invalidatedWork.calls,1);assert.equal(p.invalidatedWork.outputTokens,320);
+  assert.equal(p.invalidatedWork.drafts[0].sha256,'old');
+});

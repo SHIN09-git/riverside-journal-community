@@ -277,6 +277,17 @@ export async function readPlayReport(root=runtimeDir,requested,observation) {
   const missing=new Set(states.flatMap(j=>[...causeIdsFor(j),j.request.triggerEventId,j.request.letterEventId]).filter(id=>id && !byId.has(id)));
   const checkpoint=await checkpointCauses(branch,target,missing);
   const jobs=await Promise.all(states.map(async job=>jobReport(job,events,byId,checkpoint,await readStageTimings(path.join(dir,job.id)))));
+  const invalidations=new Map();
+  await Promise.all(states.filter(job=>job.request.upcoming).map(async job=>{
+    const log=await readFile(path.join(dir,job.id,'events.jsonl'),'utf8').catch(error=>{
+      if(error.code==='ENOENT') return '';throw error;
+    });
+    const rows=log.split('\n').flatMap(line=>{
+      try {const {event}=JSON.parse(line);return event?.kind==='upcoming_binding_stale'?[event]:[];}
+      catch {return [];}
+    });
+    invalidations.set(job.id,rows);
+  }));
   jobs.sort((a,b)=>a.times.planStarted-b.times.planStarted);
   const calls=[],usageDir=path.join(root,'author-usage',target.worldId,target.branchId);
   for(const file of await entries(usageDir)) if(file.name.endsWith('.json')) {
@@ -302,7 +313,7 @@ export async function readPlayReport(root=runtimeDir,requested,observation) {
     ? calls.reduce((total,c)=>total+c.usage[field],0) : null;
   return {target,build:latest.buildId,acceptedEvents:events.length,snapshotAt:latest.observedAt,gameTick:latest.worldSummary.gameTick,
     play:{first:stamp(play[0]),last:stamp(play.at(-1)),screenTime,actionsByKind:Object.fromEntries([...new Set(play.map(e=>e.kind))].map(k=>[k,play.filter(e=>e.kind===k).length]))},
-    supply:supplyReadings({target,states,jobs,calls,events,handoffs,observation}),
+    supply:supplyReadings({target,states,jobs,calls,events,handoffs,observation,invalidations}),
     sceneRoutes:sceneRouteReadings({target,states,jobs,results:chapterResults,observation}),
     jobs,inquiries,handoffs,requests,journeyIntents,chapterResults,cost:{calls:calls.length,
       unreported:calls.filter(c=>c.usage?.input_tokens==null || c.usage?.output_tokens==null).length,

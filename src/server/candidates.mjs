@@ -9,6 +9,7 @@ import {isOwnRoad,roadDestination} from '../contracts/connections.ts';
 import {white} from '../contracts/whitebriar.ts';
 import {resolvePresentation} from '../contracts/assets.ts';
 import {choiceActionContract} from '../contracts/site-fixtures.ts';
+import {sceneAuthoringContract} from '../contracts/scene-authoring.ts';
 
 const unique = a => [...new Set(a)];
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -188,6 +189,7 @@ export async function bindCandidate(dir, job, branch, play) {
   // Next-goal suggestions resolve their speaker when this chapter ends.
   for(const ending of ep?.playContract?.chapterEnds ?? []) for(const goal of ending.nextGoals ?? [])
     if(facts.locations[goal.anchorId]) followupRefs.add(goal.anchorId);
+  if(facts.locations[map.earlyLead?.anchorId]) followupRefs.add(map.earlyLead.anchorId);
   for(const p of ep?.site?.people ?? []) for(const id of p.persona?.relationships ?? []) add(id);
   for (const n of ep?.moments ?? []) {
     if(n.on==='traverse') for(const c of n.choices) {
@@ -251,6 +253,7 @@ export async function bindCandidate(dir, job, branch, play) {
   if(ep?.site?.people.some(place=>place.fixture)) requiredCapabilities.push('site-fixtures/v1');
   if(ep?.fixtureActions?.length || predicates.some(p=>p.kind==='fixture-state')) requiredCapabilities.push('site-fixtures/v2');
   if(ep?.choiceContract===choiceActionContract) requiredCapabilities.push(choiceActionContract);
+  if(map.deliveryScope) requiredCapabilities.push(sceneAuthoringContract);
   const candidate = candidateEnvelope.parse({schemaVersion:2,candidateId:job.id,jobId:job.id,target:req.target,
     basedOnEventSeq:req.basedOnEventSeq,causeEventIds:causes,readPredicates:predicates,
     affectedEntityIds:unique([...affectedRefs,...map.places.map(p=>p.id),...(ep?.site?.encounters ?? []).map(e=>m.packageId+'/'+e.id),

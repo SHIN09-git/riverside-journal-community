@@ -6,6 +6,7 @@ import {supplyStatus} from './story';
 import {editorialNote} from './editorial';
 import {encounterBehavior} from './encounter';
 import {choiceActionContract,fixtureState} from './site-fixtures';
+import {sceneAuthoringContract} from './scene-authoring';
 
 const id = z.string().min(1).max(200);
 const text = z.string().min(1).max(500);
@@ -13,7 +14,7 @@ const count = z.number().int().nonnegative();
 export const contentDigest = z.string().regex(/^[a-f0-9]{64}$/);
 export const worldTarget = z.strictObject({worldId:z.uuid(), branchId:z.uuid()});
 const resource = z.enum(['herb','grain','gold']);
-const capability = z.enum(['episode/v1','map/v1','market/v1','interaction/v1','field-work/v1','field-work/v2','route-choice/v1','site-fixtures/v1','site-fixtures/v2',choiceActionContract]);
+const capability = z.enum(['episode/v1','map/v1','market/v1','interaction/v1','field-work/v1','field-work/v2','route-choice/v1','site-fixtures/v1','site-fixtures/v2',choiceActionContract,sceneAuthoringContract]);
 const medicineReceipt=z.strictObject({decision:z.enum(['kept','given']),eventId:id});
 export const experienceRecord = z.strictObject({
   contentHash:contentDigest, nodeId:id, eventId:id, eventSeq:count, regionId:id,

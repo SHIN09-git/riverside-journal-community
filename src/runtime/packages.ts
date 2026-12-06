@@ -225,7 +225,7 @@ export class PackageManager {
       }
       if (entry && !(retry && (entry.stage === 'failed' || entry.stage === 'stale'))) continue;
       const next: Entry = { offer, stage: 'preparing', detail: '正在准备地图和素材', timing:entry?.timing ??
-        (offer.packageId.startsWith('river/')?{id:crypto.randomUUID(),started:performance.now(),safe:false}:undefined) };
+        (/^river\/(?:event|voyage|letter)-/u.test(offer.packageId)?{id:crypto.randomUUID(),started:performance.now(),safe:false}:undefined) };
       this.entries.set(offer.contentHash, next);
       if (!entry?.timing) this.markTiming(next,'received');
       this.hooks.updated();

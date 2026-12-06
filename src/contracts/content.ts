@@ -11,7 +11,7 @@ import { errandSchema, storyOrigin, type SceneStory } from './story.ts';
 import { checkEpisode, episodeSchema, fixtureTransitions, inArea, paintLand } from './episode.ts';
 import { ADVENTURE_PRESENTATION, characterBundle, grovePieces, LEGACY_PRESENTATION, presentationDependenciesSchema, presentationKey, resolvePresentation } from './assets';
 import {propKinds} from './scenery';
-import {deliveryScope,earlyLead} from './scene-authoring';
+import {deliveryScope,earlyLead,sceneAuthoringContract} from './scene-authoring';
 import {
   NORTH_GATE,
   FERRY_DOCK,
@@ -388,6 +388,8 @@ export function prepareMap(descriptor: Descriptor, files: PackFiles) {
   const ferry = m.attachment.anchorId === FERRY_DOCK;
   if(m.candidate && m.candidate.requiredCapabilities.includes(choiceActionContract)!==(data.episode?.choiceContract===choiceActionContract))
     throw Error('候选清单与现场选项契约版本不符。');
+  if(m.candidate && m.candidate.requiredCapabilities.includes(sceneAuthoringContract)!==Boolean(data.deliveryScope))
+    throw Error('候选清单与场景交付契约版本不符。');
   if (data.episode) {
     if (data.story || data.episode.anchor !== m.attachment.anchorId) throw Error('事件入口与清单不符。');
     checkEpisode(data.episode);

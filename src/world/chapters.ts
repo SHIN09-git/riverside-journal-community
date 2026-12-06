@@ -45,6 +45,14 @@ export function chapterPlace(s:World,catalog:RegionCatalog,anchorId?:string) {
 }
 
 export const normalizeChapterGoal=(words:string)=>words.normalize('NFKC').replace(/[\p{P}\p{Z}]/gu,'');
+export function chapterEarlyLead(s:World,catalog:RegionCatalog) {
+  const chapter=currentChapter(s),region=catalog.get(s.player.region),lead=region.earlyLead;
+  if(!chapter || chapter.result || !region.episode || !lead || !chapterRegions(s,catalog,chapter).some(ref=>ref.id===region.id)) return;
+  const steps=episodeState(region.episode,s.decisions?.[region.id]).steps;
+  if(steps.some(({node,choice})=>node.id===lead.after.nodeId && node.choices.indexOf(choice)===lead.after.choiceIndex) &&
+    chapterPlace(s,catalog,lead.anchorId)) return lead;
+}
+
 export function chapterStartPlace(s:World,catalog:RegionCatalog,words:string,anchorId?:string) {
   if(anchorId) return chapterPlace(s,catalog,anchorId);
   const normalized=normalizeChapterGoal(words);
@@ -55,8 +63,9 @@ export function chapterStartPlace(s:World,catalog:RegionCatalog,words:string,anc
 
 export function openUpcomingBinding(s:World,catalog:RegionCatalog,events?:PlayerEventV2[]) {
   const plan=s.upcomingPlan,chapter=currentChapter(s);
-  if(plan?.status!=='queued' || plan.branchId!==s.branchId || !chapter?.result || !s.whitebriar?.victory ||
+  if(!plan || !['queued','binding'].includes(plan.status) || plan.branchId!==s.branchId || !chapter?.result || !s.whitebriar?.victory ||
     chapter.rootEventId!==plan.parentChapterRoot || chapter.intentEventId!==plan.parentIntentEventId) return;
+  if(plan.status==='binding' && chapterPlace(s,catalog,plan.bindingAnchorId)?.region.id===plan.bindingSourceRegion) return;
   const spot=chapterPlace(s,catalog,plan.anchorId) ?? chapterPlace(s,catalog);
   if(!spot) return;
   const before=structuredClone(s), bindingEventId=eventIdAt(s,s.eventSeq+1), parentResultEventId=chapter.result.eventId;

@@ -1,7 +1,7 @@
 import {whitePlaceNames} from '../world/white-place-names.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { assertChoiceActionBindings, checkEpisode, compileAuthoredChoices, compileFixtureActions, EpisodeCheckError, episodeDraft, paintLand } from '../contracts/episode.ts';
+import { assertChoiceActionBindings, checkEpisode, compileAuthoredChoices, compileFixtureActions, EpisodeCheckError, sceneEpisodeDraft, paintLand } from '../contracts/episode.ts';
 import { choiceActionContract } from '../contracts/site-fixtures.ts';
 import {workPlace} from '../contracts/field-work.ts';
 import {appearanceFor,localAppearanceId,personRole,resolvePersona} from '../contracts/people.ts';
@@ -210,7 +210,7 @@ function chapterOpensFromSource(episode,world,sourceRegion) {
 export async function writeEpisode(dir, raw, request, packageId, mechanism) {
   const {authorBasis: _basis,...content} = raw;
   assertChoiceActionBindings(content.episode ?? {});
-  const d = episodeDraft.parse(content), draftSite=d.episode.site;
+  const d = sceneEpisodeDraft.parse(content), draftSite=d.episode.site;
   const scope=mechanism?undefined:request.deliveryScope;
   const manualLayout=draftSite && 'width' in draftSite;
   if(d.customScene && (!manualLayout || d.sceneKitPlan) || scope && manualLayout && !d.customScene)

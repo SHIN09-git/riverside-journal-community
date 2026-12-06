@@ -18,8 +18,8 @@ import { exportSave, type Checkpoint, type Slot, type SaveCoordinator, type Save
 import { MAX_HP, sceneText, type Result,type World, type WorldStore } from '../world/store';
 import {GameAudio,soundGroups,type SoundGroup} from './audio';
 import { episodeChoiceProblem, siteInteraction } from '../world/episodes';
-import {chapterPlace,chapterRegions,chapterStartPlace,currentChapter} from '../world/chapters';
-import {earlyLead} from './upcoming-plan';
+import {chapterEarlyLead,chapterPlace,chapterRegions,chapterStartPlace,currentChapter} from '../world/chapters';
+import {nextStopLabels,nextStopStatus} from './upcoming-plan';
 import type {Moment} from '../contracts/episode';
 import {openingTopic,topicsAt} from '../world/topics';
 import {answerFor,questionsFor,type Inquiry} from '../world/news';
@@ -1024,7 +1024,7 @@ export class GameUI {
           this.addWorldEvents(talk, person);
           const chapter=currentChapter(this.world.state);
           if(chapter && !chapter.result && chapterPlace(this.world.state,this.world.catalog,person.id)) {
-            const lead=earlyLead(this.world.state,this.world.catalog);
+            const lead=chapterEarlyLead(this.world.state,this.world.catalog);
             talk.replies.push(btn('upcoming-open',lead?.anchorId===person.id?lead.label:'问问下一程的路'));
           }
           if(chapter?.result?.nextGoals?.some((goal,index)=>goal.anchorId===person.id && !chapter.refusedGoals?.includes(index)))
@@ -1485,7 +1485,7 @@ export class GameUI {
       if(command==='upcoming-cancel') result=await this.world.perform(d=>d.cancelUpcomingPlan());
       else if(command==='upcoming-depart') result=await this.world.perform(d=>d.requestUpcomingDeparture());
       else if(command==='upcoming-lead') {
-        const lead=earlyLead(this.world.state,this.world.catalog);
+        const lead=chapterEarlyLead(this.world.state,this.world.catalog);
         if(!lead) return;
         result=await this.world.perform(d=>d.reserveUpcomingPlan(lead.words,lead.anchorId,'accepted-early-lead'));
       } else if(command==='upcoming-save' && input?.reportValidity()) {
@@ -2143,6 +2143,10 @@ export class GameUI {
     if(label && spot) label.textContent='从'+spot.region.name+'的'+spot.place.name+'开始。';
   }
   private generationPanel() {
+    const plan=this.world.state.upcomingPlan;
+    if(plan && plan.parentChapterRoot===currentChapter(this.world.state)?.rootEventId && plan.status!=='cancelled')
+      return '<section class="generation-now"><small>下一站路引</small><h3 id="upcoming-progress" aria-live="polite"></h3><p>'+
+        escapeHtml(plan.words)+'</p><p id="upcoming-production"></p></section>'+btn('upcoming-open','回到下一站手记');
     const wish=this.generationWish?.words ?? '';
     const state=this.world.state,chapter=currentChapter(state),opening=state.whitebriar;
     const label=chapter?.kind==='chapter' || chapter?.result?'下一段旅程想做什么？':'第一站想去哪儿？';
@@ -2190,7 +2194,7 @@ export class GameUI {
   }
   private jobForIntent(event:string) {
     const status=this.director.status;
-    return [status?.activeGeneration,status?.latest,...(status?.recent ?? []).slice().reverse()]
+    return [status?.upcomingPlan?.generation,status?.activeGeneration,status?.latest,...(status?.recent ?? []).slice().reverse()]
       .find(job=>job?.triggerEventId===event || job && !job.triggerEventId && job.topicEventIds?.includes(event)) ?? undefined;
   }
   private firstStopStatus() {
@@ -2201,6 +2205,20 @@ export class GameUI {
       connected:navigator.onLine && this.director.isConnected,enabled:this.director.status?.enabled,gateOpen:!!w.victory,paused:!!state.directorPaused});
   }
   private updateGeneration() {
+    const upcomingHeading=document.getElementById('upcoming-progress');
+    if(upcomingHeading) {
+      const s=this.world.state,live=this.director.status?.upcomingPlan,phase=nextStopStatus(s,live);
+      if(!phase) return;
+      const job=live?.planId===s.upcomingPlan?.planId && live?.revision===s.upcomingPlan?.revision ? live?.generation : undefined;
+      const budget=job?.budget;
+      upcomingHeading.textContent=nextStopLabels[phase];
+      const detail=phase==='prepared'?'当前章结束后会核对这里发生的事，再接入下一站。':
+        phase==='preparing' && budget?'作者已工作约 '+Math.floor(budget.productionBudgetUsedMs/1000)+' 秒。你可以继续办理眼前的事。':
+        phase==='binding'?'正在用当前旅程的结果核对这份路引。':phase==='queued'?'已记下你的打算，正在等作者开工。':
+        phase==='failed' || phase==='stale'?'可在手记查看原定打算，再决定去向。':'';
+      el('upcoming-production').textContent=detail;
+      return;
+    }
     const heading=document.getElementById('generation-status');
     if (!heading) return;
     const state=this.world.state,status=this.director.status,wish=this.generationWish;

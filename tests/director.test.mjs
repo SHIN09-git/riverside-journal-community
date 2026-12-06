@@ -124,7 +124,9 @@ test('主动任务按分支去重，在新行动时续接，两处泊口和旧�
       if(snapshot.stage==='failed') break;
       await delay(10);
     }
-    assert.match(snapshot.failureDetail,/名字/);
+    assert.match(snapshot.failureDetail,/与已有地点同名/);
+    assert.deepEqual(snapshot.production.checkpoint.errors.map(({code,pointer})=>[code,pointer]),
+      [['duplicate_destination_name','/name']]);
     assert.equal((await playerActivity(pulse('继续行走。'), current.state.buildId)).latest.id, failed.id);
     const retry={...pulse('回去找船工。'),retryId:failed.id};
     const retried=await Promise.all([playerActivity(retry,current.state.buildId),playerActivity(retry,current.state.buildId)]);

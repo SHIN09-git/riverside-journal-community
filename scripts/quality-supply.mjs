@@ -36,7 +36,7 @@ export function sceneRouteReadings({target,jobs,states,results,observation}) {
   });
 }
 
-export function supplyReadings({target,states,jobs,calls,events,handoffs,observation}) {
+export function supplyReadings({target,states,jobs,calls,events,handoffs,observation,invalidations=new Map()}) {
   const sameSession=observation?.target?.worldId===target.worldId && observation.target?.branchId===target.branchId;
   const rows=sameSession && Array.isArray(observation.windows) ? observation.windows : [];
   return states.filter(state=>state.request.upcoming).map(state=>{
@@ -45,7 +45,9 @@ export function supplyReadings({target,states,jobs,calls,events,handoffs,observa
     const ended=events.find(e=>e.kind==='chapter_transition' && e.payload.rootEventId===plan.parentChapterRoot && ['completed','failed','abandoned'].includes(e.payload.state));
     const requestCalls=calls.filter(c=>c.jobId===state.id);
     const authorTurns=(state.attempts ?? []).flatMap(a=>Number.isFinite(a.turnStarted)?[{start:a.turnStarted,end:a.turnCompleted ?? a.generated}]:[]);
-    const authorStart=authorTurns[0]?.start ?? (state.source==='mock'?t.authoring:null) ?? null;
+    const authorStart=authorTurns[0]?.start ?? t.turnStarted ?? (state.source==='mock'?t.authoring:null) ?? null;
+    if(!authorTurns.length && Number.isFinite(t.turnStarted) && Number.isFinite(t.turnCompleted))
+      authorTurns.push({start:t.turnStarted,end:t.turnCompleted});
     const priorJob=jobs.find(j=>j.chapterId===plan.parentChapterRoot && j.arrival && j.regionId===plan.sourceRegion) ??
       jobs.find(j=>j.chapterId===plan.parentChapterRoot && j.arrival);
     const entered=priorJob?.arrival?.at ?? null, end=ended?.recordedAt ?? null;
@@ -58,6 +60,8 @@ export function supplyReadings({target,states,jobs,calls,events,handoffs,observa
     const firstEntered=job?.arrival?.at ?? null;
     const demand=t.demand ?? firstEntered;
     const invalidated=['cancelled','stale','superseded'].includes(state.stage) || state.deliveryState==='declined';
+    const discarded=invalidations.get(state.id) ?? [];
+    const affected=invalidated?requestCalls:requestCalls.filter(call=>Number.isFinite(call.started) && call.started<=discarded.at(-1)?.at);
     const measuredWait=sameSession && observation.operator==='human' ? rows.filter(w=>w.planId===plan.planId && w.kind==='forced_wait' && w.evidence):[];
     return {planId:plan.planId,revision:plan.revision,parentChapterRoot:plan.parentChapterRoot,selectedAtEventId:plan.selectedAtEventId,
       requestId:state.production?.requestId ?? state.id,jobId:state.id,target,contentHash:job?.hash ?? null,stage:state.stage,
@@ -73,8 +77,12 @@ export function supplyReadings({target,states,jobs,calls,events,handoffs,observa
       supplyGapMs:demand==null || nextPlayable==null?null:Math.max(0,nextPlayable-demand),
       boundaryToPlayableMs:end==null || nextPlayable==null?null:Math.max(0,nextPlayable-end),
       observedForcedWaitMs:measuredWait.length?sum(ranges(measuredWait,-Infinity,Infinity)):null,
+      queuedMs:state.production?.upcomingTiming?.queuedMs ?? null,
+      activeProductionMs:state.production?.upcomingTiming?.activeProductionMs ?? null,
+      bindingMs:state.production?.upcomingTiming?.bindingMs ?? null,
       preparedResidenceMs:state.production?.upcomingTiming?.preparedResidenceMs ?? elapsed(t.prepared,t.binding),
-      invalidatedWork:invalidated?{stage:state.stage,reason:state.failureDetail ?? state.error ?? null,calls:requestCalls.length,
-        outputTokens:requestCalls.length && requestCalls.every(c=>Number.isFinite(c.usage?.output_tokens))?requestCalls.reduce((s,c)=>s+c.usage.output_tokens,0):null}:null};
+      invalidatedWork:invalidated || discarded.length?{stage:invalidated?state.stage:'replanned',reason:state.failureDetail ?? state.error ?? discarded.at(-1)?.reason ?? null,
+        drafts:discarded.map(event=>({at:event.at,sha256:event.preparedArtifactHash,reason:event.reason})),reusedParts:null,
+        calls:affected.length,outputTokens:affected.length && affected.every(c=>Number.isFinite(c.usage?.output_tokens))?affected.reduce((s,c)=>s+c.usage.output_tokens,0):null}:null};
   });
 }

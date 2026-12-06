@@ -38,7 +38,7 @@ import {abilities,abilityState} from '../contracts/abilities';
 import {rememberReading,rememberWhiteReading,restoreReadings,rememberOpeningLesson,type OpeningLesson,type ReadingRecord} from './readings';
 import {chapterGoal,chapterIntentActor,journeyChapter,upcomingIdentity,upcomingIntentActor,upcomingPlan,upcomingPlanSource,
   type JourneyChapter,type UpcomingPlan} from '../contracts/chapter';
-import {chapterRegions,chapterStartPlace,currentChapter,normalizeChapterGoal,openUpcomingBinding,settleChapter} from './chapters';
+import {chapterEarlyLead,chapterRegions,chapterStartPlace,currentChapter,normalizeChapterGoal,openUpcomingBinding,settleChapter} from './chapters';
 import {openingAction,soundAlarm,villageClear,whiteBattle,whiteStrike,whiteTurn,type WhiteResult} from './whitebriar';
 import {hasOpeningInterview,nextOpeningDraft} from './opening-interview';
 import {abilityTurn,applyPlayerDamage,availableAbility,canPracticeAbility,clearBrace,damageText,rowanTraining} from './abilities';
@@ -750,6 +750,10 @@ export class WorldStore {
     if(!chapter || !s.whitebriar) return fail('先在行纪里定下当前旅程的目标。');
     const parsed=chapterGoal.safeParse(raw);
     if(!parsed.success || !upcomingPlanSource.safeParse(source).success) return fail('用 2 到 100 个字写下去处和打算。');
+    if(source==='accepted-early-lead') {
+      const lead=chapterEarlyLead(s,this.catalog);
+      if(!lead || lead.words!==parsed.data || lead.anchorId!==anchorId) return fail('现场还没有这条路引。');
+    }
     const words=parsed.data,normalized=normalizeChapterGoal(words);
     if((s.chapters ?? [chapter]).some(old=>[old.goal,...(old.goalHistory ?? [])].some(goal=>normalizeChapterGoal(goal)===normalized)))
       return fail('这个目标已经记在行纪里。可以写下另一个去处。');
@@ -764,6 +768,7 @@ export class WorldStore {
       selectedAtEventId,revision:sameParent?previous.revision+1:1,words,source,
       anchorId:spot.place.id,sourceRegion:spot.region.id,status:'queued',profile:s.productionProfile ?? 'standard'};
     next.upcomingPlan=plan;
+    if(!next.chapters?.length) this.saveChapter(next,structuredClone(chapter),false);
     (next.intentEvents ??= {})[upcomingIntentActor]=selectedAtEventId;
     return this.record(next,'quest','你记下了下一站的打算。'+words,{kind:'upcoming_plan_selected',targetIds:[plan.anchorId],
       causeEventIds:[chapter.intentEventId,...(sameParent?[previous.selectedAtEventId]:[])],

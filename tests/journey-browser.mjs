@@ -32,6 +32,11 @@ import {selectQualityCase} from '../scripts/quality-cases.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const qualityCase=await selectQualityCase(process.argv.slice(2));
+const installedPath=process.argv.find(arg=>arg.startsWith('--installed-game='))?.slice('--installed-game='.length);
+const playerZip=process.argv.find(arg=>arg.startsWith('--player-zip='))?.slice('--player-zip='.length);
+if(installedPath && !(qualityCase?.id==='M-03' && qualityCase.variant==='fixture' && playerZip && process.argv.includes('--provider=mock')))
+  throw Error('安装目录续走验收需要 M-03 固定稿和安装用的 ZIP。');
+const gameRoot=installedPath?path.resolve(installedPath):root;
 const qualitySession=qualityCase && {sessionId:randomUUID(),startedAt:Date.now()};
 const qualityTools=qualityCase && await import('../scripts/quality-run.mjs');
 const resumeDir=process.argv.includes('--resume-author-save')?process.env.RIVERSIDE_TEST_SAVED_SESSION:undefined;
@@ -45,7 +50,8 @@ const mode = providerArg ?? (process.argv.includes('--real') ? process.env.RIVER
 if(!['mock','codex','deepseek'].includes(mode) || process.argv.includes('--real') && mode==='mock')
   throw Error('请指定实际作者 --provider=codex 或 --provider=deepseek；本地演练可用 --provider=mock。');
 const siteAudio=process.argv.includes('--site-audio-check');
-if(siteAudio && mode!=='mock') throw Error('声景检查只用本地固定稿。');
+const sceneKitCheck=process.argv.includes('--scene-kit-check');
+if((siteAudio || sceneKitCheck) && mode!=='mock') throw Error('场景与声景检查只用本地固定稿。');
 const recovery=process.argv.find(arg=>arg.startsWith('--recovery='))?.slice(11);
 if(recovery && (mode!=='mock' || !['timeout','network','capability','asset'].includes(recovery))) throw Error('未知的本地故障场景');
 const chapterRetry=process.argv.includes('--chapter-retry');
@@ -84,7 +90,7 @@ const replayDir=path.join(root,'tests','fixtures','herb-garden');
 if(process.argv.includes('--revisit')) await cp(path.join(replayDir,'packages'),path.join(temp,'runtime','packages'),{recursive:true});
 const host = spawn(process.execPath, [replayConcert?'tests/fixtures/archived-concert-host.mjs':
   recovery || chapterRetry?'tests/fixtures/recovery-host.mjs':'src/server/start.mjs'], {
-  cwd: root,
+  cwd: gameRoot,
   windowsHide: true,
   stdio: 'inherit',
   env: {
@@ -117,7 +123,7 @@ async function until(f, label, ms = 17000) {
 async function profile(slot = 'profile', {oldOpeningAlarm = false} = {}) {
   if (ctx) await ctx.close();
   const opts = { headless: true, viewport: { width: 1280, height: openingFilm?720:900 },
-    ...(siteAudio && {channel:'chromium'}),
+    ...((siteAudio || sceneKitCheck) && {channel:'chromium'}),
     ...((openingFilm || whitebriar && process.argv.includes('--reading-video')) && {
       recordVideo:{dir:path.join(art,'video'),size:{width:openingFilm?1280:1024,height:720}}
     })
@@ -133,14 +139,14 @@ async function profile(slot = 'profile', {oldOpeningAlarm = false} = {}) {
   page = ctx.pages()[0];
   if(whitebriar && process.argv.includes('--presentation')) await page.addInitScript(installRouteRecorder);
   if(oldOpeningAlarm) await seedRiverside(page,origin,buildId,{oldOpeningAlarm:true});
-  else if(generationSettings || siteAudio) await seedRiverside(page,origin,buildId,{openedPass:true});
+  else if(generationSettings || siteAudio || sceneKitCheck) await seedRiverside(page,origin,buildId,{openedPass:true});
   else if(!whitebriar && !process.argv.includes('--versions') && (!autonomous || episodes || observations))
     await seedRiverside(page,origin,buildId);
   if(openingFilm) {
     // The shareable recording uses the shipped score even on a machine with a private playlist.
     await page.route('**/api/music/village',route=>route.fulfill({status:204}));
     await page.addInitScript(installSoundProbe,'audio');
-  } else if(siteAudio) await page.addInitScript(installSoundProbe,'samples');
+  } else if(siteAudio || sceneKitCheck) await page.addInitScript(installSoundProbe,'samples');
   else if(process.argv.includes('--opening-audio-check')) await page.addInitScript(installSoundProbe,'meters');
   else if(qualityCase?.id==='S-01') await page.addInitScript(installSoundProbe,'performance');
   else if(['--water-day','--hud','--encounters','--observations','--check-market-music','--check-concert-arrival'].some(flag=>process.argv.includes(flag)))
@@ -233,7 +239,12 @@ try {
   }, '服务启动');
   if(authorPlay) {
     assert.equal(connectedHealth.authorRuntimeRevision,await authorRuntimeRevision(),'浏览器对应的后台与验收源码指纹一致');
-    if(qualityCase) qualityBuild=await qualityTools.qualityBuild({root,health:connectedHealth,baselineCommit:qualityCase.baselineCommit});
+    if(installedPath) {
+      const installedBuild=JSON.parse(await readFile(path.join(gameRoot,'build/build.json'),'utf8'));
+      assert.equal(buildId,installedBuild.buildId,'实际页面对应已安装的构建');
+    }
+    if(qualityCase) qualityBuild=await qualityTools.qualityBuild({root:gameRoot,health:connectedHealth,baselineCommit:qualityCase.baselineCommit,
+      playerZip,installed:Boolean(installedPath)});
     await writeFile(path.join(art,'验证环境.json'),JSON.stringify({
       startedAt:Date.now(),buildId,authorRuntimeRevision:connectedHealth.authorRuntimeRevision,
       author:replayConcert?'archive-replay':mode,...(replayConcert && {transport:'local archived bytes',externalCalls:0}),
@@ -241,7 +252,10 @@ try {
       localSession:path.basename(temp),port},null,2));
   }
   await profile();
-  if(siteAudio) {
+  if(sceneKitCheck) {
+    const {verifySceneKits}=await import('./verify-scene-kits.mjs');
+    await verifySceneKits({page,saved,whenState,origin,art,temp,buildId,health:connectedHealth,errors});
+  } else if(siteAudio) {
     const {verifySiteAudio}=await import('./verify-site-audio.mjs');
     await verifySiteAudio({page,btn,saved,whenState,origin,art,temp,buildId,health:connectedHealth,errors});
   } else if(process.argv.includes('--opening-audio-check')) {

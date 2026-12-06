@@ -259,6 +259,65 @@ test('本地制作流程故障回放',async t=>{
           publicationHash:done.hash,writerTurns:scenario.turns,spentMs:done.budget.productionBudgetUsedMs},timing:reported.timing});
     });
 
+    await t.test('A08 多项候选由作者选择；线索顺序发生变化时拒绝原授权',async()=>{
+      const readings=[];
+      for (const stale of [false,true]) {
+        const w=worldFixture(api,newWorld('test')), pointer='/proposal/content/basisIndex';
+        const elder=w.game.catalog.locate(river.elder);
+        const chest=Object.values(w.game.catalog.all).flatMap(region=>region.places.map(place=>({region,place})))
+          .find(entry=>entry.place.kind==='chest');
+        function placeAt({region,place}) {
+          Object.assign(w.game.state.player,{region:region.id,x:place.x-1,y:place.y});
+        }
+        placeAt(elder);
+        assert.ok((await w.game.perform(draft=>draft.accept())).ok);
+        placeAt(chest);
+        assert.ok((await w.game.perform(draft=>draft.interact(chest.place.id))).ok);
+        placeAt(elder);
+        let choices;
+        const scenario=setScenario(w.target,({request,recovery})=>{
+          if (!recovery.repair) {
+            const draft=earlyFollowup(request,elder.place.id,'存粮与木箱的记录','桑婆婆想清点已存的粮，并核对林里的木箱。',
+              '桑婆婆记下木箱的位置和今日存粮。');
+            const second=request.activity.causalEvents.find(event=>event.kind==='clue_found' && event.eventId!==request.activity.clues[0].eventId);
+            assert.ok(second);
+            // The normal planner prioritizes one action. Supply two real, visible actions here to exercise ambiguous repair.
+            request.activity.clues.push({eventId:second.eventId,kind:second.category,action:second.kind,text:second.text});
+            request.consideredEventIds=[...new Set([...request.consideredEventIds,second.eventId])];
+            draft.basisIndex=8;
+            return {proposal:{kind:'episode',causes:request.activity.clues.map(clue=>clue.eventId),reads:[],content:draft}};
+          }
+          const {baseDraftHash,allowedPatchPaths,errors}=recovery.repair;
+          assert.deepEqual(allowedPatchPaths,[pointer]);
+          choices=errors[0].repair.candidateReferences;
+          assert.deepEqual(choices.map(ref=>ref.value),[0,1]);
+          if (stale) request.activity.clues.reverse();
+          return {baseDraftHash,operations:[{op:'replace',path:pointer,oldValue:8,value:1}]};
+        },{proposalEnvelope:true});
+        await w.pulse();
+        const done=await settled(w.latest);
+        assert.equal(done.stage,stale?'failed':'published',JSON.stringify(done.attempts));
+        const [first,second]=done.attempts;
+        assert.equal(scenario.turns,2);
+        assert.equal(second.kind,'repair');
+        assert.equal(second.parentAttemptId,first.token);
+        const checked=await artifact(done,second.validation);
+        if (stale) {
+          assert.deepEqual(checked.errors.map(issue=>[issue.code,issue.pointer]),[['stale_basis_repair',pointer]]);
+          assert.equal((await offersFor(w.target,true)).length,0);
+        } else {
+          assert.equal(second.basisRepair.value,1);
+          assert.equal(second.basisRepair.eventId,choices[1].eventId);
+          assert.deepEqual(checked.errors,[]);
+          assert.ok(done.deliveredCauseIds.includes(choices[1].eventId));
+          await recorded(done.id);
+        }
+        readings.push({stale,choices,jobId:done.id,requestId:done.requestId,baseArtifactHash:first.artifact.sha256,
+          stage:done.stage,patchHash:second.patch.sha256,validation:checked,basisRepair:second.basisRepair ?? null});
+      }
+      await evidence('A08-多候选与旧授权.json',{mode:'controlled_replay',externalModelCalls:0,readings});
+    });
+
     for (const [caseId,badAt] of [['错类型',17],['错引用','local/board-typo']]) {
       await t.test('E03 首稿'+caseId+'按允许路径修好并发布',async ()=>{
         const w=worldFixture(api);

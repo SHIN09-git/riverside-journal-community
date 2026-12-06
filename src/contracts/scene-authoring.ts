@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {chapterGoal} from './chapter';
 
+export const sceneAuthoringContract='scene-authoring/v1' as const;
 export const sceneKitVariants = {
   'kit/roadside-station/v1':['oak-crossroads','sheltered-bend'],
   'kit/inn-courtyard/v1':['lantern-court','west-stage'],

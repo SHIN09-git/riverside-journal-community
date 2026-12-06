@@ -16,6 +16,8 @@ import {destinationSchema,parseDestinationDraft} from '../src/server/journey-age
 import {dangerTiles,localEncounters} from '../src/world/encounters.ts';
 import {authorWorld} from '../src/world/episodes.ts';
 import {face,newAdventure,WorldStore} from '../src/world/store.ts';
+import {topicsAt} from '../src/world/topics.ts';
+import {kitPreview} from './fixtures/scene-kit-preview.mjs';
 
 const intention='去桦林旧哨所，救出被困的送信人。';
 const prefix='river/event-a09601';
@@ -72,7 +74,7 @@ async function choose(game,id,option=0) {
   const target=game.catalog.locate(placeId(node.at)).place;
   await walk(game,q=>distance(q,target)===1);
   if(node.reading) {
-    const topic=game.topics(target.id).find(topic=>topic.episode?.region.id===delivered && topic.node?.id===id);
+    const topic=topicsAt(game.state,game.catalog,target).find(topic=>topic.episode?.region.id===delivered && topic.node?.id===id);
     assert.ok(topic);
     await game.perform(w=>w.hearTopic(target.id,topic.topicId));
     assert.ok(Object.values(game.state.readingRecords).some(entry=>entry.title===node.reading.title));
@@ -87,34 +89,6 @@ async function leave(game) {
   await walk(game,p=>distance(p,exit)===1);
   assert.ok(await game.perform(w=>w.step(face(w.state.player,exit))));
   assert.equal(game.state.player.region,white.pass);
-}
-
-const choice=(label,text,action={kind:'decision'})=>({label,outcome:text,action,next:null,pay:null,gain:null,
-  land:null,open:false,visitor:null,witness:null});
-function kitPreview(request,kitId,variant) {
-  const draft=sampleRuinedPost(request),actor=draft.episode.site.people[0];
-  draft.sceneKitPlan={kitId,variant,overrides:[]};
-  draft.experiencePlan={scope:'entry_fragment',goal:'选择现场接下来的活动。',connection:'这里可以开始一段后续旅程。',
-    earlyLead:null,firstAction:{nodeId:'first',choiceIndex:0},remainingWork:['继续本地活动，留下能够回访的结果。']};
-  const station=kitId.includes('roadside');
-  draft.name=station?'土路驿站':'灯下庭院';
-  draft.english=station?'A Roadside Station':'The Lantern Court';
-  draft.arrival=station?'树下站着接待客人的周玲。':'大厅外传来琴声。木台和听众区在前面。';
-  draft.possibility='先到现场看看。';
-  const stage={...actor,slot:'stage',id:'stage',name:'木台的琴架',text:'琴架朝着台下的空地。',
-    fixture:{kind:'music-stage',initial:'playing',changes:[]}};
-  const person=station?{...actor,slot:'reception',id:'host',name:'守驿人周玲',role:'resident',text:'路口的车多，进来些说话。'}:
-    {...actor,slot:'musician',id:'artist',name:'乐手周玲',role:'resident',text:'我今天拿的是木琴。'};
-  const stop={action:{kind:'fixture',operation:'rest-stage',from:null,cost:null,followup:null},flavor:null,
-    next:null,land:null,open:false,visitor:null,witness:null};
-  draft.episode={
-    choiceContract:'choice-actions/v1',anchor:white.gate,route:null,changes:[],playContract:null,
-    site:{open:true,passage:'到现场看看',people:station?[person]:[stage,person],encounters:[]},
-    moments:[{id:'first',at:'local/'+(station?'host':'stage'),on:'choice',tile:null,reading:null,
-      text:station?'守驿人放下手上的账本，听你说话。':'台上奏起了琴曲。',choices:[station?
-        choice('问路牌的位置','守驿人指了指土路旁的牌子，说过了弯还能看见。'):stop]}]
-  };
-  return draft;
 }
 
 test('六个场景构图用共享素材编译，站点、入口、出口、舞台及旧稿走正常内容包校验',async t=>{
@@ -205,6 +179,14 @@ async function fight(game,events) {
   assert.ok(events.some(e=>e.kind==='combat_evaded' && e.targetIds.includes(foe().id)));
 }
 
+async function crossSideBridge(game) {
+  assert.equal(game.catalog.get(delivered).grid.terrain[9][20],'w');
+  await choose(game,'check-ropes');await choose(game,'side-bridge');
+  await walk(game,p=>p.y===9 && p.x===20);
+  assert.equal(game.catalog.get(delivered).grid.terrain[9][20],'b');
+  assert.equal(game.state.encounters.members[placeId('guard')].hp,5);
+}
+
 for(const name of ['front-guard','side-bridge']) test('桦林旧哨所完整走完 '+name+'，独立兑现且能返回',async t=>{
   const {game,request,events}=setup(), side=name==='side-bridge';
   const {pack,play}=await compile(t,{...request,deliveryScope:'complete_scene'},sampleFrontier(request));
@@ -213,18 +195,14 @@ for(const name of ['front-guard','side-bridge']) test('桦林旧哨所完整走�
   assert.equal(game.catalog.locate(placeId('door')).place.fixture.state,'closed');
   assert.equal(game.catalog.locate(placeId('courier')),undefined);
   await choose(game,'intro');
+  assert.ok(!(await game.perform(w=>w.decide(delivered,'settle',0))).ok,'不能在刚听到求救时直接认定公主去向');
   const lead=pack.region.earlyLead,section=structuredClone(game.state.chapters);
   assert.equal(lead.after.nodeId,'intro');
   assert.ok((await game.perform(w=>w.reserveUpcomingPlan(lead.words,lead.anchorId,'accepted-early-lead'))).ok);
   assert.deepEqual(game.state.chapters,section);
   await choose(game,'stone');await choose(game,'witness');await choose(game,'choose-method',side?1:0);
-  if(side) {
-    assert.equal(game.catalog.get(delivered).grid.terrain[9][20],'w');
-    await choose(game,'check-ropes');await choose(game,'side-bridge');
-    await walk(game,p=>p.y===9 && p.x===20);
-    assert.equal(game.catalog.get(delivered).grid.terrain[9][20],'b');
-    assert.equal(game.state.encounters.members[placeId('guard')].hp,5);
-  } else {
+  if(side) await crossSideBridge(game);
+  else {
     await fight(game,events);
     assert.equal(game.catalog.get(delivered).grid.terrain[9][20],'w');
   }
@@ -247,6 +225,24 @@ for(const name of ['front-guard','side-bridge']) test('桦林旧哨所完整走�
   const saved=await restoreWorld(game.state,game.state.buildId,async()=>pack);
   assert.equal(saved.catalog.locate(placeId('door')).place.fixture.state,'open');
   assert.equal(saved.catalog.get(delivered).places.filter(p=>p.id===placeId('courier')).length,1);
+  t.diagnostic(JSON.stringify({route:name,operator:'world_store_automation',steps,estimateSeconds:plan.estimateSeconds,
+    humanObservedSeconds:null,guardHp:game.state.encounters.members[placeId('guard')].hp,
+    sideBridge:game.catalog.get(delivered).grid.terrain[9][20]==='b',
+    readingCount:Object.values(game.state.readingRecords).filter(item=>item.category==='document').length,
+    doorway:game.catalog.locate(placeId('door')).place.fixture.state,courierCopies:1,returnedTo:game.state.player.region}));
+});
+
+test('送信人获救后可以暂不确认邮路，主目标按失败记录，保留人物和回程',async t=>{
+  const {game,request}=setup();
+  const {pack}=await compile(t,request,sampleRuinedPost(request));
+  await enter(game,pack);
+  await choose(game,'intro');await choose(game,'stone');await choose(game,'witness');await choose(game,'choose-method',1);
+  await crossSideBridge(game);await choose(game,'release');await choose(game,'testimony');await choose(game,'compare-letter',1);
+  assert.equal(game.state.chapters.at(-1).result.state,'failed');
+  assert.equal(game.catalog.locate(placeId('door')).place.fixture.state,'open');
+  assert.equal(game.catalog.locate(placeId('courier')).region.id,delivered);
+  assert.ok(!Object.keys(game.state.edits.evidence).some(key=>key.endsWith('/birch-post-north-route')));
+  await leave(game);
 });
 
 test('开场可以拒绝和回程，可合法放下目标，门和送信人没有提前改变',async t=>{

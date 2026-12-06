@@ -1,6 +1,7 @@
 import {rememberReading} from './readings';
 import { distance, geometry, inReach, type Place, type Region, RegionCatalog } from '../../content/seed/regions';
 import {choiceActionContract,fixtureActionLabel,fixtureObservation,fixturePassable,type FixtureAction,type FixtureReceipt} from '../contracts/site-fixtures';
+import {sceneAuthoringContract} from '../contracts/scene-authoring';
 import { episodeState, fixtureActionAt, fixtureTransitions, inArea, reachArea, type Choice, type Moment, type Signal, type WorldContext } from '../contracts/episode';
 import type { World } from './store';
 import type { PlayerEventV2 } from '../contracts/observation';
@@ -122,7 +123,7 @@ export function factsForCandidate(s: World, catalog: RegionCatalog): CandidateFa
     packages:Object.fromEntries(s.activePackages.map(r => [r.regionId,r.contentHash])),choices:s.decisions ?? {},
     ...(fixtures.length && {fixtures:Object.fromEntries(fixtures)}),
     declined:Object.values(s.experienceLedger ?? {}).filter(e => e.state==='declined').map(e=>e.contentHash),
-    resources:{...s.player.bag,gold:s.player.gold},capabilities:['map/v1','episode/v1','market/v1','interaction/v1','field-work/v1','field-work/v2','route-choice/v1','site-fixtures/v1','site-fixtures/v2',choiceActionContract],
+    resources:{...s.player.bag,gold:s.player.gold},capabilities:['map/v1','episode/v1','market/v1','interaction/v1','field-work/v1','field-work/v2','route-choice/v1','site-fixtures/v1','site-fixtures/v2',choiceActionContract,sceneAuthoringContract],
     ...(s.whitebriar?.guardEvent && s.whitebriar.medicine!=='undecided' &&
       {medicineReceipt:{decision:s.whitebriar.medicine,eventId:s.whitebriar.guardEvent}}),
     work:work.available.map(w=>w.id),...(work.afterOpening.length && {workAfterOpening:work.afterOpening.map(w=>w.id)}),

@@ -14,8 +14,9 @@ import {generationFailure} from '../contracts/generation-feedback.ts';
 import {languageRepairPaths,assertTextRevision,readStoryCandidate} from './story-review.mjs';
 import { requestsSluice, writeMechanic } from './mechanic-author.mjs';
 import { worldContext } from '../contracts/episode.ts';
+import {sceneAuthoringContract} from '../contracts/scene-authoring.ts';
 import {isNewsInquiry,playReading} from '../contracts/observation.ts';
-import { agentKind, authors, generateDestination } from './journey-agent.mjs';
+import { agentKind, authors } from './journey-agent.mjs';
 import { branchKey, observedBranches, observationsFor, receiveCheckpointEvents, receiveObservations, receivePlayReadings } from './observations.mjs';
 import { bindCandidate, eventFor, intentSpeaker, latestProblem, observedCauses, observedFacts, planPredicates, relevantExperience } from './candidates.mjs';
 import {white} from '../contracts/whitebriar.ts';
@@ -313,12 +314,14 @@ export function summary(j) {
 }
 function upcomingTiming(j) {
   const p=j.production, timing=p.upcomingTiming ?? {};
-  return {...timing,activeProductionMs:Math.max(0,productionUsed(p.budget)-(timing.bindingBudgetMs ?? 0))};
+  const used=j.bindingStartedWithMs ?? productionUsed(p.budget);
+  return {...timing,activeProductionMs:Math.max(0,used-(timing.bindingBudgetMs ?? 0))};
 }
 function upcomingGeneration(j) {
   const p=j.production, detail=productionSummary(j);
   return {id:j.id,target:j.request.target,number:j.request.number,stage:j.stage,source:j.source,model:j.model,
     intent:j.request.story?.detail,journeyKind:'chapter',requestId:p.requestId,unitId:p.unitId,
+    triggerEventId:j.request.upcoming.selectedAtEventId,
     productionStatus:detail.productionStatus,verifiedCompletionPercent:detail.verifiedCompletionPercent,
     canPause:detail.canPause,canResume:detail.canResume,canRetryStop:detail.canRetryStop,canReconcile:detail.canReconcile,
     cancelState:detail.cancelState,providerStopped:detail.providerStopped,budget:detail.budget,
@@ -331,10 +334,10 @@ function upcomingStatus(branch) {
   const j=upcomingJob(branch,plan);
   let status=plan.status;
   if(j && !['cancelled','promoted'].includes(status)) {
-    status=['declined','cancel_pending_client_ack'].includes(j.deliveryState)?'stale':
-      j.stage==='prepared'?'prepared':j.stage==='binding' || j.stage==='published'?'binding':
-      j.stage==='stale' || j.stage==='superseded'?'stale':j.stage==='queued'?'queued':running.has(j.stage)?'preparing':
-      ['cancelled','failed','interrupted','timed_out','capability_gap','asset_gap','budget_exhausted','suspended'].includes(j.stage)?'failed':status;
+    if(['declined','cancel_pending_client_ack'].includes(j.deliveryState) || ['superseded','stale'].includes(j.stage)) status='stale';
+    else if(j.stage==='prepared' || j.stage==='queued') status=j.stage;
+    else if(j.stage==='binding' || j.stage==='published') status='binding';
+    else status=running.has(j.stage)?'preparing':'failed';
   }
   return {planId:plan.planId,revision:plan.revision,status,...(j && {jobId:j.id,generation:summary(j)})};
 }
@@ -414,8 +417,8 @@ export async function restoreJobs(revision=null) {
       const timing=p.upcomingTiming ??= {};
       if(j.bindingStartedWithMs!==undefined)
         timing.bindingBudgetMs=(timing.bindingBudgetMs ?? 0)+Math.max(0,productionUsed(p.budget)-j.bindingStartedWithMs);
-      timing.activeProductionMs=upcomingTiming(j).activeProductionMs;
       delete j.bindingStartedWithMs;
+      timing.activeProductionMs=upcomingTiming(j).activeProductionMs;
       if(committed) completeUpcomingPublication(j);
       else {
         j.stage=p.status='prepared';
@@ -597,14 +600,15 @@ async function reconcileUpcomingPlans(branch) {
     if(sameUpcoming(identity,plan) && plan.status!=='cancelled') {
       const demand=eventFor(branch,plan.departureEventId);
       if(!j.times.demand && demand?.kind==='upcoming_plan_departure_requested' && demand.origin==='player' &&
-        sameUpcoming(identity,demand.payload) && demand.payload.bindingEventId===plan.bindingEventId &&
-        demand.causeEventIds.includes(plan.bindingEventId) && demand.recordedAt) {
+        sameUpcoming(identity,demand.payload) && demand.payload.parentResultEventId===plan.parentResultEventId &&
+        eventFor(branch,demand.payload.bindingEventId)?.kind==='upcoming_plan_binding' &&
+        demand.causeEventIds.includes(demand.payload.bindingEventId) && demand.recordedAt) {
         j.times.demand=demand.recordedAt;
         await productionEvent(j,'upcoming_departure_requested',{eventId:demand.eventId});
       }
       continue;
     }
-    if(!installed.has(j.hash)) await cancelRun(j);
+    if(!installed.has(j.hash)) void cancelRun(j).catch(reportReconcileError);
   }
 }
 
@@ -1087,7 +1091,7 @@ async function scheduleUpcoming(branch) {
     const latest=upcomingRequest(branch,context);
     if(!latest) return false;
     const p=j.production;
-    j.request={...latest,number:j.request.number,authorConfig:j.request.authorConfig,productionScope:p.scope,
+    j.request={...latest,upcoming:j.request.upcoming,number:j.request.number,authorConfig:j.request.authorConfig,productionScope:p.scope,
       deliveryScope:j.request.deliveryScope};
     j.buildId=context.snapshot.buildId;
     j.stage=p.status='queued';
@@ -1188,7 +1192,8 @@ async function enqueue(request, buildId) {
   request.authorConfig = p && !continuation && !retryFailed && previous.request.authorConfig || authorSettings(request);
   if (previous?.request.deliveryScope) request.deliveryScope=previous.request.deliveryScope;
   if (!previous && !request.deliveryScope && request.activity?.world && request.journey && kind==='content' &&
-      author.generateDestination===generateDestination && request.authorConfig?.route!=='mock')
+      author.sceneAuthoringContract===sceneAuthoringContract && request.planningFacts?.capabilities.includes(sceneAuthoringContract) &&
+      request.authorConfig?.route!=='mock')
     request.deliveryScope='complete_scene';
   const production = {requestId:p?.requestId ?? id,unitId:p && !continuation ? p.unitId : id,
     intentRevision:p?.intentRevision ?? request.intentRevision ?? request.basedOnEventSeq ?? 1,
@@ -1746,7 +1751,8 @@ async function checkBasisRepair(j, pending, base, raw, signal) {
       hashJSON(pending.basisGrant)!==hashJSON(basisRepairIdentity(j,base)) ||
       !current?.repair || hashJSON(current)!==hashJSON(pending.errors[0])) {
     pending.kind = 'basis_unbound';
-    throw Error('行动索引修稿对应的原稿、玩家意图或可用行动已改变。');
+    throw Object.assign(Error('行动索引修稿对应的原稿、玩家意图或可用行动已改变。'),
+      {code:'stale_basis_repair',pointer:pending.paths[0]});
   }
   return current;
 }
@@ -2253,7 +2259,7 @@ async function produce(j, ctl, dir) {
         const checked = revised ?? merged ?? saved;
         const raw = checked && error.draftPath ? JSON.parse(await loadArtifact(j,checked)) : null;
         const [matched,...related] = episodeDiagnostics(error,raw);
-        const issue = matched ?? diagnostic(error,error.candidate?'draft_shape':'gameplay');
+        const issue = matched ?? diagnostic(error,error.code==='stale_basis_repair'?error.code:error.candidate?'draft_shape':'gameplay');
         const rejectedPatch = pending?.kind==='patch' && (measurement.patch || merged);
         const issues = rejectedPatch && !issue.pointer ? pending.paths.map(pointer=>({...issue,pointer})) :
           rejectedPatch ? [issue] : [issue,...related];
@@ -2282,7 +2288,7 @@ async function produce(j, ctl, dir) {
       signal.throwIfAborted();
       ensureCurrent(j,branch);
       j.times.prepared ??= clock.now();
-      j.prepared={artifact,contentHash:path.basename(built),waitingSince:clock.now()};
+      j.prepared={artifact,contentHash:path.basename(built),waitingSince:clock.now(),attemptId:measurement.token};
       j.stage=p.status='prepared';
       stopProduction(p.budget);
       updateDeadline(j);
@@ -2349,14 +2355,15 @@ async function promoteUpcoming(j,branch,context) {
   timing.preparedResidenceMs=(timing.preparedResidenceMs ?? 0)+Math.max(0,clock.now()-j.prepared.waitingSince);
   j.stage=p.status='binding';
   j.bindingStartedWithMs=used;
+  j.attemptToken=j.prepared.attemptId;
   startProduction(p.budget);
   const finish=()=>{
     stopProduction(p.budget);
     updateDeadline(j);
     timing.bindingMs=(timing.bindingMs ?? 0)+Math.max(0,Math.floor(clock.monotonic()-started));
     timing.bindingBudgetMs=(timing.bindingBudgetMs ?? 0)+productionUsed(p.budget)-used;
-    timing.activeProductionMs=upcomingTiming(j).activeProductionMs;
     delete j.bindingStartedWithMs;
+    timing.activeProductionMs=upcomingTiming(j).activeProductionMs;
   };
   let phase='validation';
   const check=()=>{
@@ -2434,6 +2441,7 @@ async function promoteUpcoming(j,branch,context) {
     return;
   }
   await productionEvent(j,'staged',{contentHash:j.hash,bindingEventId:binding.eventId,parentResultEventId:result.eventId});
+  delete j.attemptToken;
 }
 
 async function drain() {

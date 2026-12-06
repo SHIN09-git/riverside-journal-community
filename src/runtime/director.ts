@@ -377,8 +377,8 @@ export class Director {
         observedAt:Date.now(),playing,retryId,
         requestedDestination:this.requestedDestination && !s.directorPaused && !document.hidden && document.hasFocus()
           ? this.requestedDestination : undefined,
-        requestedUpcomingPlan:!s.directorPaused && !document.hidden && document.hasFocus() &&
-          (s.upcomingPlan?.status==='queued' || s.upcomingPlan?.status==='binding') ? s.upcomingPlan.selectedAtEventId : undefined,
+        requestedUpcomingPlan:(s.upcomingPlan?.status==='queued' || s.upcomingPlan?.status==='binding') &&
+          !s.directorPaused && !document.hidden && document.hasFocus() ? s.upcomingPlan.selectedAtEventId : undefined,
         playReadings});
       const r=await postObservation('activity',body);
       const result=observationAck.safeParse(await r.json());
