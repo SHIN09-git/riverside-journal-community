@@ -41,7 +41,7 @@ import {chapterGoal,chapterIntentActor,journeyChapter,upcomingIdentity,upcomingI
 import {chapterEarlyLead,chapterRegions,chapterStartPlace,currentChapter,normalizeChapterGoal,openUpcomingBinding,settleChapter} from './chapters';
 import {openingAction,soundAlarm,villageClear,whiteBattle,whiteStrike,whiteTurn,type WhiteResult} from './whitebriar';
 import {hasOpeningInterview,nextOpeningDraft} from './opening-interview';
-import {abilityTurn,applyPlayerDamage,availableAbility,canPracticeAbility,clearBrace,damageText,rowanTraining} from './abilities';
+import {abilityPracticeAt,abilityTurn,applyPlayerDamage,availableAbility,clearBrace,damageText} from './abilities';
 import { cargoKind, newWaterDay, waterActions, waterDay, preparations, preparedFood } from '../contracts/water-day';
 import { freightCauses, receiveShipments, settleStall, waterAction } from './water-day';
 import {performedWork} from './field-work';
@@ -397,9 +397,10 @@ export class WorldStore {
     message: string,
     detail: EventDetail,
     change: 'action' | 'ambient' = 'action',
-    presentation:readonly CombatPresentation[] = []
+    presentation:readonly CombatPresentation[] = [],
+    catalog=this.catalog
   ): Result {
-    return this.commit(next, change, kind, message, detail,this.catalog,presentation) ? ok(message) : fail('正在接入地图。');
+    return this.commit(next, change, kind, message, detail,catalog,presentation) ? ok(message) : fail('正在接入地图。');
   }
   setDirectorPaused(paused: boolean) {
     const next = structuredClone(this.state);
@@ -708,6 +709,7 @@ export class WorldStore {
     const draft=w.interview?.draft;
     const inputSource=redirect?'free':draft?.step==='review'?(draft.previous.step==='detail'?'suggested':'free'):undefined;
     if(w.interview) delete w.interview.draft;
+    w.firstDestination ??= w.destination ?? {words,eventId};
     w.destination={words,eventId};
     rememberOpeningLesson(next,'wish');
     (next.intentEvents ??= {})[white.ivy]=eventId;
@@ -857,7 +859,7 @@ export class WorldStore {
     if(next.whitebriar?.victory && !this.state.whitebriar?.victory) {
       catalog=new RegionCatalog({...catalog.all,[white.pass]:openBannerPass(catalog.get(white.pass))},catalog.connections);
     }
-    if(result.presentation?.some(event=>event.kind==='attack' && event.attackKind==='soldier_slash' && event.phase==='telegraph'))
+    if(result.presentation?.some(event=>event.kind==='attack' && event.attackKind==='soldier_slash' && event.phase==='telegraph' && event.sourceId!==white.rowan))
       rememberOpeningLesson(next,'danger');
     if(next.whitebriar) catalog=syncWhitePlaces(catalog,next.whitebriar);
     this.commit(next,ambient?(result.detail?'ambient':'enemy'):'action',result.category,result.text,result.detail,catalog,result.presentation);
@@ -963,15 +965,22 @@ export class WorldStore {
   }
   private arrive(next: World, region: string, arrival: Point, connectionId?:string) {
     for(const foe of localEncounters(next)) clearEncounterAttack(foe);
+    if(next.player.region!==region && next.abilities?.trial && !next.abilities.learned) delete next.abilities;
     Object.assign(next.player, arrival, { region });
     if (!next.facts.visited.includes(region)) next.facts.visited.push(region);
     const road=connectionId ? this.catalog.connections[connectionId] : undefined;
     const openedBy=road && roadOpening(next,this.catalog,road);
     const firstPassage=road && openedBy && !next.firstPassages?.[road.id];
     if(firstPassage) (next.firstPassages ??= {})[road.id]=eventIdAt(next,next.eventSeq+1);
+    const opening=next.whitebriar;
+    let catalog=this.catalog;
+    if(region===white.pass && opening?.rowanAwaitingDeparture) {
+      delete opening.rowanAwaitingDeparture;
+      catalog=syncWhitePlaces(catalog,opening);
+    }
     return this.record(next, 'travel', (road?.name?'沿'+road.name:'')+'进入' + this.catalog.get(region).name + '。',
       { kind: 'region_entered', targetIds: connectionId?[region,connectionId]:[region], causeEventIds:openedBy?[openedBy]:[],
-        payload: { from: this.state.player.region, to: region,...(connectionId && {connectionId}),...(firstPassage && {firstPassage:true}) } });
+        payload: { from: this.state.player.region, to: region,...(connectionId && {connectionId}),...(firstPassage && {firstPassage:true}) } },'action',[],catalog);
   }
   step(direction: Direction): boolean {
     return this.takeStep(direction,false)===true;
@@ -990,6 +999,8 @@ export class WorldStore {
     if(state.cooldown) return fail('招式还在恢复。');
     if(!Object.hasOwn(dirs,direction) || this.activating) return fail('现在使不出这项招式。');
     const start={...initial.player},region=this.catalog.get(start.region),roll=id==='ability/quick-step';
+    const practiceAt=state.learned?undefined:abilityPracticeAt(initial);
+    if(!roll && practiceAt && distance(start,practiceAt)!==1) return fail('站到洛安旁边，再试格挡。');
     if(roll) {
       const d=dirs[direction];
       for(let count=0;count<2;count++) {
@@ -1004,7 +1015,10 @@ export class WorldStore {
     a.cooldown=abilities[id].cooldown;
     if(!roll) {
       p.facing=direction;a.brace=direction;a.braceTurns=2;
-      if(!a.learned && canPracticeAbility(next)) a.practice=true;
+      if(practiceAt) a.practice=true;
+    } else if(a.learned && p.region===white.pass && next.whitebriar && !next.whitebriar.victory) {
+      const b=next.whitebriar.boss;
+      if(b.targets.some(t=>same(t,start)) && !b.targets.some(t=>same(t,p))) b.lessonApplied=id;
     }
     const tile={x:p.x,y:p.y};
     const cue:CombatPresentation=roll?{kind:'quick-step',regionId:p.region,tile,from:{x:start.x,y:start.y}}:
@@ -1277,26 +1291,29 @@ export class WorldStore {
   enemyTurn(): void {
     if (this.activating) return;
     if(whiteBattle(this.state)) {
-      const next=structuredClone(this.state),result=whiteTurn(next,this.catalog);
-      if(next.abilities?.practice && next.abilities.brace && canPracticeAbility(next)) {
-        const p=next.player,tile={x:p.x,y:p.y},source=face(p,rowanTraining),facing=face(rowanTraining,p);
+      const next=structuredClone(this.state);
+      const practiceAt=next.abilities?.practice && abilityPracticeAt(next);
+      if(practiceAt && next.abilities?.brace) {
+        const p=next.player,tile={x:p.x,y:p.y},source=face(p,practiceAt),facing=face(practiceAt,p);
         if(next.abilities.braceTurns===2) {
           abilityTurn(next);
-          this.finishWhite(next,{changed:true,text:'洛安举起木剑。朝剑来的方向站稳。',category:'battle',
+          this.finishWhite(next,{changed:true,text:'',
             presentation:[{kind:'attack',regionId:p.region,attackKind:'soldier_slash',phase:'telegraph',sourceId:white.rowan,
-              sourceTile:rowanTraining,impactTile:tile,facing,dangerTiles:[tile],outcomes:[]}]},true);
+              sourceTile:practiceAt,impactTile:tile,facing,dangerTiles:[tile],outcomes:[],text:'洛安单手举起木剑。站稳，等他出手。'}]},true);
           return;
         }
         const blocked=next.abilities.brace===source;
         clearBrace(next);
         abilityTurn(next);
-        this.finishWhite(next,{changed:true,text:blocked?'你挡住了木剑。下次看见敌人举起武器，也可以朝来处格挡。':
-          '木剑轻轻碰到了你的肩。转向洛安，等招式恢复，再试一次。',category:'battle',
+        const text=blocked?'洛安收回木剑：“挡住了。记着，剑从哪边来，你就朝哪边挡。”':
+          '木剑轻轻碰到了你的肩。转向洛安，等招式恢复，再试一次。';
+        this.finishWhite(next,{changed:true,text:'',
           presentation:[{kind:'attack',regionId:p.region,attackKind:'soldier_slash',phase:'resolve',sourceId:white.rowan,
-            sourceTile:rowanTraining,impactTile:tile,facing,dangerTiles:[],
+            sourceTile:practiceAt,impactTile:tile,facing,dangerTiles:[],text,
             outcomes:[{targetId:'player',targetTile:tile,result:blocked?'blocked':'hit',damage:0}]}]},true);
         return;
       }
+      const result=whiteTurn(next,this.catalog);
       if(abilityTurn(next)) result.changed=true;
       if(result.changed) this.finishWhite(next,result,true);
       return;

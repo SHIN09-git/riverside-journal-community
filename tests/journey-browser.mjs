@@ -52,7 +52,8 @@ if(!['mock','codex','deepseek'].includes(mode) || process.argv.includes('--real'
   throw Error('请指定实际作者 --provider=codex 或 --provider=deepseek；本地演练可用 --provider=mock。');
 const siteAudio=process.argv.includes('--site-audio-check');
 const sceneKitCheck=process.argv.includes('--scene-kit-check');
-if((siteAudio || sceneKitCheck) && mode!=='mock') throw Error('场景与声景检查只用本地固定稿。');
+const stationInquiryCheck=process.argv.includes('--station-inquiry-check');
+if((siteAudio || sceneKitCheck || stationInquiryCheck) && mode!=='mock') throw Error('场景与声景检查只用本地固定稿。');
 const recovery=process.argv.find(arg=>arg.startsWith('--recovery='))?.slice(11);
 if(recovery && (mode!=='mock' || !['timeout','network','capability','asset'].includes(recovery))) throw Error('未知的本地故障场景');
 const chapterRetry=process.argv.includes('--chapter-retry');
@@ -124,7 +125,7 @@ async function until(f, label, ms = 17000) {
 async function profile(slot = 'profile', {oldOpeningAlarm = false} = {}) {
   if (ctx) await ctx.close();
   const opts = { headless: true, viewport: { width: 1280, height: openingFilm?720:900 },
-    ...((siteAudio || sceneKitCheck) && {channel:'chromium'}),
+    ...((siteAudio || sceneKitCheck || stationInquiryCheck) && {channel:'chromium'}),
     ...((openingFilm || whitebriar && process.argv.includes('--reading-video')) && {
       recordVideo:{dir:path.join(art,'video'),size:{width:openingFilm?1280:1024,height:720}}
     })
@@ -138,16 +139,36 @@ async function profile(slot = 'profile', {oldOpeningAlarm = false} = {}) {
     });
   }
   page = ctx.pages()[0];
+  if(qualityCase?.id==='M-03') await page.addInitScript(()=>{
+    const observations=window.__riversideArrivalFrames=[];
+    let previous;
+    const read=()=>({region:document.querySelector('#region-name')?.textContent,title:document.querySelector('#quest h2')?.textContent,
+      action:document.querySelector('#quest p')?.textContent,location:document.querySelector('#quest small')?.textContent});
+    const sample=()=>{
+      const current=read();
+      if(current.region && current.region!==previous?.region) {
+        const entry={previous,first:current};
+        observations.push(entry);
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{entry.third=read();}));
+      }
+      previous=current;
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
   if(whitebriar && process.argv.includes('--presentation')) await page.addInitScript(installRouteRecorder);
   if(oldOpeningAlarm) await seedRiverside(page,origin,buildId,{oldOpeningAlarm:true});
-  else if(generationSettings || siteAudio || sceneKitCheck) await seedRiverside(page,origin,buildId,{openedPass:true});
+  else if(stationInquiryCheck) {
+    const {stationWish}=await import('../content/authoring/sample-station-courtyard.mjs');
+    await seedRiverside(page,origin,buildId,{openedPass:true,openingGoal:stationWish});
+  } else if(generationSettings || siteAudio || sceneKitCheck) await seedRiverside(page,origin,buildId,{openedPass:true});
   else if(!whitebriar && !process.argv.includes('--versions') && (!autonomous || episodes || observations))
     await seedRiverside(page,origin,buildId);
   if(openingFilm) {
     // The shareable recording uses the shipped score even on a machine with a private playlist.
     await page.route('**/api/music/village',route=>route.fulfill({status:204}));
     await page.addInitScript(installSoundProbe,'audio');
-  } else if(siteAudio || sceneKitCheck) await page.addInitScript(installSoundProbe,'samples');
+  } else if(siteAudio || sceneKitCheck || stationInquiryCheck) await page.addInitScript(installSoundProbe,'samples');
   else if(process.argv.includes('--opening-audio-check')) await page.addInitScript(installSoundProbe,'meters');
   else if(qualityCase?.id==='S-01') await page.addInitScript(installSoundProbe,'performance');
   else if(['--water-day','--hud','--encounters','--observations','--check-market-music','--check-concert-arrival'].some(flag=>process.argv.includes(flag)))
@@ -253,7 +274,10 @@ try {
       localSession:path.basename(temp),port},null,2));
   }
   await profile();
-  if(sceneKitCheck) {
+  if(stationInquiryCheck) {
+    const {verifyStationInquiry}=await import('./verify-station-inquiry.mjs');
+    await verifyStationInquiry({page,profile,saved,whenState,origin,art,temp,buildId,health:connectedHealth,errors});
+  } else if(sceneKitCheck) {
     const {verifySceneKits}=await import('./verify-scene-kits.mjs');
     await verifySceneKits({page,saved,whenState,origin,art,temp,buildId,health:connectedHealth,errors});
   } else if(siteAudio) {

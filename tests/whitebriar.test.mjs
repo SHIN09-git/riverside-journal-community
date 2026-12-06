@@ -517,7 +517,7 @@ test('新档知道铃绳线索后，可在第二锤预警时拉响军钟',()=>{
   assert.equal(w.state.player.hp,6);
 });
 
-test('洛安从村里移到墙上，开门后教招式；独立存档只能带走一项',async()=>{
+test('洛安在进关时上墙，开门后仍可补学；独立存档只能带走一项',async()=>{
   const w=duringBattle('undecided');
   const people=()=>worldContext.parse(authorWorld(w.state,w.catalog)).people;
   for(const [id,occupation] of [[white.ivy,'引路人'],[white.mara,'旅店掌柜'],[white.rowan,'守卫']]) {
@@ -529,6 +529,9 @@ test('洛安从村里移到墙上，开门后教招式；独立存档只能带�
   assert.equal(w.catalog.locate(white.rowan).region.id,white.village);
   Object.assign(w.state.player,{region:white.village,x:21,y:12});
   assert.ok(w.whiteAction('give',white.rowan).ok);
+  assert.equal(w.catalog.locate(white.rowan).region.id,white.village);
+  walkTo(w,p=>p.x===29 && p.y===12);
+  assert.equal(w.state.player.region,white.pass);
   assert.equal(w.catalog.locate(white.rowan).region.id,white.pass);
   assert.equal(people().find(p=>p.entityId===white.rowan).currentRegion,white.pass);
   assert.equal(w.catalog.get(white.village).places.filter(p=>p.id===white.rowan).length,0);

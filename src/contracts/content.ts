@@ -455,6 +455,7 @@ export function prepareMap(descriptor: Descriptor, files: PackFiles) {
         const fixture={kind:actor.fixture.kind,state:actor.fixture.initial};
         return {...p,fixture,walkThrough:fixturePassable(fixture)};
       }
+      if (actor?.propView && p.kind==='sign') return {...p,propView:actor.propView};
       if (!isPerson(p)) return p;
       const bundle=characterBundle(personSkin(p)!,p.persona?.bundleId,p.id);
       return {...p,homeRegion:data.id,presentationProfile,

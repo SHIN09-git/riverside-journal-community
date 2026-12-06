@@ -159,7 +159,7 @@ type VisualMap = {
   places:readonly {id:string;kind:string;appearance?:string;persona?:VisualPersona}[];
   encounters?:readonly VisualEncounter[];
   episode?:{
-    site?:{props:readonly VisualProp[];encounters?:readonly VisualEncounter[];people?:readonly {id:string;persona?:VisualPersona|null;fixture?:unknown}[]}|null;
+    site?:{props:readonly VisualProp[];encounters?:readonly VisualEncounter[];people?:readonly {id:string;persona?:VisualPersona|null;fixture?:unknown;propView?:string}[]}|null;
     moments:readonly {choices:readonly {visitor?:{id:string;persona?:VisualPersona|null}|null}[]}[];
   };
 };
@@ -189,6 +189,7 @@ export function collectPresentation(map:VisualMap) {
     props(map.episode.site.props,'episode.site.props');
     map.episode.site.people?.forEach((p,i)=>{
       if(p.fixture) add(fixtureSheet);
+      if(p.propView==='bench') propImageIds('bench',0).forEach(add);
       if(p.persona) person(p.id,p.persona.appearanceId,p.persona.bundleId,'episode.site.people['+i+'].persona');
     });
   }

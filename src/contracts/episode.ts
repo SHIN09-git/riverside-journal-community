@@ -32,7 +32,7 @@ const goods = z.enum(['grain','herb']);
 const visitor = z.strictObject({ id: slug, near: ref, name: word.max(24), role: z.enum(['resident','traveller','worker']), text: prose,persona:persona.nullable().optional() });
 const actor = z.strictObject({
   id: slug, name: word.max(24), role: z.enum(['resident','traveller','worker','trader','sign','grain','herb']),
-  x: coord, y: coord, text: prose,persona:persona.nullable().optional(),fixture:fixtureSchema.nullable().optional()
+  x: coord, y: coord, text: prose, propView:z.enum(['reading-desk','letter','bench','crank']).optional(),persona:persona.nullable().optional(),fixture:fixtureSchema.nullable().optional()
 });
 const siteEncounters=z.array(encounterDesign.extend({id:slug})).max(4);
 const site = z.strictObject({
@@ -76,10 +76,11 @@ export const episodeSchema = z.strictObject({
   anchor: ref, site: site.nullable(), moments: z.array(moment).min(1).max(12)
 });
 const scenery = z.enum(['courtyard','woodland','quay',...siteRecipeIds]).nullable();
-const authoredSite = site.omit({soundscape:true}).extend({scenery:scenery.optional()});
+const authorActor=actor.omit({propView:true});
+const authoredSite = site.omit({soundscape:true}).extend({people:z.array(authorActor).max(12),scenery:scenery.optional()});
 const kitSite=z.strictObject({
   open:site.shape.open,passage:site.shape.passage,
-  people:z.array(actor.omit({x:true,y:true}).extend({slot:kitSlot})).max(12),
+  people:z.array(authorActor.omit({x:true,y:true}).extend({slot:kitSlot})).max(12),
   encounters:z.array(siteEncounters.element.omit({x:true,y:true,assetId:true}).extend({slot:kitSlot})).max(4)
 });
 const authoredPlainChoice = plainChoice.extend({visitor:visitor.nullable()});
@@ -203,7 +204,7 @@ export function episodeShapeFor(world: WorldContext, structuredOutput=false, sha
     music:structuredOutput?site.shape.music.unwrap():site.shape.music,
     encounters:structuredOutput?z.array(encounterSlots.extend({assetId:encounterSlots.shape.assetId.unwrap()})).max(4):siteEncounters.optional(),
     props:structuredOutput?z.array(propSlots.extend({assetId:propSlots.shape.assetId.unwrap()})).max(48):site.shape.props,
-    people:z.array(actor.extend({persona:profileSlot,fixture:structuredOutput?fixtureSchema.nullable():actor.shape.fixture})).max(12)}),route,changes,anchor:anchors,
+    people:z.array(authorActor.extend({persona:profileSlot,fixture:structuredOutput?fixtureSchema.nullable():actor.shape.fixture})).max(12)}),route,changes,anchor:anchors,
     moments:z.array(z.union([manual,arrival,sleep,challenge,reach,landmark,withGoods,...field,...walking])).min(1).max(12)});
   const inOldWorld = authoredShape.extend({playContract:contract,site:z.null(),route,changes,anchor:anchors,
     moments:z.array(z.union([manual,arrival.extend({at:oldArea}),sleep,challenge.extend({at:oldArea}),landmark,withGoods.extend({at:oldArea}),...field,

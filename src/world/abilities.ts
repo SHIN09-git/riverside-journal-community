@@ -1,13 +1,27 @@
 import {distance,type Direction,type Point} from '../../content/seed/regions';
 import type {AbilityId} from '../contracts/abilities';
-import {white} from '../contracts/whitebriar';
+import {villageClear,white,type WhiteOpening} from '../contracts/whitebriar';
 import type {World} from './store';
 
+export const rowanVillage:Point={x:21,y:11};
 export const rowanWall:Point={x:16,y:8};
 export const rowanTraining:Point={x:22,y:10};
-export const canPracticeAbility=(s:World)=>!!s.whitebriar?.victory && s.player.region===white.pass && distance(s.player,rowanTraining)<=4;
+export function rowanLocation(w:WhiteOpening) {
+  if(w.victory) return {region:white.pass,tile:rowanTraining};
+  if(w.medicine==='given' && !w.rowanAwaitingDeparture) return {region:white.pass,tile:rowanWall};
+  return {region:white.village,tile:rowanVillage};
+}
+export function rowanCanTeach(s:World) {
+  const w=s.whitebriar;
+  return !!w && !s.abilities?.learned && (!!w.victory || villageClear(w) && rowanLocation(w).region===white.village);
+}
+export function abilityPracticeAt(s:World):Point|undefined {
+  if(!s.whitebriar || !rowanCanTeach(s)) return;
+  const {region,tile}=rowanLocation(s.whitebriar);
+  if(s.player.region===region && distance(s.player,tile)<=4) return tile;
+}
 export function availableAbility(s:World):AbilityId|undefined {
-  return s.abilities?.learned ?? (canPracticeAbility(s)?s.abilities?.trial:undefined);
+  return s.abilities?.learned ?? (abilityPracticeAt(s)?s.abilities?.trial:undefined);
 }
 export function abilityTurn(s:World) {
   const a=s.abilities;

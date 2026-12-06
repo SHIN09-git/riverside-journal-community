@@ -47,7 +47,8 @@ test('未读碑直接交战时，行纪的目标、地图标记和反击提示�
   w.alarm=true;w.sword=true;w.soldiers.forEach(guard=>guard.hp=0);
   Object.assign(s.player,{region:white.pass,x:2,y:2});
   const view=()=>resolveActiveGoal(s,catalog);
-  assert.equal(view().detail.nextAction.targetId,white.warden);
+  assert.equal(view().detail.nextAction.targetId,white.passCrank);
+  assert.equal(view().detail.nextAction.actionKind,'inspect');
   const foe=whiteBattle(s).foes[0];
   for(const version of [1,2]) {
     w.boss=freshWarden(version);

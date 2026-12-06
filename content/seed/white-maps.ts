@@ -2,7 +2,7 @@ import { blocks, passagePort, RegionCatalog, type Place, type Region } from './r
 import { whitePlaceNames } from '../../src/world/white-place-names';
 import { white, type WhiteOpening } from '../../src/contracts/whitebriar';
 import type { Persona } from '../../src/contracts/people';
-import {rowanTraining,rowanWall} from '../../src/world/abilities';
+import {rowanLocation,rowanTraining,rowanVillage,rowanWall} from '../../src/world/abilities';
 
 export type WhiteRegionId = 'whitebriar' | 'banner-pass';
 export const whiteStart = {x: 8, y: 12};
@@ -13,6 +13,8 @@ const place = (kind: Place['kind'], id: string, name: string, x: number, y: numb
 
 const villageRoad = 'seed/link/whitebriar-banner-pass';
 export const bellRopeTile={x:16,y:9};
+export const passSignalTile={x:12,y:10};
+export const passScreenTile={x:16,y:11};
 export const passLedges={north:4,south:17};
 export const passGateTile={x:25,y:12};
 const ivyPersona:Persona={appearanceId:'ivy',occupation:'引路人',
@@ -27,16 +29,22 @@ const maraPersona:Persona={appearanceId:'mara',occupation:'旅店掌柜',
   want:'护住店里的人，也想照顾等着这一炉面包的邻居和老驿站。',
   knowledge:'知道旅店的粮食、账本和订货情况。关外的消息靠车夫和住店客人带回来。',
   voice:'爱用手边的东西说事。关心人时直截了当，忙完也会打趣一句。',relationships:[white.ivy,white.rowan]};
-const rowan:Place={...place('speaker','rowan','守卫洛安',21,11),appearance:'rowan',homeRegion:white.village,persona:rowanPersona};
+const rowan:Place={...place('speaker','rowan','守卫洛安',rowanVillage.x,rowanVillage.y),appearance:'rowan',homeRegion:white.village,persona:rowanPersona};
+const ivy:Place={...place('speaker','ivy','引路人伊芙',14,10),appearance:'ivy',homeRegion:white.village,persona:ivyPersona};
+const ivyAtRoad:Place={...ivy,x:17,y:10};
+const ivyWaymark={...place('sign','ivy-waymark','伊芙的路牌',18,10),walkThrough:true};
+const breadRest={...place('sign','bread-rest','旅店门边的长凳',5,10),walkThrough:true};
+const passScreen:Place={...place('sign','pass-screen','路心的挡板',passScreenTile.x,passScreenTile.y),walkThrough:true};
 const neighbor:Place={...place('speaker','bread-neighbor','邻居阿禾',6,11),appearance:'braid',occupation:'替邻里缝补'};
 const guest:Place={...place('speaker','bread-guest','领面包的人',9,11),appearance:'merchant'};
 const receiver:Place={...place('speaker','post-receiver','老驿站的修屋匠',24,9),appearance:'headcloth'};
 const trail={...place('sign','village-trail','桥下的旧路桩',5,13),walkThrough:true};
 const postTag={...place('sign','post-tag','驿站的旧货签',19,14),walkThrough:true};
 const rowanNote={...place('sign','rowan-note','洛安的巡关笔记',15,8),walkThrough:true};
-const storyPlaces=new Set<string>([white.rowan,white.breadNeighbor,white.breadGuest,white.postReceiver,white.villageTrail,white.postTag,white.rowanNote]);
+const storyPlaces=new Set<string>([white.rowan,white.ivy,white.ivyWaymark,white.breadRest,white.passScreen,
+  white.breadNeighbor,white.breadGuest,white.postReceiver,white.villageTrail,white.postTag,white.rowanNote]);
 export const whiteNewFooting=(region:string,x:number,y:number)=>
-  (region===white.village?[neighbor,guest,receiver]:region===white.pass?[rowanWall,rowanTraining]:[])
+  (region===white.village?[neighbor,guest,receiver,ivyAtRoad]:region===white.pass?[rowanWall,rowanTraining]:[])
     .some(p=>p.x===x && p.y===y);
 const width = 30, height = 20;
 // Positions are measured at the foot of each sprite. The beds stay low enough to step over.
@@ -125,7 +133,7 @@ export const whiteMaps: Record<WhiteRegionId, Region> = {
     paths: [], props: villageScenery, grid: mapGrid(false),
     places: [
       {...place('speaker', 'mara', '旅店掌柜玛菈', 7, 11),appearance:'mara',homeRegion:white.village,persona:maraPersona},
-      {...place('speaker', 'ivy', '引路人伊芙', 14, 10),appearance:'ivy',homeRegion:white.village,persona:ivyPersona},
+      ivy,
       rowan,
       {...place('sign','bread-shelf','旅店门边的面包架',10,10),walkThrough:true},
       {...place('sign','bread-sack','落在路边的面包袋',16,11),walkThrough:true},
@@ -142,6 +150,9 @@ export const whiteMaps: Record<WhiteRegionId, Region> = {
       place('sign', 'inscription', '残破的军令碑', 8, 10),
       place('sign', 'seal', '墙脚的小匣', 11, 14),
       place('sign', 'gate', '出关', passGateTile.x, passGateTile.y),
+      {...place('sign','pass-crank','关道绞盘',12,12),walkThrough:true},
+      {...place('sign','pass-signal','验印铃',passSignalTile.x,passSignalTile.y),walkThrough:true},
+      passScreen,
       {...place('sign','bell-rope','侧墙上的铃绳',bellRopeTile.x,bellRopeTile.y),walkThrough:true}
     ],
     exits: [{x: 0, y: 12, to: 'whitebriar', arrival: {x: 27, y: 12}, direction: 'left', connectionId: villageRoad}]
@@ -157,10 +168,15 @@ export function openBannerPass(region: Region): Region {
 export const whiteRegions: Record<string, Region> = whiteMaps;
 export function syncWhitePlaces(catalog:RegionCatalog,w:WhiteOpening) {
   const village=catalog.get(white.village),pass=catalog.get(white.pass);
-  const inPass=!!w.victory || w.medicine==='given';
-  const villagers:Place[]=inPass?[]:[rowan];
-  const passPlaces:Place[]=inPass?[{...rowan,...(w.victory?rowanTraining:rowanWall)}]:[];
+  const training=rowanLocation(w);
+  const villagers:Place[]=training.region===white.village?[rowan]:[];
+  const passPlaces:Place[]=training.region===white.pass?[{...rowan,...training.tile}]:[];
   const bread=w.breadSack;
+  if(w.ivyReturnEvent) villagers.push(ivyAtRoad,ivyWaymark);
+  else villagers.push(ivy);
+  if(bread?.decision?.to==='village') villagers.push(breadRest);
+  const plan=w.passApproach?.plan;
+  passPlaces.push({...passScreen,walkThrough:!!w.victory || plan?.kind!=='screen' || !!plan.usedEvent});
   if(w.victory && bread?.decision?.to==='village') {
     villagers.push(neighbor,guest);
     if(bread.followup) villagers.push(trail);
@@ -172,7 +188,8 @@ export function syncWhitePlaces(catalog:RegionCatalog,w:WhiteOpening) {
   if(w.rowanFollowup) passPlaces.push(rowanNote);
   const update=(region:Region,additional:Place[])=>{
     const current=region.places.filter(p=>storyPlaces.has(p.id));
-    if(current.length===additional.length && current.every(p=>additional.some(q=>p.id===q.id && p.x===q.x && p.y===q.y))) return region;
+    if(current.length===additional.length && current.every(p=>additional.some(q=>
+      p.id===q.id && p.x===q.x && p.y===q.y && p.walkThrough===q.walkThrough))) return region;
     return {...region,places:[...region.places.filter(p=>!storyPlaces.has(p.id)),...additional]};
   };
   const nextVillage=update(village,villagers),nextPass=update(pass,passPlaces);

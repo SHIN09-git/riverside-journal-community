@@ -151,34 +151,34 @@ function band(base,anchor) {
         prop('lantern',8,3),prop('lantern',15,3),prop('stall',4,10,2),prop('barrel',19,6),prop('oak',19,3)],
       people:[
         actor('fiddler','乐手阿铃','resident',9,5,'我们在灯架下演出。站在木台前就能听见。'),
-        actor('piper','吹笛的何冬','resident',12,5,'今晚曲子只有这一首。台前有空位，想听就来。'),
-        {...actor('instruments','灯下的乐器架','sign',10,5,'台沿靠着一支木笛和一把小琴，后面是乐手站的地方。'),
+        actor('piper','乐手何冬','resident',12,5,'今晚曲子只有这一首。台前有空位，想听就来。'),
+        {...actor('instruments','灯下的木台','sign',10,5,'两盏灯照着木台，乐手在灯下演《集市回旋曲》。'),
           fixture:{kind:'music-stage',initial:'playing',changes:[]}},
         actor('listener','听曲的凌姨','traveller',7,9,'后排有人挡住车道了。右边沙地空着，可以给晚来的人让个位。'),
         actor('sheet','台边的曲谱','sign',14,7,'谱边有几处蓝点。蓝点和音符隔着一条黑线。'),
         actor('bench','右侧听曲处','sign',18,8,'旧木台外的沙地，够再站两三个人。')
       ]},
       moments:[
-        manual('performance','instruments','琴声从灯下的木台传来。凌姨在台边招手：“这儿听得清。右边空着，等会儿还能多站几个人。”',
-          fixture('rest-stage','给后排腾位置','送灯人小满站到了右边。她赶上了最后一段，直到阿铃放下琴才回过头来。',{
+        manual('performance','instruments','《集市回旋曲》还在演。凌姨说：“右边的沙地要是铺平了，晚来的人也有地方站。”',
+          fixture('rest-stage','给后排腾位置','右边的沙地平了，送灯人小满走到了那边。',{
             land:land(17,7,2,5,'c'),visitor:{id:'lamp-worker',near:'bench',name:'送灯人小满',role:'worker',
-              text:'站在这里能听清曲子了，也不用挡车。我下次还把灯提到这边。'},
-            witness:{at:'listener',text:'右边的沙地整平了，晚来的人站那里听，车道就空了。'}
+              text:'这边站得住了。我往后送灯就走这儿，让开车道。'},
+            witness:{at:'listener',text:'右边的沙地整平了，晚来的人站那里，车道就空了。'}
           }),
           fixture('rest-stage','站在台前旁听','凌姨指给你看曲谱边上的蓝点。',{
-            witness:{at:'sheet',text:'曲谱的蓝点都落在休止处。刚才琴声一停，灯也跟着换了。'}
+            witness:{at:'sheet',text:'曲谱边上画了三个蓝点。你要问它们的用处，可以去找阿铃。'}
           }),
-          choose('decision','跟着曲子，帮乐手照谱','凌姨把小灯借给你。先到台沿看看木笛从哪一行进来。',{next:'read-cue'})),
-        manual('read-cue','sheet','台上的琴还在响。第一行挤满音符，下一行开头是个蓝点。何冬把笛子举到嘴边，等着看清下面那行。',
-          choose('continue','把灯移到蓝点那一行','何冬看见了谱上的记号，朝灯边点了一下头。',{next:'lantern-cue'})),
-        manual('lantern-cue','instruments','木笛接上了刚才空出的那一拍，阿铃松开琴弓，等最后一个长音落下。',
-          fixture('rest-stage','照着最后一行','何冬把夹谱的小木架挪到灯下，这样下次也能看清。',{
-            witness:{at:'sheet',text:'何冬把谱架挪到了灯边。蓝点标着木笛接进来的那一拍。'}}))
+          choose('decision','跟着曲子，去看蓝点','凌姨记得谱边画了几个蓝点。去台沿看看它们标在哪儿。',{next:'read-cue'})),
+        manual('read-cue','sheet','曲子还在响。谱上有三处蓝点，隔着一行音符就能看到一个。',
+          choose('observe','记下三个蓝点的位置','你记下了三处蓝点。去台边问问何冬是谁画的。',{next:'lantern-cue'})),
+        manual('lantern-cue','instruments','何冬说：“这三个点是旧抄谱人留下来的。再早些，台上的人还得自己看着灯。”',
+          fixture('rest-stage','把蓝点记下来','你把何冬的话记进了行记。',{
+            witness:{at:'sheet',text:'何冬说三个蓝点是旧抄谱人留下的。'}}))
       ],
       changes:[
-        note('band-space','bench','performance',0,'右侧沙地已整平，送灯人小满在那里听完了曲子。'),
+        note('band-space','bench','performance',0,'右侧沙地已整平，送灯人小满站到了那里。'),
         note('band-heard','sheet','performance',1,'凌姨指给听曲的旅人看过曲谱边的蓝点。'),
-        note('band-lit','sheet','lantern-cue',0,'旅人替何冬照谱，木笛接完了最后一段。谱架已移到灯边。')
+        note('band-lit','sheet','lantern-cue',0,'何冬告诉旅人，曲谱上的三个蓝点是旧抄谱人留下的。')
       ],
       playContract:contract('breather','到台前听曲子。愿意时也能给后排腾地方。',[
         end('performance'),{...end('performance',offer(songGoal,'sheet')),choiceIndex:1},end('lantern-cue')
@@ -290,13 +290,13 @@ function songChapter(base,world,anchor,room,heard) {
       props:[prop('fence',4,3),prop('fence',11,3),prop('lantern',5,6),prop('lantern',11,6)],
       people:[actor('score-copy','抄谱桌','sign',8,5,'桌上摊着台上这首曲子的抄本。蓝点画在音符之间。')]},
       moments:[
-      manual('look-tune','score-copy','蓝点隔得很开。有一处蓝点画在音符的空当上。',
-        pick('数清曲谱边上的蓝点','蓝点有三处，都画在这首曲子的空当。去问问木台上的阿铃。',{next:'ask-tune'})),
+      manual('look-tune','score-copy','谱边的三个蓝点隔得很开，抄本也照样描下来了。',
+        pick('数清曲谱边上的蓝点','蓝点有三处。去问问木台上的阿铃。',{next:'ask-tune'})),
       manual('ask-tune',fiddler.id,room?
-        '蓝点是给送灯人的提醒。曲子歇一拍，就能换灯。小满现在有地方站，下一次可以在右边看灯。':
-        '蓝点是给送灯人的提醒。曲子歇一拍，就能换灯。今晚三回都换好了。',
-        pick('在曲谱上记下换灯的拍子','阿铃请你在谱边补了一个小灯记号。下回来看谱，就能认出蓝点的用处。',{
-          witness:{at:anchor,text:'每个蓝点都是一次换灯的时机。等曲子歇一拍，再叫送灯人过去。'}
+        '蓝点从前是给送灯人的。小满现在在右边落脚，也能沿着那边送灯。':
+        '蓝点从前是给送灯人的。早些年，人少、灯也少，乐手得自己惦记着什么时候添灯。',
+        pick('记下蓝点的来历','你把阿铃讲的旧事记好。下回来看谱，还认得这三个蓝点。',{
+          witness:{at:anchor,text:'阿铃说，谱边的蓝点是过去给送灯人留的记号。'}
         }))
     ],changes:[note('band-lanterns',anchor,'ask-tune',0,'阿铃确认曲谱上的三个蓝点都是换灯的时机。')],
     playContract:contract('reaction','看完曲谱，问阿铃蓝点的用处。',[end('ask-tune')],[room ?? heard])}};

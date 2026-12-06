@@ -107,6 +107,12 @@ test('六个场景构图用共享素材编译，站点、入口、出口、舞�
     assert.equal(pack.region.episode.site.soundscape,
       ruin?'ruined-post':kitId.includes('inn')?'roadside-inn':'quiet-field');
     assert.ok(pack.descriptor.manifest.presentationDependencies.assets.some(asset=>asset.id==='opening-props' || asset.id==='fences'));
+    if(ruin) {
+      for(const [slot,view] of [['side-lever','crank'],['letter','letter']]) {
+        const actor=draft.episode.site.people.find(person=>person.slot===slot);
+        assert.equal(pack.region.places.find(place=>place.id===placeId(actor.id)).propView,view);
+      }
+    }
     await enter(game,pack);
     await choose(game,ruin?'intro':'first');
     if(kitId.includes('inn')) {

@@ -47,6 +47,7 @@ export type ObjectKind =
   | 'speaker'
   | 'sign';
 export type Place = Point & {
+  propView?:'reading-desk'|'letter'|'bench'|'crank';
   fixture?:import('../../src/contracts/site-fixtures').FixtureView;
   id: string;
   kind: ObjectKind;

@@ -1,16 +1,17 @@
 import {distance,same,type Point,type RegionCatalog} from '../../content/seed/regions';
-import {bellRopeTile} from '../../content/seed/white-maps';
+import {bellRopeTile,passScreenTile,passSignalTile} from '../../content/seed/white-maps';
 import {abilities,type AbilityId} from '../contracts/abilities';
-import {freshWarden,wardenRule,wardenSecondPhase,white,type CombatPresentation,type WhiteAction,type WhiteOpening} from '../contracts/whitebriar';
+import {freshWarden,villageClear,wardenRule,wardenSecondPhase,white,type CombatPresentation,type WhiteAction,type WhiteOpening} from '../contracts/whitebriar';
 import type {EventDetail} from '../contracts/observation';
 import {inscriptionBody,inscriptionRecordId} from './readings';
 import {eventIdAt} from './events';
-import {applyPlayerDamage,clearBrace,damageText,rowanWall} from './abilities';
+import {abilityPracticeAt,applyPlayerDamage,clearBrace,damageText,rowanWall} from './abilities';
 import {landingTiles,straightTiles} from './encounters';
 import type {World} from './store';
 
 type Pose=WhiteOpening['boss']['pose'];
 type Cue=NonNullable<WhiteOpening['event']>['kind'];
+type Approach=NonNullable<NonNullable<WhiteOpening['passApproach']>['plan']>;
 export type WhiteResult={text:string;category?:'quest'|'find'|'battle'|'rest';detail?:EventDetail;changed:boolean;presentation?:CombatPresentation[]};
 export const gateOrder='“国王留下的命令：谁都不准出关！谁敢闯过去，就当成逃跑的士兵！”';
 export const gateRelease='“封关的命令撤销。现在可以过关了。”';
@@ -29,7 +30,7 @@ function attack(p:World['player'],attackKind:Extract<CombatPresentation,{kind:'a
   return {kind:'attack',regionId:p.region,attackKind,phase,sourceId,sourceTile:tile(sourceTile),
     facing:direction(sourceTile,aim),dangerTiles:dangerTiles.map(tile),impactTile:tile(aim),outcomes:[]};
 }
-export const villageClear=(w:WhiteOpening)=>w.alarm && w.soldiers.every(s=>s.hp===0);
+export {villageClear};
 export function wardenEngaged(s:World) {
   const w=s.whitebriar;
   return !!w && s.player.region===white.pass && !w.victory &&
@@ -45,7 +46,7 @@ export function wardenCombatHint(boss:WhiteOpening['boss'],attackKey?:string) {
     case 'echo': return combo?'第二锤，横移离开锤印。':'走到锤印的侧面。';
     case 'impact': return '守门人正在收招。';
     case 'stunned': return boss.struck?'留意下一招。':
-      (boss.bellOpening?'军钟让守门人停手了。':'锤头卡住了。')+
+      (boss.bellOpening?'军钟让守门人停手了。':boss.entryOpening==='signal'?'守门人停手验印。':'锤头卡住了。')+
       (attackKey?'靠近守门人，按 '+attackKey+' 反击。':'靠近守门人，挥剑反击。');
     case 'idle': return combo?'守门人会先震地，接着再打一锤。':'留意地上的标记。';
     case 'kneel': return '';
@@ -56,6 +57,19 @@ export const wardenBellTiming=(w:WhiteOpening)=>wardenSecondPhase(w.boss) && war
 export const canPullWardenBell=(w:WhiteOpening)=>!w.victory && w.inscription && !!w.ropeTraceEvent &&
   wardenBellAvailable(w) && wardenBellTiming(w);
 export const canDiscussBread=(w:WhiteOpening)=>!w.victory && (!w.alarm || villageClear(w));
+const firstWardenOpening=(b:WhiteOpening['boss'])=>b.rulesVersion===2?b.phase==='opening':b.hp===wardenRule(b).maxHp;
+export function canPreparePass(w:WhiteOpening,kind:Approach['kind']) {
+  const plan=w.passApproach?.plan;
+  return villageClear(w) && !w.victory && firstWardenOpening(w.boss) && w.boss.pose==='idle' &&
+    !plan?.usedEvent && plan?.kind!==kind;
+}
+export function ivyRecount(w:WhiteOpening) {
+  const bell=w.boss.bell?.by,plan=w.passApproach?.plan;
+  if(bell==='player') return '我拉响了军钟';
+  if(bell==='rowan') return '洛安从墙上敲了军钟';
+  if(plan?.usedEvent) return plan.kind==='screen'?'我让重锤砸在了挡板上':'我拉响验印铃让它收了锤';
+  return '我等它收锤，再上前出剑';
+}
 export function breadPlacement(w:WhiteOpening) {
   const to=w.breadSack?.decision?.to;
   if(to==='village') return w.victory?'shared':'inn';
@@ -97,6 +111,27 @@ export function openingAction(next:World,action:WhiteAction,at:string):WhiteResu
     w.sword=true;
     return fact(action,'玛菈闩好旅店的门，从柜台下抽出短剑和一包伤药。她把剑柄递给你：“握紧。伤药也带上，受伤了就用。门口交给我。”',[white.mara]);
   }
+  if(action==='pass-stamp' && at===white.wagon && villageClear(w) && !w.victory && !w.passApproach?.stampEvent) {
+    (w.passApproach ??= {}).stampEvent=eventIdAt(next,next.eventSeq+1);
+    return {...fact(action,'两道铁靴印擦过车轮，一齐停在旧王的车印前。车轮下夹着一片验车用的铜签，一头是王冠，另一头是红斜纹。你抽出铜签。',[at]),category:'find'};
+  }
+  if(action==='pass-prepare-screen' && at===white.passCrank && canPreparePass(w,'screen')) {
+    (w.passApproach ??= {}).plan={kind:'screen',eventId:eventIdAt(next,next.eventSeq+1)};
+    return fact(action,'铁索绷紧，路心的木挡板立了起来。站在挡板西边，再引守门人朝这边落锤。',[at,white.passScreen]);
+  }
+  if((action==='pass-prepare-signal' || action==='pass-signal-crown') && at===white.passSignal && canPreparePass(w,'signal')) {
+    if(!w.passApproach?.stampEvent) return notice('铃下有两个窄槽。没找到验车用的铜签。');
+    if(action==='pass-signal-crown') return notice('王冠扣进槽里，铃锤没动。铜签另一头还刻着斜纹。');
+    w.passApproach.plan={kind:'signal',eventId:eventIdAt(next,next.eventSeq+1)};
+    return fact(action,'斜纹那头压住了铃簧。你把细绳系到腰带上。再往里走几步，绳一绷紧，铃就会响。',
+      [at,white.warden],[w.passApproach.stampEvent,next.readingRecords?.[inscriptionRecordId]?.eventId].filter((id):id is string=>!!id));
+  }
+  if(action==='ivy-return' && at===white.ivy && w.victory && w.destination && !w.ivyReturnEvent) {
+    w.ivyReturnEvent=eventIdAt(next,next.eventSeq+1);
+    return fact(action,'你把过关的经过告诉伊芙。她听完，把东边路牌的箭头转向断旗关：“门既然开了，路牌也该换回来。到关门处再接下一段路。”',
+      [at,white.ivyWaymark],[w.firstDestination?.eventId ?? w.destination.eventId,w.victory,
+        w.boss.bell?.eventId ?? w.passApproach?.plan?.usedEvent].filter((id):id is string=>!!id));
+  }
   const bread=w.breadSack;
   if(action==='bread-find' && at===white.breadSack && !w.victory && !bread?.foundEvent) {
     (w.breadSack ??= {}).foundEvent=eventIdAt(next,next.eventSeq+1);
@@ -119,10 +154,19 @@ export function openingAction(next:World,action:WhiteAction,at:string):WhiteResu
     const local=action==='bread-village';
     bread.decision={to:local?'village':'old-post',eventId:eventIdAt(next,next.eventSeq+1)};
     return fact(action,local?
-      '玛菈用炭笔在账本上改了这炉的去向，把面包挪到柜台下：“先给守村和避难的人分，给你也留一份。”':
-      '玛菈把面包装进干净的木匣，贴上新货签：“老驿站的人正在修屋顶，他们那边还烤不了面包。关门一开，我就叫车夫来装。”',
+      '玛菈从门后拖出长凳，把面包篮搁上去：“躲进来的人有地方坐了。你要是受了伤，也来坐一会儿，吃口热的。我另包一份给你带走。”':
+      '玛菈把面包码进木匣，沿盖缝蒙上一层油布：“老驿站没修好屋顶，这路上怕淋。关门一开我就叫车夫来装。”',
     [white.mara,...(bread.foundEvent?[white.breadSack]:[]),white.wagon],
     [bread.foundEvent,bread.testimonyEvent,w.breadShelfSeenEvent].filter((id):id is string=>!!id));
+  }
+  if(action==='bread-rest' && at===white.breadRest && bread?.decision?.to==='village' && !bread.restEvent && (!w.alarm || villageClear(w))) {
+    const healed=Math.min(3,6-p.hp);
+    if(!healed) return notice('你现在体力充沛。可以把这份面包留到受伤之后。');
+    p.hp+=healed;
+    next.facts.rests++;
+    bread.restEvent=eventIdAt(next,next.eventSeq+1);
+    return {...fact(action,'你在旅店门边坐了一会儿，吃掉留给你的热面包，恢复 '+healed+' 点体力。',
+      [at,white.mara],[bread.decision.eventId]),category:'rest'};
   }
   if(action==='bread-receipt' && bread?.decision && !bread.receiptEvent && w.victory) {
     const local=bread.decision.to==='village';
@@ -141,7 +185,7 @@ export function openingAction(next:World,action:WhiteAction,at:string):WhiteResu
       bread.followup=eventIdAt(next,next.eventSeq+1);
       return fact(action,local?
         '阿禾掰开面包，让出门边的椅子：“多亏你说了那句话。我常走河边那条旧路。沿旅店门前的路往西，到桥东头朝南看，路桩还在。”':
-        '修屋匠抱着面包匣：“我师父以前在断旗关收货。我过来时，又见到了他的货签。靠关门的南侧，墙脚下就是。想知道老驿站还用哪条路，就看看那张签。”',
+        '修屋匠抱紧面包匣：“我在关门南边的旧货签下压了包干草药。本来是留着回程用的，你替我们解了急，拿去吧。”',
       [at],[bread.receiptEvent ?? bread.decision.eventId]);
     }
   }
@@ -154,9 +198,16 @@ export function openingAction(next:World,action:WhiteAction,at:string):WhiteResu
         '货签下压着一张小纸。上面画了两条路。车货顺王道走，修屋的人从断旗关离开后，沿着低处的石墙抄近路。',[at],[bread.followup]),category:'find'};
     }
   }
+  if(action==='bread-post-gift' && at===white.postTag && w.victory && bread?.decision?.to==='old-post' && bread.followup && !bread.postGiftEvent) {
+    bread.postGiftEvent=eventIdAt(next,next.eventSeq+1);
+    p.bag.herb++;
+    return {...fact(action,'你解开货签下的油布包，收下一株草药。受伤时可以在背包里使用。',
+      [at,white.postReceiver],[bread.followup]),category:'find'};
+  }
   if((action==='keep' || action==='give') && at===white.rowan && villageClear(w) && !w.victory && w.medicine==='undecided' && !w.used) {
     w.medicine=action==='keep'?'kept':'given';w.guardEvent=next.branchId+':'+(next.eventSeq+1);
-    return fact(action,action==='give'?'你替洛安绑紧肩膀。他试了试手臂：“我能走城墙那条梯子。等你打裂守门人的胸甲，我敲一次钟，让它停手。”':'你把伤药放回背包。洛安替你扣紧背带：“受伤了就用，别逞强。”',[white.rowan]);
+    if(action==='give') w.rowanAwaitingDeparture=true;
+    return fact(action,action==='give'?'你替洛安绑紧肩膀。他试着抬了抬手：“这下能爬梯子了。你进关时我就上墙。等它胸甲一裂，我来敲钟。”':'你把伤药放回背包。洛安用另一只手替你扣紧背带：“受伤了就用，别逞强。木剑还能握，想练就过来。”',[white.rowan]);
   }
   if(action==='use' && w.sword && !w.used && w.medicine!=='given' && p.hp<6) {
     const old=p.hp; w.medicine='kept';w.used=true;p.hp=Math.min(6,p.hp+4);
@@ -184,16 +235,17 @@ export function openingAction(next:World,action:WhiteAction,at:string):WhiteResu
     w.rowanNote=eventIdAt(next,next.eventSeq+1);
     return {...fact(action,'洛安在图上圈出了断旗关西口的背风处。他写道：“从村里进关，过路口别急着往东。退到断旗下，石墙挡风，伤口可以在那里重新包扎。”',[at],[w.rowanFollowup]),category:'find'};
   }
-  if(at===white.rowan && w.victory && !next.abilities?.learned) {
+  if(at===white.rowan && abilityPracticeAt(next)) {
     const id:AbilityId|undefined=action==='try-quick-step' || action==='learn-quick-step'?'ability/quick-step':
       action==='try-brace' || action==='learn-brace'?'ability/brace':undefined;
     if(id) {
       if(action==='try-quick-step' || action==='try-brace') {
         next.abilities={version:1,trial:id};
-        return {changed:true,text:id==='ability/quick-step'?'在洛安身边试一次侧步。保持方向，按招式键。':'朝向洛安，按招式键。他会举起木剑，再轻轻碰一下你的护手。'};
+        return {changed:true,text:id==='ability/quick-step'?'洛安示意你看脚下。朝空地按招式键，试试一口气迈两格。':'站在洛安身旁，面朝他按招式键。他会用木剑试你的格挡。'};
       }
       next.abilities={version:1,learned:id};
-      return fact(action,'洛安确认你学会了'+abilities[id].name+'。这项招式可以带到下一站。',[at,id],[w.victory]);
+      const reminder=id==='ability/quick-step'?'迈出去之前，先看清落脚的地方。':'正面挡得住一部分。遇到脚下震地，先走开。';
+      return fact(action,'你学会了'+abilities[id].name+'。洛安拍了拍你的护手：“'+reminder+'”',[at,id],w.victory?[w.victory]:[]);
     }
   }
   if(action==='seal' && at===white.seal && !w.seal) {
@@ -231,6 +283,7 @@ function damage(next:World,amount:number,foe:string,strike:Extract<CombatPresent
   const w=next.whitebriar!,p=next.player,region=p.region;
   const {before,damage,rescued,guarded}=applyPlayerDamage(next,amount,
     strike.attackKind==='landing_shock'?undefined:direction(p,strike.sourceTile));
+  if(guarded && foe===white.warden && next.abilities?.learned==='ability/brace') w.boss.lessonApplied='ability/brace';
   strike.outcomes.push({targetId:'player',targetTile:tile(p),result:guarded?'blocked':'hit',damage,rescued});
   const attackName=strike.attackKind==='landing_shock'?'脚下的震击':strike.attackKind==='warden_echo'?'第二锤':
     foe===white.warden?'重锤':'残甲兵的剑';
@@ -240,6 +293,7 @@ function damage(next:World,amount:number,foe:string,strike:Extract<CombatPresent
       const old=w.boss,version=old.rulesVersion ?? 1;
       Object.assign(p,{x:version===2?13:3,y:12,hp:6,facing:'right'});
       w.boss=freshWarden(version);
+      if(w.passApproach?.plan?.usedEvent) delete w.passApproach.plan;
       if(version===1) {
         w.boss.bellUsed=old.bellUsed;
         if(old.bell) w.boss.bell=old.bell;
@@ -281,7 +335,8 @@ export function whiteStrike(next:World,id?:string):WhiteResult {
   const from=target.hp;target.hp=Math.max(0,target.hp-2);
   slash.outcomes.push({targetId:foe.id,targetTile:tile(foe),result:'hit',damage:from-target.hp});
   const detail:EventDetail={kind:'combat_resolved',targetIds:[foe.id,p.region],payload:{hpBefore:from,hpAfter:target.hp,rescued:false}};
-  let text=foe.boss?(w.boss.bellOpening?'你趁守门人放下重锤，击碎一枚护甲钉。':'你从卡住的锤边切入，击碎一枚护甲钉。'):
+  let text=foe.boss?(w.boss.bellOpening || w.boss.entryOpening==='signal'?
+    '你趁守门人放下重锤，击碎一枚护甲钉。':'你从卡住的锤边切入，击碎一枚护甲钉。'):
     '两片残甲撞在石路上，散成一堆铁片。';
   feedback(w,'hit');
   if(foe.boss) {
@@ -289,11 +344,12 @@ export function whiteStrike(next:World,id?:string):WhiteResult {
     b.struck=true;
     if(b.rulesVersion===2 && b.phase==='opening') b.phase='first';
     if(!target.hp) {
-      w.victory=eventIdAt(next,next.eventSeq+1);b.pose='kneel';b.targets=[];delete b.bellOpening;
+      w.victory=eventIdAt(next,next.eventSeq+1);b.pose='kneel';b.targets=[];delete b.bellOpening;delete b.entryOpening;
       const bell=b.bell?.eventId ?? (b.bellUsed?w.bellEvent:undefined);
-      detail.targetIds.push(white.gate);detail.causeEventIds=[w.guardEvent,bell].filter((v):v is string=>!!v);
+      detail.targetIds.push(white.gate);detail.causeEventIds=[w.guardEvent,bell,w.passApproach?.plan?.usedEvent].filter((v):v is string=>!!v);
       presentation.push({kind:'victory',regionId:p.region,tile:{x:23,y:12},text:'关门开了。去见洛安，或按自己的打算出发。'});
-      feedback(w,'victory');text=''+gateRelease+' 守门人身上最后一个发光的记号熄了。它单膝跪下，两扇大门向内敞开。伊芙把盖过章的通行证交给你。';
+      feedback(w,'victory');text=gateRelease+' 守门人身上最后一个发光的记号熄了。它单膝跪下，两扇大门向内敞开。'+
+        (w.destination?'可以到关门处查看路引，也可以回村把这场交手讲给伊芙。':'可以到关门处写下第一站。');
     } else if(from>phaseHp && target.hp<=phaseHp) {
       if(b.rulesVersion===2) b.phase='second';
       presentation.push({kind:'phase',regionId:p.region,tile:wardenAt});
@@ -301,18 +357,24 @@ export function whiteStrike(next:World,id?:string):WhiteResult {
       text=b.rulesVersion===2?'胸甲裂开了，守门人换了招。':'胸甲裂开了，紫光从锤柄亮到肩头。';
       if(w.medicine==='given' && wardenBellAvailable(w)) text+='洛安在墙上握住了钟绳。';
     }
-  } else if(villageClear(w)) text+=' 村口安静下来。伊芙扶正车轮，洛安靠着墙喘气。';
+  } else if(villageClear(w)) text+=' 村口安静下来。甲片都落在车轮旁。那两副残甲绕开了村民，怎么都在往车印上扑？';
   return {changed:true,category:'battle',text,detail,presentation};
 }
 function warnWarden(next:World,catalog:RegionCatalog,pose:keyof typeof wardenAttacks):WhiteResult {
-  const p=next.player,b=next.whitebriar!.boss;
+  const p=next.player,w=next.whitebriar!,b=w.boss,plan=w.passApproach?.plan;
   b.pose=pose;b.ticks=2;
   b.targets=pose==='shock'?landingTiles(p,p.region,catalog):straightTiles(wardenAt,p,wardenRange);
-  if(b.rulesVersion===2 && pose!=='shock') {
-    const wall=b.targets.findIndex(t=>!catalog.walkable(p.region,t));
-    if(wall>=0) b.targets=b.targets.slice(0,wall);
+  let impact:Point|undefined;
+  if(pose!=='shock') {
+    const screenUp=plan?.kind==='screen' && !plan.usedEvent;
+    const wall=b.targets.findIndex(t=>(screenUp && same(t,passScreenTile)) ||
+      b.rulesVersion===2 && !catalog.walkable(p.region,t));
+    if(wall>=0) {
+      if(screenUp && same(b.targets[wall],passScreenTile)) impact=passScreenTile;
+      b.targets=b.targets.slice(0,wall);
+    }
   }
-  b.aim=tile(b.targets[0] ?? p);b.facing=direction(wardenAt,b.aim);
+  b.aim=tile(impact ?? b.targets[0] ?? p);b.facing=direction(wardenAt,b.aim);
   b.actionId=attackId(next);
   return {changed:true,text:'',
     presentation:[{...attack(p,wardenAttacks[pose],white.warden,wardenAt,b.aim,'telegraph',b.targets),actionId:b.actionId}]};
@@ -342,6 +404,15 @@ export function whiteTurn(next:World,catalog:RegionCatalog):WhiteResult {
   }
   if(!wardenEngaged(next)) return idle;
   if(b.pose==='idle') {
+    const plan=w.passApproach?.plan;
+    if(plan?.kind==='signal' && !plan.usedEvent && firstWardenOpening(b)) {
+      plan.usedEvent=eventIdAt(next,next.eventSeq+1);
+      Object.assign(b,{pose:'stunned',ticks:5,struck:false,targets:[],entryOpening:'signal'});
+      return {...fact('pass-signal-rung','细绳绷直，验印铃响了一声。守门人压低了重锤，等着验印。',
+        [white.passSignal,white.warden],[plan.eventId]),category:'battle',presentation:[
+        {kind:'signal',regionId:p.region,tile:passSignalTile,text:'验印铃响了。守门人收锤，可以靠近出剑。'},
+        {kind:'opening',regionId:p.region,tile:wardenAt}]};
+    }
     if(b.rulesVersion===2 && wardenSecondPhase(b)) return warnWarden(next,catalog,'shock');
     if(b.rulesVersion!==2 && w.medicine==='given' && wardenSecondPhase(b) && wardenBellAvailable(w)) return ringBell(next,true);
     const countered=b.rulesVersion===2?b.phase==='first':b.hp<wardenRule(b).maxHp;
@@ -358,6 +429,24 @@ export function whiteTurn(next:World,catalog:RegionCatalog):WhiteResult {
     const echo=b.pose==='echo',shock=b.pose==='shock',impactTile=b.aim ?? b.targets[0],hit=b.targets.some(t=>same(t,p));
     const strike=attack(p,wardenAttacks[b.pose],white.warden,wardenAt,impactTile ?? p,'resolve',b.targets);
     strike.actionId=b.actionId;delete b.actionId;delete b.aim;
+    const plan=w.passApproach?.plan;
+    if(plan?.kind==='screen' && !plan.usedEvent && impactTile && same(impactTile,passScreenTile) && !shock) {
+      plan.usedEvent=eventIdAt(next,next.eventSeq+1);
+      Object.assign(b,{pose:'stunned',ticks:5,struck:false,targets:[],entryOpening:'screen'});
+      feedback(w,'impact');
+      strike.outcomes.push({targetId:white.passScreen,targetTile:passScreenTile,result:'blocked'});
+      const opening:CombatPresentation={kind:'opening',regionId:p.region,tile:wardenAt};
+      if(hit) {
+        const result=damage(next,2,white.warden,strike);
+        if(result.detail?.kind==='combat_resolved') {
+          result.detail.targetIds.push(white.passScreen);result.detail.causeEventIds=[plan.eventId];
+        }
+        if(!strike.outcomes.some(outcome=>outcome.rescued)) result.presentation?.push(opening);
+        return {...result,text:'挡板被砸倒了。'+result.text};
+      }
+      return {...fact('pass-screen-stopped','重锤撞倒了挡板，守门人一下没能抽回锤头。可以趁机上前。',
+        [white.passScreen,white.warden],[plan.eventId]),category:'battle',presentation:[strike,opening]};
+    }
     if(b.rulesVersion===2 && b.phase==='second' && shock) b.pose='combo';
     else b.pose='impact';
     b.ticks=1;b.targets=[];b.struck=false;feedback(w,echo || shock?'echo':'impact');
@@ -371,5 +460,5 @@ export function whiteTurn(next:World,catalog:RegionCatalog):WhiteResult {
     b.pose='stunned';b.ticks=3;b.struck=false;
     return {...moved,presentation:[{kind:'opening',regionId:p.region,tile:wardenAt}]};
   }
-  b.pose='idle';b.ticks=0;b.targets=[];delete b.bellOpening;return moved;
+  b.pose='idle';b.ticks=0;b.targets=[];delete b.bellOpening;delete b.entryOpening;return moved;
 }

@@ -37,6 +37,9 @@
 .book-detail h4{margin:.65rem 0 .15rem;color:#675639;font-size:.82rem}
 .book-step {border-left:3px solid #a2793e;background:#f0e4c8;padding:.45rem .7rem;margin:.45rem 0 .7rem}
 .book-step h4 {margin:0}
+.next-stop-editor {margin:.6rem 0}
+.next-stop-editor summary {cursor:pointer;color:#614522;font-weight:700;padding:.25rem 0}
+.next-stop-editor[open] summary {margin-bottom:.4rem}
 .book-step p:last-child {margin-bottom:0}
 .book-place,.atlas-help,.atlas-route-status {font-size:.83rem;color:#584427}
 .atlas-help,.atlas-route-status:not(:empty) {border-left:3px solid #a2793e;background:#f0e4c8;padding:.35rem .6rem;margin:.4rem 0}

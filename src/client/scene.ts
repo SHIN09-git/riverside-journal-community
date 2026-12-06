@@ -14,7 +14,7 @@ import { riverArt } from './river-art';
 import { propArt } from './scenery';
 import { terrainArt } from './terrain-art';
 import { Pixels, random } from './pixels';
-import {breadPlacement,canDiscussBread,canPullWardenBell,wardenEngaged,wardenOpenForCounter,whiteBattle} from '../world/whitebriar';
+import {breadPlacement,canDiscussBread,canPullWardenBell,villageClear,wardenEngaged,wardenOpenForCounter,whiteBattle} from '../world/whitebriar';
 import {breadAtInn,breadDisplay,gateArt, guardian, isWhiteMap, isWhitePerson, loadedBreadCrate, whitePlace, whiteScenery, whiteTerrain} from './white-art';
 import {fieldTargets,nearbyTargets,type FieldTarget} from './targets';
 import {siteInteraction} from '../world/episodes';
@@ -44,7 +44,7 @@ type BufferedInput = {region:string;expiresAt:number} & (
 );
 type FeaturedActor = {
   place:Place; skin:Exclude<VillagePerson,'hero'>; body:Phaser.GameObjects.Image;
-  sheet:string; bundle:Extract<CharacterBundle,{version:2}>; gestureAt?:number;
+  sheet:string; bundle:CharacterBundle; gestureAt?:number;
 };
 const stepInterval=126;
 const attackInterval=340;
@@ -146,7 +146,7 @@ export class WorldScene extends Phaser.Scene {
     const state=this.world.state, w=state.whitebriar;
     if(!w) return 'neutral';
     if(id===white.ivy) return w.destination?'resolve':w.interview?.draft?'intent':'neutral';
-    if(id===white.rowan) return state.abilities?.learned?'resolve':w.alarm && !w.victory?'intent':'neutral';
+    if(id===white.rowan) return state.abilities?.learned || w.medicine==='given' || w.victory?'resolve':w.alarm?'intent':'neutral';
     if(id===white.mara) return w.victory?'resolve':canDiscussBread(w)?'neutral':'intent';
     return 'neutral';
   }
@@ -168,9 +168,9 @@ export class WorldScene extends Phaser.Scene {
   }
   showNpcGesture(id:string) {
     const actor=this.featured.get(id), w=this.world.state.whitebriar;
-    if(!actor || !w) return;
-    if(id===white.mara && !w.victory && !canDiscussBread(w)) return;
-    if(id===white.rowan && w.alarm && !w.victory) return;
+    if(!actor) return;
+    if(id===white.mara && w && !w.victory && !canDiscussBread(w)) return;
+    if(id===white.rowan && w?.alarm && !villageClear(w)) return;
     actor.gestureAt=this.time.now;
   }
   private updateResidents(now:number, still:boolean) {
@@ -179,6 +179,15 @@ export class WorldScene extends Phaser.Scene {
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     for(const actor of this.featured.values()) {
       const elapsed=actor.gestureAt===undefined?Infinity:now-actor.gestureAt;
+      if(actor.bundle.version===1) {
+        const near=distance(player,actor.place)<=3;
+        if(!still && near && player.x!==actor.place.x) actor.body.setFlipX(player.x<actor.place.x);
+        // These atlas cells have one pose. Move the drawing one pixel without moving its interaction tile.
+        const nod=!reduced && elapsed<520 && elapsed>150;
+        const breath=!reduced && !still && (Math.floor(now/300)+actor.place.x)%9===0;
+        actor.body.y=feet(actor.place.y)+(nod?1:breath?-1:0);
+        continue;
+      }
       let frame=0;
       if(elapsed<960) frame=reduced?4:elapsed<230?2:elapsed<470?3:4;
       else if(!still && distance(player,actor.place)<=3 && player.x!==actor.place.x)
@@ -223,6 +232,11 @@ export class WorldScene extends Phaser.Scene {
   private villageSprite(kind: VillageSprite, frame = 0) {
     return this.texture('village-' + kind + '-' + frame, () =>
       adventureYard(this.adventureImage, kind, frame) ?? villageFrame(this.sheet('village-sheet'), kind, frame));
+  }
+  private objectTexture(view:NonNullable<Place['propView']>) {
+    if(view==='bench') return this.texture(sharedKey('opening-props',this.shown)+'/seat',
+      ()=>adventureProp(this.adventureImage,'bench',0));
+    return this.texture('station-object-'+view,()=>whitePlace(view,false,false));
   }
   private placeSprite(kind: Place['kind'], spent = false) {
     const material=kind==='chest'?'chest':kind==='grain' || kind==='herb'?'decor':undefined;
@@ -436,6 +450,7 @@ export class WorldScene extends Phaser.Scene {
       const fixture=o.fixture;
       const texture = fixture ? this.texture(sharedKey(fixtureSheet,r)+'/'+fixture.kind+'/'+fixture.state,
         ()=>cut(this.adventureImage(fixtureSheet),fixtureFrame(fixture))) :
+        o.propView ? this.objectTexture(o.propView) :
         white === 'bread-sack' ? this.villageSprite('empty-sack') :
         skin ? this.texture((sheet ? sheet+'/' : '') + 'person-' + skin, () =>
           sheet ? adventurePerson(this.sheet(sheet),skin,bundle) : villagePerson(this.sheet('village-people'),skin)) :
@@ -459,7 +474,7 @@ export class WorldScene extends Phaser.Scene {
           onUpdate:t=>sprite.setTexture((t.getValue() ?? 0)>.5?wheel:texture)});
       }
       this.plants.set(o.id, sprite);
-      if(skin && sheet && bundle?.version===2)
+      if(skin && sheet && bundle)
         this.featured.set(o.id,{place:o,skin,body:sprite,sheet,bundle});
     }
     this.danger=this.add.graphics().setDepth(5);
@@ -548,6 +563,12 @@ export class WorldScene extends Phaser.Scene {
         ()=>breadAtInn(placement==='shared')));
       this.breadCrate?.setVisible(placement==='on-wagon');
       this.plants.get(white.breadShelf)?.setTexture(this.texture('white-bread-display-'+placement,()=>breadDisplay(placement)));
+      const plan=intro.passApproach?.plan,raised=plan?.kind==='screen';
+      const spent=!!plan?.usedEvent;
+      this.plants.get(white.passScreen)?.setTexture(this.texture('pass-screen-'+raised+'-'+spent,()=>whitePlace('pass-screen',raised,spent)));
+      const rested=!!intro.breadSack?.restEvent,giftTaken=!!intro.breadSack?.postGiftEvent;
+      this.plants.get(white.breadRest)?.setTexture(this.texture('bread-rest-'+rested,()=>whitePlace('bread-rest',false,rested)));
+      this.plants.get(white.postTag)?.setTexture(this.texture('post-tag-'+giftTaken,()=>whitePlace('post-tag',false,giftTaken)));
       const ready=canPullWardenBell(intro);
       this.plants.get(white.bellRope)?.setTexture(this.texture('white-bell-ready-'+ready,()=>whitePlace('bell-rope',false,ready)));
     }
@@ -623,7 +644,7 @@ export class WorldScene extends Phaser.Scene {
         if(event.text && event.kind!=='opening') this.ui.toast(event.text);
         if(event.kind==='victory') fx.play('quest-complete',x,y-20,y+1,{from:2});
         if(event.kind==='phase' || event.kind==='rune') fx.play('arcane-cast',x,y-9,y+1,{from:3,scale:.75});
-        if(event.kind==='bell' || event.kind==='alarm') fx.play('attack-glint',x,y-21,y+1,{from:5});
+        if(event.kind==='bell' || event.kind==='signal' || event.kind==='alarm') fx.play('attack-glint',x,y-21,y+1,{from:5});
         if(event.kind==='alarm' && !matchMedia('(prefers-reduced-motion: reduce)').matches) this.cameras.main.shake(170,.003);
         if(event.kind==='brace') fx.play('metal-clang',x,y-10,y+1,{from:2,scale:.85});
         if(event.kind==='opening') {
@@ -633,7 +654,9 @@ export class WorldScene extends Phaser.Scene {
       }
       const x=tileX(event.sourceTile.x),y=feet(event.sourceTile.y);
       const angle={right:0,down:Math.PI/2,left:Math.PI,up:-Math.PI/2}[event.facing];
+      if(event.text) this.ui.toast(event.text);
       if(event.phase==='telegraph') {
+        if(event.sourceId===white.rowan) this.showNpcGesture(white.rowan);
         if(event.attackKind==='landing_shock' && event.impactTile) {
           fx.play('arcane-cast',tileX(event.impactTile.x),feet(event.impactTile.y)-3,870,{speed:.75,scale:.65});
         } else if(event.attackKind==='soldier_slash') {

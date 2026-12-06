@@ -87,6 +87,7 @@ function combatCues(event:CombatPresentationEvent): Sound[] {
   if(event.kind!=='attack') {
     switch(event.kind) {
       case 'bell': case 'alarm': return ['bell'];
+      case 'signal': return ['rope-ready'];
       case 'phase': case 'rune': return ['rune'];
       case 'victory': return ['seal-break'];
       case 'opening': return [];
@@ -108,8 +109,9 @@ function combatCues(event:CombatPresentationEvent): Sound[] {
 }
 function consequence(events:readonly PlayerEventV2[],before:World,after:World):Sound|undefined {
   if(after.player.hp<before.player.hp || events.some(e=>e.kind==='combat_resolved' && e.payload.rescued)) return 'hit';
+  if(events.some(e=>e.kind==='frontier_action' && e.payload.action==='pass-prepare-screen')) return 'echo';
   if(events.some(e=>['mechanism_adjusted','water_allocated','timber_moved'].includes(e.kind))) return 'gate';
-  if(events.some(e=>e.kind==='frontier_action' && e.payload.action==='sword' ||
+  if(events.some(e=>e.kind==='frontier_action' && ['sword','bread-post-gift'].includes(e.payload.action) ||
     ['resources_gathered','goods_traded','provisions_made','supplies_exchanged'].includes(e.kind)) ||
     !before.entities.chestOpened && after.entities.chestOpened) return 'inventory';
   if(Object.values(after.encounters.members).some(e=>e.aim && !before.encounters.members[e.id]?.aim)) return 'danger';

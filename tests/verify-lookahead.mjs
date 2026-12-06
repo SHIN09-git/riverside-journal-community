@@ -3,12 +3,16 @@ import path from 'node:path';
 import {writeFile} from 'node:fs/promises';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chapterPlace,currentChapter} from '../src/world/chapters.ts';
+import {personKind} from '../src/contracts/people.ts';
 import {episodeState} from '../src/contracts/episode.ts';
 
 export function lookaheadRoute({target,page,art,saved,whenState,visit,dismiss,reply,director,log,fixedItinerary}) {
   const seen=new Set(),demands=new Set();
   const record={operator:'automated_browser',target,windows:[],reservations:[],entries:[]};
-  const snapshot=()=>writeFile(path.join(art,'lookahead-observations.json'),JSON.stringify(record,null,2));
+  const snapshot=async()=>{
+    record.arrivalFrames=await page.evaluate(()=>window.__riversideArrivalFrames ?? []);
+    await writeFile(path.join(art,'lookahead-observations.json'),JSON.stringify(record,null,2));
+  };
   const openBook=async()=>{await dismiss();await page.keyboard.press('j');await reply('book-group:upcoming');};
   async function prepare(s,chapter,map,catalog) {
     if(s.player.region!==map.id || !map.episode?.site) return;
@@ -18,7 +22,9 @@ export function lookaheadRoute({target,page,art,saved,whenState,visit,dismiss,re
     if(seen.has(chapter.rootEventId) || s.chapters.length>=3) return;
     const decisions=episodeState(map.episode,s.decisions?.[map.id]);
     if(!decisions.steps.length && decisions.node?.choices.every(choice=>choice.next)) return;
-    const anchor=chapterPlace(s,catalog);
+    const residents=map.places.filter(place=>personKind(place.kind)).sort((a,b)=>Math.abs(a.x-s.player.x)+Math.abs(a.y-s.player.y)-Math.abs(b.x-s.player.x)-Math.abs(b.y-s.player.y));
+    const reachable=residents.find(person=>catalog.route(map.id,s.player,tile=>Math.abs(tile.x-person.x)+Math.abs(tile.y-person.y)<=1));
+    const anchor=chapterPlace(s,catalog,reachable?.id);
     assert.equal(anchor?.region.id,map.id,'从当前现场备路');
     await visit(anchor.place.id);
     const question=page.locator('[data-act="upcoming-open"]');

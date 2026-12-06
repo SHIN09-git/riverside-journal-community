@@ -91,6 +91,7 @@ export function episodePrompt(request, feedback) {
         settledChoices:request.planningFacts.choices,required:request.planPredicates,attempts:request.attemptAllowance} }),
     a.world.frontier && '故事在同一片奇幻大陆。' + whitePlaceNames.village + '有暖灯、商队和旅店，断旗关留着旧王国的魔法。伊芙引路，洛安守关，玛菈经营旅店。路引、伤药和其他经历以 frontier 已记录的事实为准。',
     '按玩家眼下要解决的问题划分一章。同一批货的收据、货签和处理决定可以在现场接着做。寻人要能救到人，借车、捆绳和交货能一起完成。观演使用实际舞台和乐曲；听完可以离开，愿意帮忙或合奏才接着做。',
+    '对白、选项、旅程提示、文书和世界证据使用人物称呼、地名、曲名及玩家能做的动作。素材、对象和动作的技术编号只填结构化字段。人物说自己看到了哪里，或下一步能去哪儿。“想听就来，前排还有位子。”足以招呼听众。实际有收费或约定时，说明金额或约定内容。',
     (request.journey?.kind==='opening' || !request.journey && request.story?.origin===white.village) &&
       '伊芙约的首站从断旗关进出。在站内放能亲手作的决定。去公会的人可以接一件具体悬赏、做完并领到说好的结果。',
     request.journey?.kind==='chapter' &&
@@ -111,7 +112,7 @@ export function episodePrompt(request, feedback) {
       '需要移动某个可调整的站位时填 overrides=[{slot,position:"alternate"}]。简例：sceneKitPlan={kitId:"kit/roadside-station/v1",variant:"oak-crossroads",overrides:[]}，site.people 可用 {slot:"reception",id:"keeper",name:"守驿人唐茵",role:"resident",text:"想歇脚，就沿土路走到石屋。",persona:null,fixture:null}。'+
       '最近场景的构图、动作与结果可参考 recent。让本场的行动和结果有实际变化。新地点确实需要其他地形、现有道路或不同活动时，使用旧 site 完整格式，并填 customScene 的 reason 和具体 explanation。自定义可沿用 recipes，无需逐段写装饰围墙。能力或资源缺口可直接说明。'+JSON.stringify(authorKitChoices(request)) :
       '游戏按 site.scenery 布置场景。填 recipes 中的组合 ID 或 null。样式、位置和事件各用已有栏位，人物和互动道具由你在 site.people 里放好。素材目录中的 props 按种类、素材、变体排列，recipes 含用途、配色、交互、声景和布置使用的景物。' + JSON.stringify(presentationChoices()),
-    '门闩打开后可通行。music-stage 控制现场演奏，场地用 market-reel 播放已有曲子。让乐手、听众和可见动作表现出这是场演出。',
+    '门闩打开后可通行。music-stage 控制舞台状态和全场同一首乐曲。market-reel 在正文中称《集市回旋曲》。不同听曲位置可以通向不同人物回应、景物或走法。当前乐手用静态站位，曲子随舞台开演与收场播放或停止；请按实际效果写，避免承诺弓鼓手势、坐下动作、曲子自然播完或座位间的音色与音量差异。',
     capabilities.includes(choiceActionContract) &&
       'episode.choiceContract 填 "choice-actions/v1"。每个现场 choice 选项必填 action.kind。decision 对应真实的取舍或处理，observe 查实际线索，express 表达偏好并得到人物回应，continue 继续交谈。观察、表达和继续可以不改物资或地图，也不能用来结算救人、奖励、交付或承诺。自动触发的选项不填 action。',
     capabilities.includes(choiceActionContract) &&
@@ -128,7 +129,8 @@ export function episodePrompt(request, feedback) {
     request.planningFacts && '把 proposal 的依据系在真正导致这件事的行动上。reads 只记写作时已成立且内容依赖的事实。现有能力或素材实在无法满足目标时，只说明最小缺口。',
     'recentPlay 的 novelty 是当时提供的玩法，玩家实际做到哪一步或怎样谢绝要看 lastAction。用这次行动带来的新条件推进。relatedHistory 区分因果、钉住的旧目标、当事人见证和共同对象。人物只说亲历或有出处的转述。',
     mostlyReading && '玩家在「'+recent.map(p=>p.name).join('」「')+'」连续用交谈、翻看或入场推进。若还有事要做，让玩家利用身边的人、东西或路亲自走、操作或带回实际结果。玩家只想听故事或人物确实要告别时，可以保留这段谈话。',
-    '调查先定经过，放两条来源不同且能亲手查到的线索。旁白、抵达提示、文书标题和选项只说这时已知的事。可以给出合理的误判和继续核实的办法。需要回看的文书写给现场主动查看的人，发现的实物或证词要能重看。',
+    '推理先写出事情经过，给玩家可独立查阅的原始材料和第一手证词。让当事人说出自己认人、认物或认路的理由，以及亲眼所见到哪里为止。让玩家提出合理假说，并以不同的 next 指向不同地点、证物或核对顺序；单靠换一句按钮文字没有产生不同查验。',
+    '在原始文书、开场旁白和任务提示中保留线索，让玩家自己拼出答案。误判路线先找到能质疑原判断的新证据，再进入新的 decision 让玩家明确改判或暂缓。最终总结只在玩家作出最后判断后出现，写清证据能支持的结论、来源和还待查明的事。用文书和证词留出回看入口。',
     '事件的 next 只能向前推进，允许几条路线汇入同一步。沿任何选项走下去都不能回到已结算的事件或指回自身。用文书或现场证词保留可回看的线索。确已结束的分支填 next=null。',
     '给审读说明真正引出这件事的行为、玩家如何解决新问题、回访能核对的结果，以及这次与最近经历的实际区别。休息、谢绝和收尾也能提供重要信息。说明留在 editorial。',
     a.world.roads && 'firstPassage 记录玩家实际经过的步道，只在有原事件时才能追溯开路者。路线决定结果时用 traverse。两条路通往不同地区时，抵达本身可以是结果。通往同一地点时要有不同的取舍或结果。',

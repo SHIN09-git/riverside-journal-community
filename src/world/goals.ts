@@ -7,7 +7,9 @@ import {episodeState,reachArea} from '../contracts/episode';
 import {departure,knownGeography,routeTo,type MapMarker} from './navigation';
 import {offerableErrand,reportableErrand,sceneErrand,type World} from './store';
 import {white} from '../contracts/whitebriar';
-import {canDiscussBread,canPullWardenBell,villageClear,wardenBellAvailable,wardenCombatHint,wardenEngaged,whiteBattle} from './whitebriar';
+import {abilities} from '../contracts/abilities';
+import {rowanCanTeach} from './abilities';
+import {canDiscussBread,canPreparePass,canPullWardenBell,villageClear,wardenBellAvailable,wardenCombatHint,wardenEngaged,whiteBattle} from './whitebriar';
 import {localEncounters} from './encounters';
 import {resolveRoad} from '../contracts/connections';
 import {whitePlaceNames} from './white-place-names';
@@ -66,9 +68,19 @@ export function goals(s:World,catalog:RegionCatalog):Goal[] {
     else if(!villageClear(w)) result.push(seed('seed/white/chapter','护住村口',white.wagon,'两副会动的盔甲堵在村口。玛菈给了你一把短剑和一包伤药。'));
     else if(fighting) result.push({id:'seed/white/chapter',title:'打开断旗关',area:white.pass,
       text:'避开重锤。等锤头卡住，再近身出手。',done:false});
-    else if(!w.victory) result.push(seed('seed/white/chapter','最后一道王命',white.inscription,s.player.region===white.pass?
-      '可以直接挑战守门人。关内的军令碑也留着旧王道的线索。':
-      w.medicine==='given'?'东边通往断旗关。洛安已经去了关里的城墙。':'东边通往断旗关。出村前，可以告诉伊芙第一站的打算，去看看负伤的洛安。'));
+    else if(!w.victory) {
+      const approach=w.passApproach;
+      const wagon=s.player.region===white.village && !approach?.stampEvent && !s.facts.visited.includes(white.pass);
+      if(wagon) result.push(seed('seed/white/chapter','残甲在追什么？',white.wagon,
+        '两副残甲都扑向了车印。可以看看车轮旁，也可以沿村东的路去断旗关。'));
+      else if(s.player.region===white.pass && !approach?.plan && canPreparePass(w,'screen')) {
+        const target=!approach?.stampEvent?white.passCrank:w.inscription?white.passSignal:white.inscription;
+        result.push(seed('seed/white/chapter','进入断旗关',target,target===white.passCrank?
+          '守门人在路的东端。可以查看西侧的旧绞盘，再过去迎战。':target===white.inscription?
+            '找找军令碑上有没有铜签的刻纹。也可以沿关道直接迎战。':'看看验印铃旁的两道窄槽。也可以直接迎战。'));
+      } else result.push({id:'seed/white/chapter',title:'最后一道王命',area:white.pass,
+        text:'沿村东的大路去断旗关。',done:false});
+    }
     else result.push(seed('seed/white/chapter','断旗关已开',white.gate,'命令符文熄灭了。你带着通行路引，可以从敞开的关门出发。',true));
     if((villageClear(w) || !w.alarm && s.pinnedGoal==='seed/white/wish') && !w.destination)
       result.push(seed('seed/white/wish','路引上的第一站',w.victory?white.gate:white.ivy,'告诉伊芙想去哪里，到了要做什么。'));
@@ -81,8 +93,10 @@ export function goals(s:World,catalog:RegionCatalog):Goal[] {
         ...(site && w.victory && {area:site.id,target:undefined}),hint:step});
     }
     const bread=w.breadSack;
-    if(w.victory && !s.abilities?.learned) result.push(seed('seed/white/ability','向洛安学招式',white.rowan,
-      '关门西北边能见到洛安。可以试一项招式，决定学哪项，也可以直接出发。'));
+    const learned=s.abilities?.learned;
+    if(learned || rowanCanTeach(s)) result.push(seed('seed/white/ability','向洛安学招式',white.rowan,
+      learned?'跟洛安学会了'+abilities[learned].name+'。':w.victory?'关门西北边能见到洛安。出发前可以试招，选一招学。':
+        '村口安全了。马车西边的洛安愿意教你一招。可以先去试招，也可以直接进关。',!!learned));
     if(w.ropeTraceEvent || w.inscription || w.bellEvent) {
       const id='seed/white/bell',title='断旗关的旧军钟';
       const by=w.boss.bell?.by;
@@ -116,7 +130,7 @@ export function goals(s:World,catalog:RegionCatalog):Goal[] {
       if(w.victory && bread?.decision?.to==='village' && bread.followup) result.push(seed('seed/white/bread-followup','阿禾说的旧路',white.villageTrail,
         '阿禾说，从旅店门前往西，到桥东头朝南看。',!!bread.inspected));
       if(w.victory && bread?.decision?.to==='old-post' && bread.followup) result.push(seed('seed/white/bread-followup','老驿站的旧货签',white.postTag,
-        '修屋匠说，关门南边的墙脚下有一张旧货签。',!!bread.inspected));
+        bread.postGiftEvent?'你拿走了修屋匠留的一株草药。':'修屋匠把草药压在关门南边的旧货签下。',!!bread.postGiftEvent));
     }
     if(w.rowanFollowup) result.push(seed('seed/white/rowan-note','洛安的巡关笔记',white.rowanNote,
       '洛安把巡关笔记留在关里西北边的墙脚下。',!!w.rowanNote));
@@ -233,6 +247,7 @@ function status(s:World,catalog:RegionCatalog,g:Goal,step=episodeAction(s,catalo
   if(g.declined) return 'declined';
   if(records.some(p=>p.state==='deferred')) return 'waiting';
   if(g.done) return records.some(p=>p.state==='failed' || p.state==='abandoned')?'ended':'done';
+  if(g.id==='seed/white/ability') return 'offer';
   if(g.id==='seed/white/chapter' && s.whitebriar?.alarm && !s.whitebriar.sword) return 'offer';
   if(g.id==='seed/white/wish' && s.whitebriar?.destination && (!s.whitebriar.victory || !firstStopSite(s,catalog))) return 'waiting';
   if(g.id==='seed/white/bread') {
@@ -299,9 +314,14 @@ function instructions(s:World,catalog:RegionCatalog,g:Goal,state:GoalState,step:
       if(!w?.alarm) return say(g.target===white.ivy?'talk':'inspect',g.text);
       if(!w.sword) return say('talk','回旅店门口找玛菈，拿短剑和伤药。');
       if(!villageClear(w)) return say('fight','去马车旁打退两副残甲兵。');
+      if(g.target) return say('inspect',g.text);
       if(s.player.region!==white.pass) return say('reach','沿村东的大路去断旗关。');
       if(wardenEngaged(s)) return say('fight',wardenCombatHint(w.boss));
+      if(w.passApproach?.plan && !w.passApproach.plan.usedEvent) return say('fight',w.passApproach.plan.kind==='screen'?
+        '站在挡板西边，引守门人朝这里落锤。':'沿关道向前。验印铃一响，就靠近守门人出剑。');
       return say('fight','避开守门人的重锤，等锤头卡住再出剑。');
+    case 'seed/white/ability':
+      return say('talk',w?.victory?'去关门西北边找洛安试招。':'出村前可以找马车西边的洛安试招。');
     case 'seed/white/bread':
       if(!w?.breadSack?.decision) return state==='waiting'?
         say('wait','先打退村口的残甲，再问玛菈这炉面包怎么分。','村口还不安全。'):
@@ -394,7 +414,7 @@ export function describeGoal(s:World,catalog:RegionCatalog,g:Goal,geo=knownGeogr
   let marker:MapMarker|undefined=path.marker;
   let actionTarget=targetPlace?.id, targetArea:NextActionView['targetArea'];
   if(here && targetPlace) marker=placeMarker(targetPlace);
-  if(g.id==='seed/white/chapter' && s.player.region===white.pass && s.whitebriar?.sword && !ended) {
+  if(g.id==='seed/white/chapter' && !g.target && s.player.region===white.pass && s.whitebriar?.sword && !ended) {
     const foe=whiteBattle(s)?.foes.find(f=>f.hp);
     if(foe) {
       actionTarget=foe.id;
@@ -470,7 +490,7 @@ export function deriveQuestMarkers(s:World,catalog:RegionCatalog,entries=goals(s
     if(!target || !geo.known.has(target.region.id)) return [];
     const offer=state==='offer';
     return [{goalId:goal.id,targetId:target.place.id,regionId:target.region.id,kind:offer?'offer':'turn_in',
-      label:offer?'有事找你':goal.id==='seed/white/bread'?'可以领取':'可以交差',
+      label:offer?(goal.id==='seed/white/ability'?'可以试招':'有事找你'):goal.id==='seed/white/bread'?'可以领取':'可以交差',
       priority:offer?1:2,marker:placeMarker(target.place)}];
   });
   const active=resolveActiveGoal(s,catalog,entries).detail;

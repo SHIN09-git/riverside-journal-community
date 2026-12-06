@@ -1,10 +1,38 @@
-const invalidPlayerText=/承接前情并核验|\uFFFD|\b(?:seed\/[-a-z0-9_]+|river\/event-[-a-z0-9_]+)(?:\/[-a-z0-9_]+)*/u;
+import presentationAssets from '../../content/presentation/adventure-v1.json' with {type:'json'};
+import {sceneKits} from '../../content/authoring/scene-kits.mjs';
+import {siteRecipeIds,siteSoundscapes} from '../contracts/scenery.ts';
+import {choiceActionContract,fixtureActionKind,fixtureKind} from '../contracts/site-fixtures.ts';
+
+const brokenText=/承接前情并核验|\uFFFD/u;
+const escapePattern=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const technicalNames=[
+  'market-reel', choiceActionContract,
+  ...presentationAssets.map(asset=>asset.id), ...Object.keys(sceneKits),
+  ...Object.values(sceneKits).flatMap(kit=>Object.keys(kit.variants)),
+  ...siteRecipeIds, ...siteSoundscapes, ...fixtureKind.options, ...fixtureActionKind.options
+].filter(name=>/[-/]/u.test(name));
+const structuredReferences=[
+  String.raw`(?:seed|local)/[-a-z0-9_]+(?:/[-a-z0-9_]+)*`,
+  String.raw`river/(?:event|letter|voyage)-[-a-z0-9_]+(?:/[-a-z0-9_]+)*`,
+  String.raw`(?:builtin|composition|character|shared)/[-a-z0-9_]+(?:/[-a-z0-9_]+)*`,
+  String.raw`(?:scene-authoring|site-fixtures|field-work|route-choice|episode|map|market|interaction)/v\d+`,
+  String.raw`(?:riverside-seed-|whitebriar-adventure-v)\d+`,
+  String.raw`[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}:\d+`
+];
+const technicalId=new RegExp(String.raw`(?<![\w/-])(?:${[
+  ...structuredReferences,...new Set(technicalNames.map(escapePattern))
+].join('|')})(?![\w/-])`,'iu');
+
+export function playerTextIssues(fields) {
+  return fields.flatMap(({path,text})=>{
+    const match=text.match(brokenText) ?? text.match(technicalId);
+    return match ? [{kind:'language',path,quote:match[0],fix:'请把这处玩家可见文字改成地名、动作或人物的原话。'}] : [];
+  });
+}
 
 export function assertPlayerText(fields) {
-  for(const {path,text} of fields) {
-    const match=text.match(invalidPlayerText);
-    if(match) throw Error(path+' 含有「'+match[0]+'」。请把这处玩家可见文字改成地名、动作或人物的原话。');
-  }
+  const first=playerTextIssues(fields)[0];
+  if(first) throw Error(first.path+' 含有「'+first.quote+'」。'+first.fix);
 }
 
 export function collectPlayerText(draft) {
@@ -14,6 +42,7 @@ export function collectPlayerText(draft) {
   };
   const listing=(prefix,items,callback)=>items?.forEach((item,index)=>callback(item,prefix+'['+index+']'));
   add('name',draft.name,'名称');
+  add('english',draft.english,'英文名');
   add('arrival',draft.arrival,'抵达');
   add('possibility',draft.possibility,'线索');
   for(const key of ['merchant','guide','featureName','greeting','donorGreeting','rumor','featureText','passage'])
@@ -67,6 +96,7 @@ export function collectWorldPlayerText({region,dialogues,goals,readings}) {
     if(typeof text==='string' && text.length) fields.push({path,text,use,entity});
   };
   add('region.name',region.name,'地名',region.id);
+  add('region.english',region.english,'英文名',region.id);
   add('region.note',region.note,'地图说明',region.id);
   for(const place of region.places) {
     add('places.'+place.id+'.name',place.name,'人物或物件名',place.id);

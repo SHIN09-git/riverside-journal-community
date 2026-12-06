@@ -19,7 +19,7 @@ import { MAX_HP, sceneText, type Result,type World, type WorldStore } from '../w
 import {GameAudio,soundGroups,type SoundGroup} from './audio';
 import { episodeChoiceProblem, siteInteraction } from '../world/episodes';
 import {chapterEarlyLead,chapterPlace,chapterRegions,chapterStartPlace,currentChapter} from '../world/chapters';
-import {nextStopLabels,nextStopStatus} from './upcoming-plan';
+import {displayedPlan,nextStopLabels,nextStopStatus} from './upcoming-plan';
 import type {Moment} from '../contracts/episode';
 import {openingTopic,topicsAt} from '../world/topics';
 import {answerFor,questionsFor,type Inquiry} from '../world/news';
@@ -600,8 +600,8 @@ export class GameUI {
       if(el('navigation-key').textContent!==label) el('navigation-key').textContent=label;
     }
     const firstStop=firstStopSite(s,this.world.catalog);
-    el('opening-generation').hidden=this.isPaused() || !!boss || !s.whitebriar?.destination ||
-      !!firstStop && s.facts.visited.includes(firstStop.id);
+    const showFirst=!!s.whitebriar?.destination && (firstStop ? !s.facts.visited.includes(firstStop.id) : p.region===white.village || p.region===white.pass);
+    el('opening-generation').hidden=this.isPaused() || !!boss || !(this.upcomingHudStatus() || showFirst);
     const focus=this.scene?.focus(),available=focus?.available ?? nearbyTargets(this.world),chosen=focus?.target ?? available[0];
     const near=chosen?.kind==='place'?chosen.place:undefined,foe=chosen?.kind==='enemy'?chosen:undefined;
     let verb = '',
@@ -1025,7 +1025,8 @@ export class GameUI {
           const chapter=currentChapter(this.world.state);
           if(chapter && !chapter.result && chapterPlace(this.world.state,this.world.catalog,person.id)) {
             const lead=chapterEarlyLead(this.world.state,this.world.catalog);
-            talk.replies.push(btn('upcoming-open',lead?.anchorId===person.id?lead.label:'问问下一程的路'));
+            if(speakerSkin(person) || lead?.anchorId===person.id)
+              talk.replies.push(btn('upcoming-open',lead?.anchorId===person.id?lead.label:'问问下一程的路'));
           }
           if(chapter?.result?.nextGoals?.some((goal,index)=>goal.anchorId===person.id && !chapter.refusedGoals?.includes(index)))
             talk.replies.push(btn('chapter-open','看看接下来能做什么'));
@@ -1042,8 +1043,11 @@ export class GameUI {
         const focus=active instanceof HTMLElement && body.contains(active)?active:undefined;
         const oldInput=body.querySelector<HTMLInputElement>('#chapter-intent,#upcoming-intent');
         const value=oldInput?.value;
+        const editing=body.querySelector<HTMLDetailsElement>('.next-stop-editor')?.open;
         body.innerHTML=html;
         body.dataset.journalHtml=html;
+        const editor=body.querySelector<HTMLDetailsElement>('.next-stop-editor');
+        if(editor && editing) editor.open=true;
         const input=oldInput && body.querySelector<HTMLInputElement>('#'+oldInput.id);
         if(input && value) {input.value=value;if(input.id==='chapter-intent') this.updateChapterStart(value);}
         if(focus) {
@@ -1794,7 +1798,7 @@ export class GameUI {
     if(command.startsWith('white:')) {
       const action=command.slice(6) as WhiteAction,at=this.talking?.id;
       const result=await this.submitReading(draft=>draft.whiteAction(action,at));
-      if(result.ok && at && ['bread-village','bread-old-post','bread-receipt','try-brace','learn-brace'].includes(action))
+      if(result.ok && at && ['bread-village','bread-old-post','bread-receipt','ivy-return','give','keep','try-quick-step','learn-quick-step','learn-brace'].includes(action))
         this.scene?.showNpcGesture(at);
       if(result.reading) this.openReading(result.reading);
       else if(result.ok) {await this.close();this.toast(result.text);}
@@ -2143,11 +2147,10 @@ export class GameUI {
     if(label && spot) label.textContent='从'+spot.region.name+'的'+spot.place.name+'开始。';
   }
   private generationPanel() {
-    const plan=this.world.state.upcomingPlan;
-    if(plan && plan.parentChapterRoot===currentChapter(this.world.state)?.rootEventId && plan.status!=='cancelled')
+    const plan=displayedPlan(this.world.state,this.world.catalog);
+    if(plan && plan.status!=='cancelled')
       return '<section class="generation-now"><small>下一站路引</small><h3 id="upcoming-progress" aria-live="polite"></h3><p>'+
         escapeHtml(plan.words)+'</p><p id="upcoming-production"></p></section>'+btn('upcoming-open','回到下一站手记');
-    const wish=this.generationWish?.words ?? '';
     const state=this.world.state,chapter=currentChapter(state),opening=state.whitebriar;
     const label=chapter?.kind==='chapter' || chapter?.result?'下一段旅程想做什么？':'第一站想去哪儿？';
     return '<section class="generation-now"><small id="generation-author"></small><h3 id="generation-status" aria-live="polite"></h3>'+
@@ -2164,7 +2167,7 @@ export class GameUI {
         '<option value="standard">普通地点（最多制作 10 分钟）</option><option value="large"'+(this.world.state.productionProfile==='large'?' selected':'')+'>复杂地点（最多制作 20 分钟）</option></select>'+
       (this.director.canChangeDestination && (!opening || opening.destination)?
         '<label class="generation-choice" for="generation-intent">'+label+'</label>'+
-        '<input id="generation-intent" type="text" required minlength="2" maxlength="100" value="'+escapeHtml(chapter?.result?'':wish)+'" placeholder="写下地点，以及你想在那里做什么">'+
+        '<input id="generation-intent" type="text" required minlength="2" maxlength="100" value="" placeholder="写下地点，以及你想在那里做什么">'+
         btn('generation-change','按这份路引生成',true):
         '<p class="detail">'+(opening?.victory?'先到关门处写下第一站。':opening?'先去找伊芙，告诉她第一站想去哪儿。':'这份河谷存档可以在井边向桑婆婆打听去处。')+'</p>')+
       '<div class="choices">'+btn('close','回到游戏')+btn('back',this.generationFrom==='settings'?'返回设置':'返回暂停菜单')+'</div>';
@@ -2184,12 +2187,24 @@ export class GameUI {
       return '去旧王道，从可以当面询问的商队成员那里查一条线索。';
     return w?'去边境城的冒险者公会，向管事问一份能当面接下的委托。':'向井边的桑婆婆打听河岸附近能实地查看的一条线索。';
   }
+  private upcomingHudStatus() {
+    const s=this.world.state,plan=displayedPlan(s,this.world.catalog),chapter=currentChapter(s);
+    if(!plan || !chapter) return;
+    const status=nextStopStatus(s,this.director.status?.upcomingPlan);
+    if(!status || status==='cancelled') return;
+    if(status==='promoted') return '下一站可以出发';
+    if(status==='prepared') return chapter.result?'下一站备好，可请求出发':'下一站备好，办完眼前的事再出发';
+    return '下一站 · '+nextStopLabels[status];
+  }
   private updateWaybill() {
     const view=this.firstStopStatus(),label=document.getElementById('waybill-progress'),button=el('opening-generation');
-    if(!view) return;
-    const note=view.title+'。'+view.detail;
-    if(label && label.textContent!==note) label.textContent=note;
-    const heading=view.title+' · 看进度';
+    const upcoming=this.upcomingHudStatus();
+    if(!view && !upcoming) return;
+    if(view && label) {
+      const note=view.title+'。'+view.detail;
+      if(label.textContent!==note) label.textContent=note;
+    }
+    const heading=(upcoming ?? view!.title)+' · 看进度';
     if(button.textContent!==heading) button.textContent=heading;
   }
   private jobForIntent(event:string) {
@@ -2214,7 +2229,7 @@ export class GameUI {
       upcomingHeading.textContent=nextStopLabels[phase];
       const detail=phase==='prepared'?'当前章结束后会核对这里发生的事，再接入下一站。':
         phase==='preparing' && budget?'作者已工作约 '+Math.floor(budget.productionBudgetUsedMs/1000)+' 秒。你可以继续办理眼前的事。':
-        phase==='binding'?'正在用当前旅程的结果核对这份路引。':phase==='queued'?'已记下你的打算，正在等作者开工。':
+        phase==='promoted'?'路已经接通。按 M 打开地图，可查看前往下一站的入口。':phase==='binding'?'正在用当前旅程的结果核对这份路引。':phase==='queued'?'已记下你的打算，正在等作者开工。':
         phase==='failed' || phase==='stale'?'可在手记查看原定打算，再决定去向。':'';
       el('upcoming-production').textContent=detail;
       return;

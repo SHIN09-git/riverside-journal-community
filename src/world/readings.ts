@@ -56,7 +56,8 @@ const oldInscriptionBody = [
 ];
 export const inscriptionBody = [
   '你拨开灰土，看清石碑最后一行字：“听见停战的钟声，就停止攻击。”',
-  '旁边的深沟里，一道锤印压着另一道。石碑的侧面还刻着一道红斜纹，旁边是个木轮。'
+  '旁边的深沟里，一道锤印压着另一道。石碑的侧面还刻着一道红斜纹，旁边是个木轮。',
+  '碑角有两幅验车刻图。王冠下刻的是一辆车。红斜纹下面，一个守卫正把长矛往回收。'
 ];
 export const inscriptionRecordId = 'white:inscription';
 const whiteReadings = {
@@ -71,6 +72,13 @@ const whiteReadings = {
   'bread-receipt':['outcome','第一炉面包的去向'],
   'bread-followup':['outcome','问到的旧路线索'],
   'bread-inspect':['document','旧路留下的记号'],
+  'bread-rest':null,
+  'bread-post-gift':null,
+  'pass-stamp':['document','车轮下的验车铜签'],
+  'pass-prepare-screen':null,
+  'pass-signal-crown':null,
+  'pass-prepare-signal':null,
+  'ivy-return':null,
   'rope-trace':['document','瞭望楼下的旧绳'],
   'bell-rope':null,
   'rowan-followup':['outcome','洛安留下的笔记'],

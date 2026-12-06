@@ -9,7 +9,7 @@ import { packCandidate, publishBuilt, requestWithdrawal, offerResolution, saveOf
 import { instanceId, replaceSnapshot, runtimeDir } from './local.mjs';
 import { writeDestination } from './destination.mjs';
 import { writeEpisode,knownEpisodeFacts,legacyOpeningPassageFailure,normalizeOpeningKitPassage,openingKitPassage } from './episode-author.mjs';
-import {assertPlayerText,collectPlayerText} from './player-text.mjs';
+import {assertPlayerText,collectPlayerText,playerTextIssues} from './player-text.mjs';
 import {generationFailure} from '../contracts/generation-feedback.ts';
 import {changedPremise} from '../contracts/candidate.ts';
 import {languageRepairPaths,assertTextRevision,openingGateReviewConflict,openingGateReviewVersion,readStoryCandidate} from './story-review.mjs';
@@ -2038,7 +2038,18 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
     fields=>({fieldCount:fields.length}));
   await timedJourneyStage(j,'write_player_text',{draftHash},signal,()=>
     writeFile(path.join(dir,'player-text-'+measurement.number+'.json'),JSON.stringify(fields,null,2)));
-  await timedJourneyStage(j,'validate_player_text',{draftHash},signal,()=>assertPlayerText(fields));
+  const checkpoint = j.production.checkpoint;
+  await timedJourneyStage(j,'validate_player_text',{draftHash},signal,async()=>{
+    if(checkpoint.pendingRepair) return assertPlayerText(fields);
+    const issues=playerTextIssues(fields);
+    if(!issues.length) return;
+    const paths=languageRepairPaths(fields,issues);
+    const errors=issues.map(({path,quote,fix})=>({code:'language',pointer:path,message:'「'+quote+'」。'+fix}));
+    const report=errors.map(issue=>issue.pointer+' '+issue.message).join(' ').slice(0,2400);
+    checkpoint.pendingRepair={kind:paths?'text':'full',paths,errors,report};
+    await validationRecord(j,measurement,errors);
+    throw Object.assign(Error(report),{draftDiagnosed:true});
+  });
   j.production.status = 'packaging';
   await productionEvent(j,'checking_package');
   signal.throwIfAborted();
@@ -2047,7 +2058,6 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
   packed=>({contentHash:path.basename(packed)}));
   signal.throwIfAborted();
   const contentHash = path.basename(built);
-  const checkpoint = j.production.checkpoint;
   const replan = checkpoint.pendingRepair?.kind==='design_replan' ? checkpoint.pendingRepair : null;
   if (checkpoint.pendingRepair?.mergedArtifact && checkpoint.pendingRepair.mergedArtifact === measurement.artifact) {
     checkpoint.artifact = measurement.artifact;

@@ -72,7 +72,7 @@ export function compileKitSite(draft,moments,plan) {
       placement.role==='sign' && person.role==='sign' && !person.fixture ||
       placement.role==='fixture' && person.role==='sign' && person.fixture?.kind===placement.kind;
     if(!valid) throw Error('人或物 '+person.id+' 与槽位 '+slot+' 的用途不符。');
-    return {...person,x,y};
+    return {...person,x,y,...(placement.propView && {propView:placement.propView})};
   });
   const encounters=draft.encounters.map(({slot,...foe})=>{
     const {placement,x,y}=place(slot);
@@ -95,6 +95,7 @@ export function compileKitSite(draft,moments,plan) {
 export function authorKitChoices(request) {
   const words=request.journey?.goal ?? request.story?.detail ?? '';
   const preferred=/乐队|演出|乐手|旅店|听曲/u.test(words)?'kit/inn-courtyard/v1':
+    /驿站|马夫|换马|交接簿|回执/u.test(words)?'kit/roadside-station/v1':
     /哨所|援救|救人|公主|送信|战斗|盔甲/u.test(words)?'kit/ruined-post/v1':'kit/roadside-station/v1';
   const guide=Object.entries(sceneKits).map(([id,kit])=>({
     id,name:kit.name,use:kit.use,limits:kit.limits,recipe:kit.recipe,soundscape:siteRecipes[kit.recipe].soundscape,

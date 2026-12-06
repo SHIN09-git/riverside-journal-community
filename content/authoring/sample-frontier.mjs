@@ -3,6 +3,7 @@ import {white} from '../../src/contracts/whitebriar.ts';
 import {closeMedicine,eastMerchant,missingMedicine,nextGuildChapter} from './sample-guild.mjs';
 import {sampleAdventure} from './sample-adventures.mjs';
 import {sampleRuinedPost} from './sample-ruined-post.mjs';
+import {courtyardWish,sampleCourtyardConcert,sampleStationInquiry,stationWish} from './sample-station-courtyard.mjs';
 
 const pick=(label,outcome,effects={})=>({label,outcome,next:null,pay:null,gain:null,open:false,land:null,witness:null,visitor:null,...effects});
 const token=(id,name,role,x,y,text,persona)=>({id,name,role,x,y,text,...(persona && {persona})});
@@ -58,6 +59,8 @@ export function sampleFrontier(request) {
   const words=request.journey?.goal ?? request.story?.detail;
   if(words?.replace(/[。！？]$/u,'')==='去桦林旧哨所，救出被困的送信人')
     return sampleRuinedPost(request);
+  if(words===stationWish && request.journey?.kind!=='continuation') return sampleStationInquiry(request);
+  if(words===courtyardWish && request.journey?.kind!=='continuation') return sampleCourtyardConcert(request);
   const adventure=sampleAdventure(base,request);
   if(adventure) return adventure;
   if(request.journey?.kind==='chapter') {

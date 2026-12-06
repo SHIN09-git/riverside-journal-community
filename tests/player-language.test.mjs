@@ -4,9 +4,11 @@ import test from 'node:test';
 import {sampleEpisode} from '../content/authoring/sample-episode.mjs';
 import {sampleMechanic} from '../content/authoring/sample-mechanic.mjs';
 import {millEpisode} from '../content/authoring/sample-mill.mjs';
+import {sampleCourtyardConcert} from '../content/authoring/sample-station-courtyard.mjs';
 import {whiteDialogue} from '../src/client/white-dialogue.ts';
 import {firstStops,white} from '../src/contracts/whitebriar.ts';
-import {assertPlayerText,collectPlayerText,collectWorldPlayerText} from '../src/server/player-text.mjs';
+import {assertPlayerText,collectPlayerText,collectWorldPlayerText,playerTextIssues} from '../src/server/player-text.mjs';
+import {languageRepairPaths} from '../src/server/story-review.mjs';
 import {authorWorld} from '../src/world/episodes.ts';
 import {describeGoal,goals} from '../src/world/goals.ts';
 import {newAdventure,newWorld,WorldStore} from '../src/world/store.ts';
@@ -24,6 +26,26 @@ test('同一个地点编号可以做结构化目标，出现在选项文字里�
     choice.label=text;
     assert.throws(()=>assertPlayerText(collectPlayerText(draft)),/moments\[0\]\.choices\[0\]\.label/);
   }
+});
+
+test('演出原稿泄漏的曲目编号和目录里的技术编号按正文原字段送去修订',()=>{
+  const draft=sampleCourtyardConcert({activity:{clues:[{kind:'quest',text:'去旅店听曲。'}]}});
+  const stage=draft.episode.moments.find(node=>node.id==='start');
+  draft.arrival='左前边还有空位。来听《集市回旋曲》。';
+  draft.english='A Market Reel on the East-West Road';
+  stage.text='请在台边看《集市回旋曲》（market-reel）。';
+  stage.choices[0].flavor='下一步用 rest-stage。';
+  draft.episode.site.people[0].text='我只看见她出了站。再往哪儿走，我就不知道了。';
+  draft.episode.site.people[1].text='今晚免费。点汤要两枚金币。';
+  const fields=collectPlayerText(draft),issues=playerTextIssues(fields);
+  assert.deepEqual(issues.map(({quote})=>quote),['market-reel','rest-stage']);
+  assert.deepEqual(languageRepairPaths(fields,issues),['episode.moments[1].text','episode.moments[1].choices[0].flavor']);
+  assert.throws(()=>assertPlayerText(fields),/episode\.moments\[1\]\.text.*market-reel/);
+  stage.text='来到木台前，露珂和斐恩已在台上。';
+  stage.choices[0].flavor='今晚演《集市回旋曲》。';
+  assert.doesNotThrow(()=>assertPlayerText(collectPlayerText(draft)));
+  for(const key of ['composition/entry-grove','character/braid/1','kit/inn-courtyard/v1','roadside-inn','opening-props'])
+    assert.throws(()=>assertPlayerText([{path:'reading',text:'某页印着「'+key+'」。'}]),/reading/);
 });
 
 test('检查开场地图、任务提示和村关对白中的禁用用语、内部 ID 和乱码',()=>{

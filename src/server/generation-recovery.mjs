@@ -15,7 +15,8 @@ export const hashJSON = value => digest(canonical(JSON.parse(JSON.stringify(valu
 
 const validationFiles = ['../contracts/episode.ts','../contracts/episode-work.ts','../contracts/play-contract.ts',
   '../contracts/content.ts','../contracts/assets.ts','./destination.mjs','./episode-author.mjs','./gameplay.mjs',
-  './mechanic-author.mjs','./packages.mjs','./rule-compiler.mjs','./verify-mechanic.mjs','./story-review.mjs','./generation-recovery.mjs'];
+  './mechanic-author.mjs','./packages.mjs','./rule-compiler.mjs','./verify-mechanic.mjs','./story-review.mjs',
+  './player-text.mjs','./generation-recovery.mjs'];
 const validatorVersion = hashJSON(validationFiles.map(name => digest(readFileSync(new URL(name, import.meta.url)))));
 
 export function validationDependencies(request, shape, buildId) {

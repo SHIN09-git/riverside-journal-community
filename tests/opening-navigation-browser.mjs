@@ -12,6 +12,7 @@ import {readPlayWorld} from './play-world.mjs';
 import {walker} from './verify-water-day.mjs';
 import {respondToWarden} from './warden-input.mjs';
 import {white} from '../src/contracts/whitebriar.ts';
+import {dirs,same} from '../content/seed/regions.ts';
 
 const out=path.resolve(process.env.RIVERSIDE_TEST_ART ?? 'output/playwright/opening-navigation');
 const tmp=await mkdtemp(path.join(tmpdir(),'riverside-opening-navigation-'));
@@ -20,6 +21,7 @@ const act=(page,name)=>page.locator('[data-act="'+name+'"]');
 const atlas=(page,name)=>page.locator('[data-atlas="'+name+'"]');
 const layouts=[[1280,720,100],[960,720,200],[1920,1080,100]];
 const routeSmoke=process.argv.includes('--route-smoke');
+const rowanTrainingOnly=process.argv.includes('--rowan-training');
 const chapter='seed/white/chapter';
 const music='找个有乐队演出的地方，坐下来听一场演出。';
 const modes=[];
@@ -224,14 +226,15 @@ async function fresh(host) {
     await shot(page,'06-洛安在村里');await dismiss();
     const at=async()=>{const s=await saved(page),loc=(await reader.world(s)).catalog.locate(white.rowan);return {region:loc.region.id,x:loc.place.x,y:loc.place.y};};
     const village=await at();await run.choose(white.rowan,'white:give');
-    await page.keyboard.press('m');await page.locator('.atlas-detail h3').filter({hasText:'洛安'}).waitFor();
-    assert.match(await page.locator('.atlas-detail').innerText(),/现在在断旗关/);
+    assert.deepEqual(await at(),village,'洛安在动身前留在村口');
+    await run.pass();
+    await page.keyboard.press('m');await page.locator('.local-detail h3').filter({hasText:'洛安'}).waitFor();
+    assert.match(await page.locator('.local-detail').innerText(),/断旗关/);
     assert.equal(await page.locator('.local-path polyline').count(),0);
     await shot(page,'06-洛安已去城墙');await dismiss();
     const wall=await at();
     assert.deepEqual(village,{region:white.village,x:21,y:11});
     assert.deepEqual(wall,{region:white.pass,x:16,y:8});
-    await run.pass();
     await run.choose(white.inscription,'white:read');
     await walk(p=>p.x===14 && p.y===12);
     await page.locator('#warden-warning').waitFor();
@@ -257,6 +260,82 @@ async function fresh(host) {
     evidence.mockArrival={intent:intent.eventId,region:entry.regionId,hash:entry.contentHash,eventSeq:firstStop.eventSeq};
     console.log('委托、地图实际到达、洛安三次定位、断旗关与乐队首站已验证。');
   } catch(error) {await shot(page,'失败现场').catch(()=>{});throw error;}
+  finally {await context.close();}
+}
+
+async function rowanTraining(host,medicine,skill) {
+  const run=await play(host),{page,context,reader,walk,object,choose,dismiss}=run;
+  const brace=skill==='brace',id='ability/'+skill;
+  const keys={up:'ArrowUp',right:'ArrowRight',down:'ArrowDown',left:'ArrowLeft'};
+  const sameAs=tile=>p=>same(p,tile);
+  const aimingAtPlayer=s=>s.whitebriar.boss.targets.some(t=>same(t,s.player));
+  try {
+    await walk(sameAs({x:18,y:12}));
+    await choose(white.mara,'white:sword');
+    await run.soldiers();
+    await choose(white.rowan,'white:'+medicine);
+    await object(white.rowan,{x:21,y:12});
+    for(const move of ['quick-step','brace']) for(const action of ['try','learn'])
+      assert.equal(await act(page,'white:'+action+'-'+move).count(),1);
+    const trial=await revealReply(page,act(page,'white:try-'+skill));
+    await shot(page,skill+'-村口教学');
+    await trial.click();await dismiss();
+    if(!brace) await walk(sameAs({x:20,y:12}));
+    const practiceStart=await saved(page);
+    await page.keyboard.press('f');
+    const practiceEnd=await when(page,s=>s.abilities?.trial===id && s.abilities.cooldown>0,'在场景中用招式试练');
+    if(brace) await page.locator('#float-note').filter({hasText:'挡住了'}).waitFor();
+    else assert.equal(practiceStart.player.x-practiceEnd.player.x,2);
+    await shot(page,skill+'-实际试招');
+    await choose(white.rowan,'white:learn-'+skill);
+    const trained=await when(page,s=>s.abilities?.learned===id,'进关前学会一项招式');
+    assert.equal(trained.player.region,white.village);
+    assert.equal(trained.whitebriar.victory,undefined);
+
+    await run.pass();
+    const afterEnter=await saved(page);
+    const ward=await reader.world(afterEnter);
+    assert.equal(ward.catalog.locate(white.rowan).region.id,brace?white.pass:white.village);
+    await walk(sameAs({x:18,y:11}));
+    let warning;
+    if(brace) {
+      await page.keyboard.press('ArrowRight');
+      warning=await when(page,s=>s.whitebriar.boss.pose==='windup' && aimingAtPlayer(s) && s.player.facing==='right','面对守门人的重锤');
+    } else {
+      warning=await until(async()=>{
+        const s=await saved(page),b=s.whitebriar.boss;
+        if(b.pose==='shock' && same(b.aim,s.player)) return s;
+        await respondToWarden(page,s,reader);
+      },'越过震击前先看见圆点预警',35000);
+      const p=warning.player,b=warning.whitebriar.boss,world=await reader.world(warning);
+      const escape=Object.entries(dirs).find(([,d])=>[1,2,3].every(n=>{
+        const tile={x:p.x+d.x*n,y:p.y+d.y*n};
+        return world.catalog.walkable(white.pass,tile) && !same(tile,{x:19,y:11}) && (n===1)===b.targets.some(t=>same(t,tile));
+      }));
+      assert.ok(escape,'震击旁有三格连续空地');
+      const [direction,d]=escape;
+      await page.keyboard.press(keys[direction]);
+      await when(page,s=>same(s.player,{x:p.x+d.x,y:p.y+d.y}) && aimingAtPlayer(s),'走一格仍在震击内',1500);
+    }
+    await page.keyboard.press('f');
+    const applied=await when(page,s=>s.whitebriar.boss.lessonApplied===id,'招式在重锤或震击中生效');
+    assert.equal(warning.player.hp-applied.player.hp,brace?1:0);
+    await shot(page,skill+'-关内实战');
+    const win=await run.warden();
+    assert.equal(win.whitebriar.boss.lessonApplied,id);
+    assert.equal(win.whitebriar.boss.bell?.by,brace?'rowan':undefined);
+    await object(white.rowan);
+    const response=page.locator('#talk-lines').filter({hasText:brace?'格挡卸掉了重锤':'用侧步跨出了守门人'});
+    await act(page,'reading-next').click();
+    await response.waitFor();
+    await shot(page,skill+'-战后回应');
+    const receipt={medicine:trained.whitebriar.medicine,skill:trained.abilities.learned,learnedAt:trained.player,
+      practice:{from:practiceStart.player,to:practiceEnd.player},before:{pose:warning.whitebriar.boss.pose,hp:warning.player.hp,tile:warning.player},
+      applied:{hp:applied.player.hp,tile:applied.player,lessonApplied:applied.whitebriar.boss.lessonApplied},
+      victory:win.whitebriar.victory,bell:win.whitebriar.boss.bell ?? null,dialogue:await response.innerText()};
+    evidence[skill]=receipt;
+    console.log('新档已在关前学会 '+skill+'，验证实战效果和战后回应。');
+  } catch(error) {await shot(page,skill+'-失败现场').catch(()=>{});throw error;}
   finally {await context.close();}
 }
 
@@ -464,7 +543,12 @@ async function exceptions() {
 
 try {
   browser=await chromium.launch().catch(()=>chromium.launch({channel:process.platform==='win32'?'msedge':'chrome'}));
-  if(process.argv.includes('--exception-only')) {
+  if(rowanTrainingOnly) {
+    const host=await startHost(process.cwd(),'rowan-training',0,false);
+    evidence.build=host.health;
+    await rowanTraining(host,'give','brace');
+    await rowanTraining(host,'keep','quick-step');
+  } else if(process.argv.includes('--exception-only')) {
     await exceptions();
   } else {
     const host=await startHost(process.cwd(),'current',6500);
@@ -479,7 +563,8 @@ try {
   }
   assert.deepEqual(errors,[]);
 } finally {
-  await writeFile(path.join(out,'操作记录.json'),JSON.stringify({mode:'本机模拟作者；实际浏览器操作；布局按同界面的字号变量与窗口大小采集。',browser:browser?.version(),screens,evidence,errors},null,2));
+  const mode=rowanTrainingOnly?'实际浏览器正常操作，关闭作者生成。':'本机模拟作者；实际浏览器操作；布局按同界面的字号变量与窗口大小采集。';
+  await writeFile(path.join(out,'操作记录.json'),JSON.stringify({mode,browser:browser?.version(),screens,evidence,errors},null,2));
   await browser?.close();
   for(const child of modes) if(child.exitCode===null && child.signalCode===null) {const exited=once(child,'exit');child.kill();await exited;}
 }

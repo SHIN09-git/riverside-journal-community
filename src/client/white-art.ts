@@ -136,7 +136,39 @@ export function breadAtInn(shared:boolean) {
 export function whitePlace(id: string, gateOpen: boolean, finished: boolean) {
   if (id==='wagon') return wagon(!finished);
   if (id==='bread-shelf') return breadDisplay('shelf');
-  if (id==='gate') {
+  if (id==='bread-rest') {
+    const p=new Pixels(30,18);
+    p.rect(2,11,26,4,warm.edge);p.rect(3,10,24,2,warm.light);
+    p.rect(4,15,3,3,warm.dark);p.rect(23,15,3,3,warm.dark);
+    if(!finished) {loaf(p,11,8);loaf(p,18,8);}
+    return p.canvas;
+  }
+  if(id==='pass-screen') {
+    const p=new Pixels(26,24);
+    p.oval(13,21,12,2,cool.dark);p.rect(2,20,22,2,cool.light);
+    if(gateOpen) {
+      const height=finished?4:17;
+      for(let i=0;i<4;i++) {
+        const x=4+5*i,y=21-height+(i%2);
+        p.rect(x,y,5,21-y,warm.dark);p.rect(x+1,y,3,20-y,warm.face);
+        p.rect(x+1,y,3,2,warm.light);
+      }
+      p.rect(3,finished?18:13,20,2,cool.edge);
+    } else p.rect(5,20,16,1,cool.void);
+    return p.canvas;
+  }
+  if(id==='reading-desk' || id==='letter') {
+    const p=new Pixels(24,23);
+    p.oval(12,20,10,2,cool.dark);
+    const dy=id==='letter'?5:0;
+    p.rect(5,12+dy,3,9-dy,warm.dark);p.rect(17,12+dy,3,9-dy,warm.dark);
+    p.poly([[2,13+dy],[5,5+dy],[20,5+dy],[22,14+dy]],warm.edge);
+    p.poly([[4,12+dy],[6,6+dy],[19,6+dy],[20,12+dy]],'#e6d4a1');
+    if(id==='letter') {p.line(6,12,12,16,warm.face);p.line(12,16,18,12,warm.face);p.rect(11,15,3,2,'#9c4f42');}
+    else {p.rect(12,6,1,7,warm.face);for(const x of [6,14]) for(const y of [8,10]) p.rect(x,y,4,1,warm.face);}
+    return p.canvas;
+  }
+  if(id==='gate' || id==='ivy-waymark') {
     const p=new Pixels(23,27);
     p.oval(11,25,8,2,'#49515a');p.rect(10,6,3,18,'#544d49');p.rect(10,7,1,16,'#a08160');
     p.poly([[3,7],[15,7],[20,11],[15,15],[3,15]],'#50443e');
@@ -146,13 +178,18 @@ export function whitePlace(id: string, gateOpen: boolean, finished: boolean) {
   }
   const p=new Pixels(26,27);
   p.oval(13,24,10,3,'#384450');
-  if(id==='rope-trace' || id==='bell-rope') {
+  if(['rope-trace','bell-rope','crank','pass-crank','pass-signal'].includes(id)) {
     p.rect(11,4,5,19,'#50433d');p.rect(12,4,2,19,'#796256');
     p.oval(13,8,6,5,'#423934');p.oval(13,8,4,4,'#ad8054');p.rect(12,6,2,4,'#483933');
     p.line(16,10,16,19,'#e1be83');p.line(16,19,9,21,'#d4a669');p.line(9,21,8,17,'#a1714d');
-    if(id==='bell-rope') {
+    if(id==='crank' || id==='pass-crank') {
+      p.oval(12,10,5,5,cool.edge);p.oval(12,10,3,3,warm.light);
+      p.line(12,10,6,13,cool.light);p.rect(4,12,3,4,warm.face);
+    }
+    if(id==='bell-rope' || id==='pass-signal') {
       p.poly([[8,6],[11,0],[16,0],[19,6]],finished?'#e2a85e':'#b8874d');
       p.rect(8,5,11,1,'#f0cc87');
+      if(id==='pass-signal') {p.line(10,5,15,1,'#ac4c3c');p.line(13,5,16,2,'#ac4c3c');}
       if(finished) p.line(16,11,16,19,'#fff1a8');
     }
   } else if(id==='village-trail' || id==='post-tag' || id==='rowan-note') {
@@ -169,6 +206,9 @@ export function whitePlace(id: string, gateOpen: boolean, finished: boolean) {
     p.rect(7,10,11,2,warm.face);p.rect(5,14,15,1,warm.void);
     p.rect(8,11,1,8,'#d0a069');p.rect(17,11,1,8,'#d0a069');
     p.rect(12,13,2,3,gateOpen ? '#838674' : '#e1ba71');
+  }
+  if(id==='post-tag' && !finished) {
+    p.oval(19,21,4,3,'#85714c');p.line(18,20,20,14,'#548052');p.rect(17,16,3,2,'#89a35e');
   }
   return p.canvas;
 }

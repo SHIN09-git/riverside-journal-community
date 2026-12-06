@@ -3,8 +3,9 @@ import type {RegionCatalog} from '../../content/seed/regions';
 import {openingAnswerLimit,openingWordLimit} from '../contracts/opening-interview';
 import {abilities} from '../contracts/abilities';
 import type {World} from '../world/store';
+import {rowanCanTeach} from '../world/abilities';
 import {inscriptionBody,inscriptionRecordId} from '../world/readings';
-import {breadPlacement,canDiscussBread,canPullWardenBell,gateOrder,gateRelease,returnedBaker,villageClear,wardenBellAvailable} from '../world/whitebriar';
+import {breadPlacement,canDiscussBread,canPreparePass,canPullWardenBell,gateOrder,gateRelease,ivyRecount,returnedBaker,villageClear,wardenBellAvailable} from '../world/whitebriar';
 import {composeReply,dialogue,type Dialogue} from './dialogue';
 import {btn} from './panels';
 import {firstStopSite,hasOpeningInterview,openingRoutes} from '../world/opening-interview';
@@ -63,6 +64,7 @@ function rowanGreeting(w:WhiteOpening) {
     if(w.medicine==='given') return '你包扎得结实，我的胳膊已经能抬起来了。现在这道门也开了。';
     return '门开了。这段路的石头松，出了关留神脚下。';
   }
+  if(w.rowanAwaitingDeparture) return '肩带扎稳了。我在这儿等你。你动身，我就从梯子上墙。';
   if(w.medicine==='given') return wardenBellAvailable(w)?
     '我能抬胳膊了，绳子就在手边。它的胸甲裂开后，我会找机会敲钟。':
     bell==='rowan'?'我敲过军钟了。接着看锤头，等它收招再靠近。':'军钟已经响过一次。接着看锤头，等它收招再靠近。';
@@ -86,7 +88,7 @@ function maraDialogue(talk:Dialogue,s:World,w:WhiteOpening) {
   if(baker) talk.lines.push('阿诺的腿刚好些，就过来抢面盆。你瞧，这盆揉得还挺像样。');
   if(delivery==='village') {
     talk.lines.push(w.victory?bread?.receiptEvent?'阿禾和邻居正在门边吃面包。你那一份也拿好了。':
-      '阿禾和邻居在门边吃上了。你也有一份，我拿布给你包好了。':'面包放在柜台底下。等关开了，我就分给门边等着的人。');
+      '阿禾和邻居在门边吃上了。我给你另包了一份，带着路上吃。':'我把长凳挪到门边了。受了伤就来坐一会儿，篮子里有给你留的热面包。');
     if(w.victory && !bread?.receiptEvent) talk.replies.push(btn('white:bread-receipt','领取面包'));
   } else if(delivery==='old-post') {
     talk.lines.push(w.victory?bread?.receiptEvent?'车上的木匣你已经看过了。等到了老驿站，车夫会捎个信回来。':
@@ -99,7 +101,7 @@ function maraDialogue(talk:Dialogue,s:World,w:WhiteOpening) {
         '木签和袋口都有红线，是同一炉。布袋落在路上，面包还在这儿。':
         '布袋原来落在路上了。托比还没来装，第一炉面包还在架上。';
       talk.lines.push(evidence+'修屋顶的人在老驿站等着，村里也有几户没吃上饭。下炉得等麦车，这一炉先给谁？');
-      talk.replies.push(btn('white:bread-village','把面包分给村里'),btn('white:bread-old-post','把面包留给老驿站'));
+      talk.replies.push(btn('white:bread-village','先让村里避难的人吃上饭'),btn('white:bread-old-post','给还开不了炉的老驿站'));
       if(bread.foundEvent && !bread.testimonyEvent) talk.moreReplies.push(btn('white:bread-ask','袋子空了，是还没装吗？'),
         btn('white:bread-ask-missing','有人把面包拿走了吗？'));
     } else {
@@ -112,7 +114,8 @@ function maraDialogue(talk:Dialogue,s:World,w:WhiteOpening) {
 export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
   const w=s.whitebriar;
   if(!w || ![white.ivy,white.mara,white.rowan,white.wagon,white.breadSack,white.breadShelf,white.inscription,white.seal,white.gate,
-    white.ropeTrace,white.bellRope,white.breadNeighbor,white.breadGuest,white.postReceiver,white.villageTrail,white.postTag,white.rowanNote].some(id=>id===person)) return;
+    white.ropeTrace,white.bellRope,white.breadNeighbor,white.breadGuest,white.postReceiver,white.villageTrail,white.postTag,white.rowanNote,
+    white.passCrank,white.passScreen,white.passSignal,white.breadRest,white.ivyWaymark].some(id=>id===person)) return;
   const talk=dialogue(),bread=w.breadSack,delivery=bread?.decision?.to;
   if(person===white.mara) {
     maraDialogue(talk,s,w);
@@ -128,9 +131,15 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
     else {
       const site=catalog && firstStopSite(s,catalog);
       if(w.destination) {
+        if(!gate && w.victory && !w.ivyReturnEvent) {
+          const start=w.firstDestination?'出村前你说':'你的路引上写着';
+          talk.lines.push(start+'「'+(w.firstDestination ?? w.destination).words+'」刚才在关里，守门人抬锤时，你是怎么闯过去的？');
+          talk.replies.push(btn('white:ivy-return',ivyRecount(w),true));
+        }
         talk.lines.push(site?w.victory?'路接上了。第一站是「'+site.name+'」，从关门出去就能到。':
           '第一站是「'+site.name+'」。断旗关打开以后，就能照路引走了。':
-          gate?'关门开了。这个去处我记着，看看路引上的消息吧。':'我记着你的打算。路引上写着「'+w.destination.words+'」。');
+          gate?'关门开了。看看路引上有没有新的消息。':w.ivyReturnEvent?'村里这段路的箭头转好了。照着路牌往东，到关门处再接着走。':
+            w.victory?'等关外有了消息，可以在关门处看路引。':'我记着你的打算。路引上写着「'+w.destination.words+'」。');
         if(gate && site) talk.notes.push('路引上写着「'+w.destination.words+'」。');
         if(!site) talk.replies.push(btn('opening-progress','查看新地图进度'));
       } else if(gate) talk.lines.push(gateRelease);
@@ -141,13 +150,18 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
     if(villageClear(w) && !w.victory && w.medicine==='undecided' && !w.used) {
       talk.replies.push(btn('white:give','用伤药替洛安包扎'),btn('white:keep','留下伤药，自己带进关'));
     }
+    if(rowanCanTeach(s)) {
+      talk.lines.push(w.victory?'门外的路还长。想带一招走，我可以陪你练。':
+        '那把锤子一抬，你就得给自己留个办法。看看这两招，合手的再学。');
+      talk.notes.push('侧步最多迈两格。格挡能减轻正面的重击，脚下的震击要走开。两招都可以试，选一招带走。');
+      talk.replies.push(btn('white:try-quick-step','试试侧步'),btn('white:try-brace','试试格挡'),btn('white:learn-quick-step','学快速侧步'),btn('white:learn-brace','学稳住格挡'));
+    }
+    if(s.abilities?.learned) talk.notes.push('已学会'+abilities[s.abilities.learned].name+'。');
     if(w.victory) {
-      if(s.abilities?.learned) talk.notes.push('已学会'+abilities[s.abilities.learned].name+'。');
-      else {
-        talk.lines.push('门外的路还长。我陪你练一次？侧步能迈两格，迎着重锤抬手也能挡住一部分力道。');
-        talk.notes.push('脚下的震击仍要走开。两招都可以试，选一招带走。');
-        talk.replies.push(btn('white:try-quick-step','试试侧步'),btn('white:try-brace','试试格挡'),btn('white:learn-quick-step','学快速侧步'),btn('white:learn-brace','学稳住格挡'));
-      }
+      if(w.boss.lessonApplied==='ability/quick-step')
+        talk.lines.push('听你说用侧步跨出了守门人的攻击范围，洛安点点头：“先找准落脚的地方。下次换条路，地上也未必是平的。”');
+      if(w.boss.lessonApplied==='ability/brace')
+        talk.lines.push('听你说格挡卸掉了重锤的一部分力道，洛安这才松开握着木剑的手：“这就对了。震地那一下，还是得走。”');
       if(w.medicine==='given' && !w.rowanFollowup) {
         talk.notes.push('洛安抬起包扎过的胳膊，指向城墙。可以问问他的巡关笔记。');
         talk.replies.push(btn('white:rowan-followup','问洛安怎样走这段路'));
@@ -158,6 +172,29 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
     else talk.lines.push('风把旧旗翻了个面，墙下露出半行刻了王冠的字。');
     if(!w.inscription) talk.replies.push(btn('white:read','拂去灰土，读旧军令'));
     else if(!w.ropeTraceEvent) talk.notes.push('瞭望楼下的木轮也许和石碑上的军钟有关。');
+  } else if(person===white.passCrank) {
+    const plan=w.passApproach?.plan;
+    talk.lines.push(w.victory?'旧绞盘上的铁索垂了下来。':plan?.kind==='screen'?
+      plan.usedEvent?'铁索松了。挡板倒回了地槽里。':'铁索绷得很紧。挡板立在路中间。':
+      '绞盘连着路中间的挡板，木板还能从石槽里拉起来。');
+    if(canPreparePass(w,'screen')) talk.replies.push(btn('white:pass-prepare-screen','摇起挡板',true));
+  } else if(person===white.passScreen) {
+    const plan=w.passApproach?.plan;
+    talk.lines.push(plan?.kind==='screen' && plan.usedEvent?'挡板倒在槽里，木头上留了道锤痕。':
+      plan?.kind==='screen' && !w.victory?'挡板立在路心。木板的西边能避开正面落来的锤。':'石槽里伏着块木板，一头还拴着铁索。');
+  } else if(person===white.passSignal) {
+    const plan=w.passApproach?.plan;
+    talk.lines.push(w.victory || plan?.usedEvent?'验车用的小铃安静下来。':plan?.kind==='signal'?
+      '铜签卡住了铃簧，细绳的另一头系在你的腰带上。':'小铃下有两道窄槽。左边铸着王冠，右边铸着斜纹。');
+    if(canPreparePass(w,'signal')) {
+      if(w.passApproach?.stampEvent) talk.replies.push(btn('white:pass-signal-crown','把王冠那头插进槽里'),
+        btn('white:pass-prepare-signal','把红斜纹那头插进槽里'));
+      else talk.notes.push('槽里缺一片验车用的铜签。也许能在商队马车旁找到。');
+      if(w.passApproach?.stampEvent && !w.inscription) talk.notes.push('两枚印记也刻在关西的军令碑上。');
+    }
+  } else if(person===white.ivyWaymark) {
+    talk.lines.push('伊芙把木箭头朝东固定好。牌上写着“断旗关”。'+
+      (w.destination?'路引里另写了关外的打算。':''));
   } else if(person===white.seal) {
     talk.lines.push(w.seal?'旧蜡上的王冠还在，包干粮的布已经空了。':'旗根夹着一个干瘪的布包，上面有一块王冠封蜡。');
     if(!w.seal) talk.replies.push(btn('white:seal','查看封蜡，收下干粮'));
@@ -174,6 +211,13 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
       placement==='inn'?'木架空了。木签翻了面，炭字写着“留给村里”。':
       placement==='shared'?'木架空了。门边的篮子里还放着几块切好的面包。':'木架空了，只在木签下留了一点面粉。');
     if(placement==='shelf' && !w.breadShelfSeenEvent) talk.replies.push(btn('white:bread-shelf','看看面包架上的木签'));
+  } else if(person===white.breadRest) {
+    talk.lines.push(bread?.restEvent?'长凳上剩着一块盖篮子的布。':
+      w.alarm && !villageClear(w)?'门里还有人在避难。等村口安静了再坐下歇息。':'玛菈把长凳拖到了门边。篮子里有一份留给你的面包。');
+    if(!bread?.restEvent && (!w.alarm || villageClear(w))) {
+      if(s.player.hp<6) talk.replies.push(btn('white:bread-rest','坐下吃面包，恢复最多 3 点体力',true));
+      else talk.notes.push('现在体力充沛，受伤后可以回来吃。');
+    }
   } else if(person===white.ropeTrace) {
     talk.lines.push(w.ropeTraceEvent?'绳结被磨得发亮，木轮刻着一道红斜纹。绳子顺着墙伸向断旗关。':'瞭望楼脚下有一截旧绳，套在一个木轮上。');
     if(!w.ropeTraceEvent) talk.replies.push(btn('white:rope-trace','看看旧绳通到哪儿'));
@@ -194,20 +238,28 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
   } else if(person===white.breadGuest) talk.lines.push('刚才我一直躲在门后。现在能坐下来吃口热面包了。');
   else if(person===white.postReceiver) {
     talk.lines.push('我从老驿站赶过来的。玛菈还真给我们留了面包。屋顶先钉了两排瓦，这一炉够几个人吃。');
-    if(!bread?.followup) talk.replies.push(btn('white:bread-followup','问回老驿站的路'));
-    else talk.notes.push('靠关门的南侧，墙脚下有旧货签。');
+    if(!bread?.followup) talk.replies.push(btn('white:bread-followup','问他路上带了什么'));
+    else if(!bread.postGiftEvent) talk.notes.push('关门南边的旧货签下，有一包他留给你的草药。');
   } else if(person===white.villageTrail || person===white.postTag || person===white.rowanNote) {
     const note=person===white.rowanNote;
     const record=s.readingRecords?.[note?'white:rowan-note':'white:bread-inspect'];
     talk.lines.push(...(record?.body ?? [note?'墙边压着一本纸角卷起来的小册子。':
-      person===white.villageTrail?'木桩上露出两道白痕。':'石头下面压着一张褪了色的签。']));
-    if(!record) talk.replies.push(btn(note?'white:rowan-note':'white:bread-inspect',note?'读巡关笔记':'查看旧记号'));
+      person===white.villageTrail?'木桩上露出两道白痕。':bread?.postGiftEvent?'货签下的草药已经取走。':'褪色的货签下面压着一包草药。']));
+    if(person===white.postTag && !bread?.postGiftEvent) talk.replies.push(btn('white:bread-post-gift','取走旧货签下的草药',true));
+    if(!record && (note || !bread?.inspected)) talk.replies.push(btn(note?'white:rowan-note':'white:bread-inspect',
+      note?'读巡关笔记':'查看旧记号'));
   } else if(person===white.gate) talk.lines.push('守门人挡在关门前。两扇门关得死紧，一点光也透不进来。');
   else if(w.alarm && !villageClear(w)) {
     talk.lines.push(gateOrder,'车轮压着一支折断的旗杆，马在原地踏步。');
   } else talk.lines.push(w.victory?'商人重新绑紧了车轴，拉车的马正等着套上缰绳。':
     villageClear(w)?'马终于肯吃料了。村外的关门仍关着。':'车轮压着一支折断的旗杆，马在原地踏步。');
   if(person===white.wagon) {
+    if(villageClear(w) && !w.victory) {
+      if(!w.passApproach?.stampEvent) {
+        talk.lines.push('两串靴印都朝着车上的印记。车轮下面还卡着件东西。');
+        talk.replies.push(btn('white:pass-stamp','查看车印和车轮下的东西'));
+      } else talk.notes.push('你拿走了验车铜签。');
+    }
     if(breadPlacement(w)==='on-wagon') {
       talk.lines.unshift('车板上扎着一只木匣。车夫把写着“老驿站”的货签朝外系好。');
       if(delivery==='old-post' && !bread?.receiptEvent) talk.replies.push(btn('white:bread-receipt','查看车上的面包'));
