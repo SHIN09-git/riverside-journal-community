@@ -175,7 +175,7 @@ function qualityCSV(report) {
 function qualityMarkdown(report) {
   const clean=value=>String(value ?? 'unknown').replaceAll('|','\\|').replace(/[\r\n]+/g,' ');
   const states=counts=>Object.entries(counts).map(([status,count])=>`${status} ${count}`).join('、') || '—';
-  const lines=['# 游玩质量基线','',`基准提交 ${report.baselineCommit}。本次汇总的外部模型调用为 0。`,
+  const lines=['# 游玩质量基线','',`基准提交 ${report.baselineCommit}。生成这份报告只读取本地记录，外部模型调用为 0。游玩时的作者调用和用量按场次列在下文。`,
     '', '| 案例 | 状态 | 批次 |','| --- | --- | ---: |',
     ...report.cases.map(item=>`| ${clean(item.caseId+' '+item.title)} | ${item.status} | ${item.cohorts} |`)];
   for(const cohort of report.cohorts) {

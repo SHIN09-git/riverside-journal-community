@@ -8,6 +8,7 @@ import {tmpdir} from 'node:os';
 import {distance,seedCatalog} from '../content/seed/regions.ts';
 import {sampleFrontier} from '../content/authoring/sample-frontier.mjs';
 import {dispensaryGoal,northGateGoal,stoneFieldGoal} from '../content/authoring/sample-guild.mjs';
+import {candidateProblem} from '../src/contracts/candidate.ts';
 import {firstStops,white} from '../src/contracts/whitebriar.ts';
 import {checkPayload,describe,manifestSchema} from '../src/contracts/content.ts';
 import {restoreWorld} from '../src/runtime/packages.ts';
@@ -99,6 +100,39 @@ test('作者能引用输入里有据可查的旧见证，发布仍只认本分�
   contract.factsUsed=[foreign[0].eventId];
   const outside=await writeEpisode(dir,draft,request,'river/event-d17701');
   await assert.rejects(bindCandidate(dir,job,branch,outside),/本分支不可见的事实/);
+});
+
+test('只在下一目标建议里引用洛安时，开关后仍能接入当前地图',async t=>{
+  const initial=newAdventure('riverside-followup-anchor'),game=new WorldStore(initial);
+  const basis={eventId:initial.branchId+':1',kind:'quest',text:firstStops[3]};
+  const target={worldId:initial.worldId,branchId:initial.branchId};
+  const request={target,basedOnEventSeq:1,planningFacts:factsForCandidate(initial,game.catalog),
+    story:{origin:white.village,place:'木桥村',speaker:'引路人伊芙',detail:firstStops[3],choice:'custom'},
+    activity:{world:authorWorld(initial,game.catalog),clues:[basis]}};
+  const draft=sampleFrontier(request);
+  draft.episode.playContract.chapterEnds[0].nextGoals=[{words:'问问洛安去关外的路',anchorId:white.rowan}];
+  const dir=await mkdtemp(path.join(tmpdir(),'riverside-followup-anchor-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const play=await writeEpisode(dir,draft,request,'river/event-d17702');
+  const event={...basis,kind:'intent_expressed',causeEventIds:[],targetIds:[white.ivy]};
+  const branch={events:new Map([[basis.eventId,event]])};
+  const job={id:crypto.randomUUID(),request,basis,source:'mock'};
+  const location={kind:'entity-at',entityId:white.rowan,regionId:white.village};
+  assert.equal(game.catalog.locate(white.rowan).region.id,location.regionId);
+  const envelope=await bindCandidate(dir,job,branch,play);
+  assert.ok(envelope.affectedEntityIds.includes(white.rowan));
+  assert.ok(envelope.readPredicates.some(p=>p.kind==='entity-at' && p.entityId===white.gate));
+  assert.ok(!envelope.readPredicates.some(p=>p.kind==='entity-at' && p.entityId===white.rowan));
+  const manifest=manifestSchema.parse(JSON.parse(await readFile(path.join(dir,'manifest.json'),'utf8')));
+  const files=new Map(await Promise.all(manifest.files.map(async name=>[name,await readFile(path.join(dir,name))])));
+  const pack=await checkPayload(await describe(manifest,files,initial.buildId),files);
+  const opened=structuredClone(initial);
+  opened.whitebriar.victory=opened.branchId+':2';
+  const after=new WorldStore(opened);
+  assert.equal(after.catalog.locate(white.rowan).region.id,white.pass);
+  assert.equal((await after.activate(pack,async()=>{})).phase,'active');
+  const explicit=await bindCandidate(dir,{...job,authorBasis:{reads:[location]}},branch,play);
+  assert.match(candidateProblem(explicit,factsForCandidate(after.state,after.catalog)),/已经不在原处/);
 });
 
 async function attachSample(game,installed,event,packageId,journey) {

@@ -162,7 +162,7 @@ export async function bindCandidate(dir, job, branch, play) {
   const roots = [basis.eventId, ...basis.causeEventIds, ...(job.authorBasis?.causes ?? []),...contractRefs];
   if (req.story?.choice && facts.intents[speaker]) roots.push(facts.intents[speaker]);
   const causes = observedCauses(branch,roots);
-  const refs = new Set([m.attachment.anchorId]), regions = new Set();
+  const refs = new Set([m.attachment.anchorId]), followupRefs = new Set(), regions = new Set();
   const roadHashes=new Set();
   const predicates = [...(req.planPredicates ?? []),...(job.authorBasis?.reads ?? [])];
   for(const premise of predicates) if(premise.kind==='fixture-state') {
@@ -184,7 +184,9 @@ export async function bindCandidate(dir, job, branch, play) {
   if (ep?.site || !ep) regions.add(regionId);
   const add = id => { if (id && facts.locations[id]) refs.add(id); };
   for(const p of ep?.playContract?.promises ?? []) for(const id of p.revisitRefs) add(id);
-  for(const ending of ep?.playContract?.chapterEnds ?? []) for(const goal of ending.nextGoals ?? []) add(goal.anchorId);
+  // Next-goal suggestions resolve their speaker when this chapter ends.
+  for(const ending of ep?.playContract?.chapterEnds ?? []) for(const goal of ending.nextGoals ?? [])
+    if(facts.locations[goal.anchorId]) followupRefs.add(goal.anchorId);
   for(const p of ep?.site?.people ?? []) for(const id of p.persona?.relationships ?? []) add(id);
   for (const n of ep?.moments ?? []) {
     if(n.on==='traverse') for(const c of n.choices) {
@@ -221,11 +223,12 @@ export async function bindCandidate(dir, job, branch, play) {
     regions.add(port.region);
     predicates.push({kind:'free-port',portId});
   }
-  for (const entityId of refs) {
+  const affectedRefs = [...new Set([...refs,...followupRefs])];
+  for (const entityId of affectedRefs) {
     const location = facts.locations[entityId];
     if (!location) throw Error('事件引用的既有入口或角色没有所在地。');
     regions.add(location);
-    predicates.push({kind:'entity-at',entityId,regionId:location});
+    if(refs.has(entityId)) predicates.push({kind:'entity-at',entityId,regionId:location});
   }
   const first = ep?.moments[0], choices = first?.choices ?? [];
   if (first?.on==='choice' && choices[0].pay && choices.every(c=>c.pay?.item===choices[0].pay.item)) {
@@ -234,7 +237,7 @@ export async function bindCandidate(dir, job, branch, play) {
   const causalTargets=causes.flatMap(id=>eventFor(branch,id)?.targetIds ?? []);
   const usedRegions = [...regions,...causalTargets,...causalTargets.map(id=>facts.locations[id])];
   const requiredPackageHashes = Object.entries(facts.packages).filter(([id])=>usedRegions.includes(id) ||
-    [...refs].some(ref=>ref.startsWith(id.slice(0,id.lastIndexOf('/')+1)))).map(([,hash])=>hash).concat([...roadHashes]);
+    affectedRefs.some(ref=>ref.startsWith(id.slice(0,id.lastIndexOf('/')+1)))).map(([,hash])=>hash).concat([...roadHashes]);
   m.dependencies=['seed',...unique(requiredPackageHashes)];
   const binding=m.mechanic ?? m.rule, source = binding && await readFile(path.join(dir,binding.sourceEntry));
   const novelty = play?.novelty ?? {operation:'buy',decision:'resource-tradeoff',completion:'trade',space:'market',
@@ -249,7 +252,7 @@ export async function bindCandidate(dir, job, branch, play) {
   if(ep?.choiceContract===choiceActionContract) requiredCapabilities.push(choiceActionContract);
   const candidate = candidateEnvelope.parse({schemaVersion:2,candidateId:job.id,jobId:job.id,target:req.target,
     basedOnEventSeq:req.basedOnEventSeq,causeEventIds:causes,readPredicates:predicates,
-    affectedEntityIds:unique([...refs,...map.places.map(p=>p.id),...(ep?.site?.encounters ?? []).map(e=>m.packageId+'/'+e.id),
+    affectedEntityIds:unique([...affectedRefs,...map.places.map(p=>p.id),...(ep?.site?.encounters ?? []).map(e=>m.packageId+'/'+e.id),
       ...(ep?.moments ?? []).flatMap(n=>n.choices.flatMap(c=>c.visitor ? [m.packageId+'/'+c.visitor.id] : []))]),
     affectedRegionIds:[...regions],requiredPackageHashes:unique(requiredPackageHashes),requiredCapabilities,
     opportunity:{question:first?.text ?? map.note,actionFamily:novelty.operation,playerCanDecline:true,
