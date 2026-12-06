@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {distance} from '../content/seed/regions.ts';
+import {sampleFrontier} from '../content/authoring/sample-frontier.mjs';
+import {checkPayload,describe} from '../src/contracts/content.ts';
+import {firstStops,white} from '../src/contracts/whitebriar.ts';
+import {episodePrompt,legacyOpeningPassageFailure,openingKitPassage,writeEpisode} from '../src/server/episode-author.mjs';
+import {authorWorld} from '../src/world/episodes.ts';
+import {face,newAdventure,WorldStore} from '../src/world/store.ts';
+import {whiteBattle} from '../src/world/whitebriar.ts';
+import {kitPreview} from './fixtures/scene-kit-preview.mjs';
+
+const packageId='river/event-f9a21b';
+
+function fixture() {
+  const state=newAdventure('test'), eventId=state.branchId+':2';
+  const {whitebriar}=state;
+  whitebriar.destination={words:firstStops[0],eventId};
+  whitebriar.alarm=true;
+  whitebriar.soldiers.forEach(enemy=>enemy.hp=0);
+  state.chapters=[{rootEventId:eventId,intentEventId:eventId,kind:'opening',anchorId:white.gate,sourceRegion:white.pass,goal:firstStops[0]}];
+  state.player.region=white.pass;
+  state.facts.visited.push(white.pass);
+  const game=new WorldStore(state), gate=game.catalog.locate(white.gate).place;
+  Object.assign(state.player,game.catalog.route(white.pass,gate,p=>distance(p,gate)===1).at(-1));
+  const clue={kind:'quest',text:firstStops[0],eventId};
+  const request={target:{worldId:state.worldId,branchId:state.branchId},journey:{...state.chapters[0],depth:1},
+    story:{origin:white.village,detail:firstStops[0]},activity:{world:authorWorld(state,game.catalog),clues:[clue],causalEvents:[]}};
+  const draft=kitPreview(request,'kit/roadside-station/v1','oak-crossroads');
+  const {episode}=draft;
+  delete draft.experiencePlan;
+  episode.site.open=false;
+  const pick=(label,outcome,next,open)=>({label,outcome,next,open,pay:null,gain:null,land:null,witness:null,visitor:null,action:{kind:'decision'}});
+  episode.moments.unshift({id:'depart',on:'choice',at:white.gate,tile:null,reading:null,text:'关外驿道通向驿站。开关后可从这里往返。',choices:[
+    pick('出关走驿道','你记住了去驿站的岔路。','first',true),pick('暂不出关','你收好了路引。',null,false)]});
+  return {game,gate,request,draft};
+}
+
+test('组合首图打开物理往返，原稿与节点不变，胜利之前仍无法出关',async t=>{
+  const {game,gate,request,draft}=fixture(), original=structuredClone(draft);
+  const directory=await mkdtemp(path.join(tmpdir(),'riverside-first-passage-'));
+  t.after(()=>rm(directory,{recursive:true}));
+  const play=await writeEpisode(directory,draft,request,packageId);
+  assert.deepEqual(draft,original);
+  assert.deepEqual(play.openingPassage,{nodeId:'depart',choiceIndex:0,path:'/episode/site/open',oldValue:false,value:true});
+  const manifest=JSON.parse(await readFile(path.join(directory,'manifest.json'),'utf8'));
+  const files=new Map(await Promise.all(manifest.files.map(async file=>[file,await readFile(path.join(directory,file))])));
+  const pack=await checkPayload(await describe(manifest,files,'test'),files);
+  assert.equal(pack.region.episode.site.open,true);
+  assert.equal(pack.region.episode.moments[0].choices[0].open,true);
+  assert.equal(pack.region.episode.moments[0].choices[1].next,null);
+  assert.equal((await game.activate(pack,async()=>{})).phase,'active');
+  const blocked=await game.perform(world=>world.takePassage(pack.region.id));
+  assert.equal(blocked.ok,false);
+  assert.match(blocked.text,/禁令仍锁着关门/);
+  const warden=whiteBattle(game.state).foes.find(enemy=>enemy.id===white.warden);
+  Object.assign(game.state.player,{x:warden.x-1,y:warden.y});
+  game.state.whitebriar.sword=true;
+  Object.assign(game.state.whitebriar.boss,{hp:2,pose:'stunned',struck:false});
+  assert.ok((await game.perform(world=>world.attack(white.warden))).ok);
+  assert.ok(game.state.whitebriar.victory);
+  const route=game.catalog.route(white.pass,game.state.player,p=>distance(p,gate)===1);
+  assert.ok(route);
+  for(const point of route) assert.ok(await game.perform(world=>world.step(face(world.state.player,point))));
+  assert.ok((await game.perform(world=>world.takePassage(pack.region.id))).ok);
+  assert.equal(game.state.player.region,pack.region.id);
+  assert.match(episodePrompt(request),/site\.open=true[\s\S]*物理通道[\s\S]*真实解除断旗关/);
+});
+
+test('有代价或奖励、依赖物资、从别处开路及手写首图沿用原门禁',async()=>{
+  const {request,draft}=fixture();
+  const expectClosed=error=>error.code==='opening_kit_passage' && error.draftPath.join('.')==='episode.site.open';
+  for(const edit of [
+    d=>{d.episode.moments[0].choices[0].pay={item:'gold',amount:1};},
+    d=>{d.episode.moments[0].choices[0].gain={item:'grain',amount:1};},
+    d=>{d.episode.moments[0].at=white.ivy;},
+    d=>{d.episode.moments[0].choices[0].open=false;},
+    d=>{d.authorBasis={reads:[{kind:'supplies-status'}]};},
+    d=>{d.episode.moments.at(-1).choices[0].open=true;}
+  ]) {
+    const invalid=structuredClone(draft);edit(invalid);
+    assert.equal(openingKitPassage(invalid,request),undefined);
+    await assert.rejects(writeEpisode(undefined,invalid,request,packageId),expectClosed);
+  }
+  assert.equal(openingKitPassage(draft,{...request,journey:{...request.journey,kind:'chapter'}}),undefined);
+  assert.equal(openingKitPassage({...draft,episode:{...draft.episode,route:{}}},request),undefined);
+  const older=sampleFrontier(request);
+  older.episode.site.open=false;
+  await assert.rejects(writeEpisode(undefined,older,request,packageId),error=>error.message===legacyOpeningPassageFailure);
+});

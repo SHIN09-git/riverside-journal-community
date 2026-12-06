@@ -8,7 +8,7 @@ import { FERRY_DOCK } from '../../content/seed/regions.ts';
 import { packCandidate, publishBuilt, requestWithdrawal, offerResolution, saveOfferDecision } from './packages.mjs';
 import { instanceId, replaceSnapshot, runtimeDir } from './local.mjs';
 import { writeDestination } from './destination.mjs';
-import { writeEpisode,knownEpisodeFacts } from './episode-author.mjs';
+import { writeEpisode,knownEpisodeFacts,legacyOpeningPassageFailure,openingKitPassage } from './episode-author.mjs';
 import {assertPlayerText,collectPlayerText} from './player-text.mjs';
 import {generationFailure} from '../contracts/generation-feedback.ts';
 import {languageRepairPaths,assertTextRevision,readStoryCandidate} from './story-review.mjs';
@@ -1794,6 +1794,12 @@ async function acquireDraft(j, dir, measurement, signal, valid, shape, useSaved)
       return validateReplanDraft(j,pending,checkpoint.artifact,saved,signal);
     }
     if (pending?.mergedArtifact === saved) measurement.artifact = saved;
+    const opening=checkpoint.openingPassageRecovery;
+    if (opening) {
+      if (opening.baseArtifactHash!==saved.sha256) throw Error('已保存的首站原稿已改变。');
+      measurement.parentAttemptId=opening.parentAttemptId;
+      measurement.parentArtifactHash=opening.baseArtifactHash;
+    }
     return validateDraftShape(j,measurement,signal,saved,shape);
   }
   const base = pending && checkpoint.artifact;
@@ -1949,7 +1955,8 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
       j.authorBasis = draft.authorBasis;
       const write = draft._mechanic ? writeMechanic : writeEpisode;
       j.play = await timedJourneyStage(j,'write_episode',{draftHash,kind:draft._mechanic?'mechanic':'episode'},signal,()=>(
-        write(candidate,draft,j.request,'river/event-'+j.id.replaceAll('-',''))));
+        write(candidate,draft,j.request,'river/event-'+j.id.replaceAll('-',''))),
+        play=>play.openingPassage ? {openingPassage:play.openingPassage} : {});
     } else await timedJourneyStage(j,'write_episode',{draftHash,kind:'destination'},signal,()=>
       writeDestination(candidate,destination,j.request.target,'river/voyage-'+j.id.replaceAll('-',''),FERRY_DOCK,j.request.story));
   } else await timedJourneyStage(j,'write_episode',{draftHash,kind:'letter'},signal,()=>(
@@ -2001,7 +2008,8 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
     try {
       if (!recovered) await beginProviderTurn(j,measurement.token,'reviewing');
       signal.throwIfAborted();
-      issues = await abortable(signal,readStoryCandidate(authors,dir,j.request,draft,signal,stats=>{
+      const storyDraft=j.play?.openingPassage ? {...draft,episode:{...draft.episode,site:{...draft.episode.site,open:true}}} : draft;
+      issues = await abortable(signal,readStoryCandidate(authors,dir,j.request,storyDraft,signal,stats=>{
         if (stats.turnSubmitted || stats.hostActivity==='awaiting_claim') point('submitted',stats.turnSubmitted);
         if (stats.hostActivity==='claimed') point('claimed');
         if (stats.turnStarted) point('provider_started',stats.turnStarted);
@@ -2129,9 +2137,10 @@ async function prepareRun(j, branch, signal) {
   const previousRepair = p.checkpoint.pendingRepair;
   const changed = Object.keys(next).filter(key=>p.checkpoint.dependencies && p.checkpoint.dependencies[key]!==next[key]);
   p.checkpoint.dependencies = next;
+  const reopened = await reopenFailedOpeningPassage(j,branch,changed.includes('validatorVersion'));
   if (changed.length) {
     p.checks = [];
-    if (!await keepFailedPromiseRepair(j,changed.includes('validatorVersion'))) delete p.checkpoint.pendingRepair;
+    if (!reopened && !await keepFailedPromiseRepair(j,changed.includes('validatorVersion'))) delete p.checkpoint.pendingRepair;
     await productionEvent(j,'checks_revoked',{changed});
   }
   if(j.replanUpcoming) {
@@ -2145,7 +2154,7 @@ async function prepareRun(j, branch, signal) {
     await productionEvent(j,'recovered_output_archived',{artifactHash:recovered.sha256,reason:'changed_dependencies'});
   }
   const base = p.checkpoint.artifact;
-  if (previousRepair?.kind==='full' && base?.sha256 && previousRepair.baseDraftHash===base.sha256 && !p.checkpoint.recoveredOutput) {
+  if (!reopened && previousRepair?.kind==='full' && base?.sha256 && previousRepair.baseDraftHash===base.sha256 && !p.checkpoint.recoveredOutput) {
     const reviewed = productionLineage(j).flatMap(job=>job.attempts).findLast(attempt=>
       attempt.artifact?.sha256===base.sha256 && attempt.storyReview?.issues?.length);
     if (reviewed && selectFixtureCopyRepair(j,base,JSON.parse(await loadArtifact(j,base)),reviewed.storyReview.issues))
@@ -2163,6 +2172,35 @@ function productionLineage(j) {
 }
 
 const authorAttempts = job => job.attempts.filter(attempt=>!['revalidate','local_basis'].includes(attempt.kind)).length;
+
+async function reopenFailedOpeningPassage(j,branch,validatorChanged) {
+  const p=j.production, {artifact,pendingRepair}=p.checkpoint;
+  const previous=j.request.retryOfJobId && jobsById.get(j.request.retryOfJobId);
+  const diagnosis=pendingRepair?.errors?.[0];
+  if (previous?.stage!=='failed' || previous.request.journey?.kind!=='opening' || pendingRepair?.kind!=='full' ||
+      pendingRepair.errors.length!==1 || diagnosis?.code!=='gameplay' || diagnosis.pointer!=='' ||
+      diagnosis.message!==legacyOpeningPassageFailure) return false;
+  const old=previous.request.journey, current=j.request.journey, saved=previous.production.checkpoint.artifact;
+  const chapter=branch?.latest?.worldSummary.world?.chapter, intent=branch && eventFor(branch,old.intentEventId);
+  const parent=previous.attempts.find(attempt=>attempt.kind==='author' && attempt.artifact?.sha256===artifact?.sha256 &&
+    attempt.artifact?.path===artifact?.path);
+  if (!validatorChanged || !artifact?.complete || artifact.internal || artifact.kind!=='draft' || !parent ||
+      artifact.jobId!==previous.id || saved?.sha256!==artifact.sha256 || pendingRepair.baseDraftHash!==artifact.sha256 ||
+      p.requestId!==previous.production.requestId || p.unitId!==previous.production.unitId || !intent || p.intentRevision!==intent.eventSeq ||
+      current?.kind!=='opening' || current.rootEventId!==old.rootEventId || current.intentEventId!==old.intentEventId || current.goal!==old.goal ||
+      chapter?.rootEventId!==old.rootEventId || chapter?.intentEventId!==old.intentEventId || chapter?.goal!==old.goal ||
+      intent.kind!=='intent_expressed' || intent.origin!=='player' || intent.payload.words!==old.goal)
+    throw Error('当前路引与保存的首站原稿不再匹配，请核对当前愿望。');
+  const raw=JSON.parse(await loadArtifact(j,artifact));
+  if (raw.proposal?.kind!=='episode' || !openingKitPassage(normalizeDraft(j,raw,artifact),j.request))
+    throw Error('首站原稿需要不同的开路条件，无法沿用这次通道修正。');
+  p.checkpoint.openingPassageRecovery={sourceJobId:previous.id,parentAttemptId:parent.token,baseArtifactHash:artifact.sha256,
+    intentEventId:old.intentEventId,intentRevision:p.intentRevision,validatorVersion:p.checkpoint.dependencies.validatorVersion,
+    productionBudgetUsedMs:productionUsed(p.budget)};
+  delete p.checkpoint.pendingRepair;
+  await productionEvent(j,'opening_passage_recheck',p.checkpoint.openingPassageRecovery);
+  return true;
+}
 
 async function keepFailedPromiseRepair(j, validatorChanged) {
   const p = j.production, {artifact,pendingRepair} = p.checkpoint;
@@ -2185,6 +2223,7 @@ async function keepFailedPromiseRepair(j, validatorChanged) {
 
 function canAuthor(j) {
   const p = j.production;
+  if (p.checkpoint.openingPassageRecovery) return false;
   if (['chapter_end_unbound','basis_unbound'].includes(p.checkpoint.pendingRepair?.kind)) return false;
   const perUnit = p.attemptPolicy?.perUnit ?? j.request.attemptAllowance ?? 2;
   const total = p.attemptPolicy?.total ?? perUnit*p.budget.plannedUnits;

@@ -22,6 +22,30 @@ export function openingConcert(request) {
   return goal===firstStops[3] || openingRoutes.music.answers.some(answer=>answer.words===goal);
 }
 
+export const legacyOpeningPassageFailure = '伊芙的首站需要一个由已开启的断旗关出发、能步行返回的地点。请以 seed/white/gate 为入口，site.open=true，route=null。';
+
+export function openingKitPassage(draft,request) {
+  const {journey}=request, {episode:e}=draft;
+  if (journey?.kind!=='opening' || journey.depth!==1 || journey.anchorId!==white.gate || journey.sourceRegion!==white.pass ||
+      !request.activity?.world?.frontier || !draft.sceneKitPlan || e?.site?.open!==false || 'width' in e.site ||
+      e.anchor!==white.gate || e.route!==null || e.choiceContract!==choiceActionContract) return;
+  const [first,...later]=e.moments;
+  if (first?.on!=='choice' || first.at!==white.gate || later.some(node=>node.choices.some(choice=>choice.open))) return;
+  const selected=first.choices.flatMap((choice,index)=>choice.open?[{choice,index}]:[]);
+  if (selected.length!==1) return;
+  const [{choice,index}]=selected;
+  const next=later.find(node=>node.id===choice.next);
+  if (choice.action?.kind!=='decision' || choice.pay || choice.gain || choice.land || choice.visitor || choice.witness ||
+      first.choices.some((other,i)=>i!==index && other.next) ||
+      !next || !(next.on==='enter' && next.at==='site' || next.on==='choice' && next.at.startsWith('local/')) ||
+      (draft.authorBasis?.reads ?? []).some(read=>read.kind!=='intent' || read.eventId!==journey.intentEventId) ||
+      (e.changes ?? []).some(change=>change.node===first.id && change.option===index) ||
+      e.playContract?.settlements?.some(settlement=>settlement.by.nodeId===first.id && settlement.by.choiceIndex===index) ||
+      e.playContract?.promises?.some(p=>p.defer?.finalEffect.kind==='open' || p.payoffRefs.some(ref=>ref.expectedEffect.kind==='open')) ||
+      draft.experiencePlan?.routes?.some(route=>route.payoff.effect==='open')) return;
+  return {nodeId:first.id,choiceIndex:index};
+}
+
 export function episodePrompt(request, feedback) {
   const a = request.activity;
   const preference=request.authorConfig?.preference;
@@ -38,6 +62,8 @@ export function episodePrompt(request, feedback) {
     '你为《无名旅人拒绝终章》正在游玩的存档写一件此刻会发生的事。按玩家真正做过的事和可查的因果续写，用 basisIndex 选取真实线索。玩家的倾向只表明想怎么做。已有地方的事可在当地兑现，明确要去的新地点要能抵达。',
     request.journey?.kind==='opening' &&
       '新站要等断旗关打通才能进入。届时守卫洛安在断旗关（'+white.pass+'）。如果后续要问他，可以用人物目标 '+white.rowan+'；仅在剧情确实要求人物在特定地点时声明 entity-at 依赖。快照中的开局位置不能当作抵达时的位置。',
+    request.journey?.kind==='opening' &&
+      '首图用 episode.anchor="'+white.gate+'"、episode.route=null、site.open=true。site.open 只登记能往返的物理通道，玩家仍须真实解除断旗关的封锁才能通过。把首图的实质动作放在站内。关门处的出发选项只确认出发，可以暂不出发。首图入口无需交钱、交物或先去别处开路。',
     openingConcert(request) && !scope &&
       '这张首站可以很小：在关外摆一个能直接到达的台口。使用 episode、site.open=true、site.scenery="recipe/inn-courtyard-v1"、site.music="market-reel"，音乐台初态 playing。一位本地乐手加一个可亲自做完的旁听选择就能成一场戏。听完曲终可用 rest-stage；不想留下也能回去。依照玩家原话决定是否邀请他参与。用能跨状态成立的简短物件名称和说明，舞台开演或歇息由真实物件显示。',
     openingConcert(request) && scope &&
@@ -220,6 +246,8 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
   if(d.customScene && draftSite.props.filter(p=>p.kind==='wall-fragment').length>20)
     throw Error('自定义图有过多装饰墙段。请用场景组合或为玩法保留必要的墙。');
   const site=d.sceneKitPlan ? compileKitSite(draftSite,d.episode.moments,d.sceneKitPlan) : composeSite(draftSite,d.episode.moments);
+  const openingPassage=!mechanism && openingKitPassage({...d,authorBasis:_basis},request);
+  if (openingPassage) site.open=true;
   const compiled=compileAuthoredChoices({...d.episode,site:d.sceneKitPlan ? site : draftSite});
   for (const resident of [
     ...(d.episode.site?.people ?? []),
@@ -230,8 +258,11 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
   }
   const e = {...compiled,site};
   if(request.journey?.kind==='opening' || !request.journey && request.story?.origin===white.village) {
-    if(!site || e.anchor!==white.gate || e.route || !site.open)
-      throw Error('伊芙的首站需要一个由已开启的断旗关出发、能步行返回的地点。请以 seed/white/gate 为入口，site.open=true，route=null。');
+    if(!site || e.anchor!==white.gate || e.route || !site.open) {
+      if (d.sceneKitPlan) throw new EpisodeCheckError('首张组合图须从断旗关直接往返。请用 seed/white/gate、site.open=true、route=null，把代价和关卡选择留在站内。',
+        'opening_kit_passage',['episode','site','open']);
+      throw Error(legacyOpeningPassageFailure);
+    }
   }
   if(request.journey?.kind==='chapter') {
     if(e.route) throw Error('普通新章的 episode.route 必须填写 null。新地点会用 journey.anchorId 旁的通道往返。');
@@ -299,6 +330,7 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
   reviewEpisode(e,request,d.editorial);
   if (['reeds','terraces'].includes(request.story?.choice) && !site) throw Error('玩家选了去芦湾或梯田，请提供可进入的地点。');
   const play = describeEpisode({...d,episode:compiled},request.activity.world);
+  if(openingPassage) play.openingPassage={...openingPassage,path:'/episode/site/open',oldValue:false,value:true};
   if(delivery) play.delivery=delivery;
   if(d.sceneKitPlan) play.sceneKit={id:d.sceneKitPlan.kitId,variant:d.sceneKitPlan.variant,compiledProps:site.props.length,
     authoredProps:0,layoutBytes:Buffer.byteLength(JSON.stringify(d.sceneKitPlan))+Buffer.byteLength(JSON.stringify(draftSite))};
