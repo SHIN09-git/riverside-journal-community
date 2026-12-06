@@ -5,6 +5,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { draftSchema, proactiveDraft } from './destination.mjs';
 import { episodeShapeFor } from '../contracts/episode.ts';
+import {deliveryScope} from '../contracts/scene-authoring.ts';
 import { authorFactPredicates } from '../contracts/candidate.ts';
 import { episodePrompt,knownEpisodeFacts,openingConcert } from './episode-author.mjs';
 import {mechanicPrompt,mechanicShapeFor,requestsSluice,sluiceBrief} from './mechanic-author.mjs';
@@ -31,7 +32,7 @@ export const authors = new Authors(async (target,signal,config,{providerSessionI
 export function destinationPrompt(request, feedback) {
   if(request.activity?.world && requestsSluice(request)) return sluiceBrief(request,feedback);
   if (request.activity?.world) return [episodePrompt(request, feedback),
-    !openingConcert(request) && request.planningFacts?.capabilities.includes('interaction/v1') && mechanicPrompt].filter(Boolean).join('\n\n');
+    !request.deliveryScope && !openingConcert(request) && request.planningFacts?.capabilities.includes('interaction/v1') && mechanicPrompt].filter(Boolean).join('\n\n');
   const activity = request.activity;
   const prompt = [
     '你是中文像素 RPG《无名旅人拒绝终章》的关卡与经济规则作者。为这份已经在游玩的独立旅程创作一处可玩的新地点。只输出要求的 JSON。不要调用工具、读取文件、上网或执行命令。',
@@ -207,9 +208,11 @@ export async function generateDestination(dir,request,signal,feedback,progress =
 
 export function destinationSchema(request) {
   const activity = request.activity;
+  const sluice=requestsSluice(request);
+  const scope=!sluice && request.deliveryScope ? deliveryScope.parse(request.deliveryScope) : undefined;
   const sharedOperations=request.planningFacts?.capabilities.includes('site-fixtures/v2');
   const choiceActions=request.planningFacts?.capabilities.includes('choice-actions/v1');
-  const shape = activity?.world ? episodeShapeFor(activity.world,true,sharedOperations,knownEpisodeFacts(request),choiceActions) : activity ? proactiveDraft : draftSchema;
+  const shape = activity?.world ? episodeShapeFor(activity.world,true,sharedOperations,knownEpisodeFacts(request),choiceActions,scope) : activity ? proactiveDraft : draftSchema;
   if (activity?.world && request.planningFacts) {
     const ids = [...new Set([...activity.causalEvents.map(e=>e.eventId),...(request.causeEventIds ?? []).slice(-12),
       ...(request.relatedHistory ?? []).map(e=>e.id),...(request.recentPlay ?? []).map(p=>p.lastAction?.eventId).filter(Boolean)])];
@@ -221,8 +224,8 @@ export function destinationSchema(request) {
     });
     const basis={causes:z.array(z.enum(ids)).min(1).max(6),reads:z.array(z.union(predicates)).max(8)};
     return z.strictObject({proposal:z.union([
-      ...(requestsSluice(request)?[]:[z.strictObject({kind:z.literal('episode'),...basis,content:shape})]),
-      ...(request.planningFacts.capabilities.includes('interaction/v1')?[z.strictObject({kind:z.literal('mechanic'),
+      ...(sluice?[]:[z.strictObject({kind:z.literal('episode'),...basis,content:shape})]),
+      ...(!scope && request.planningFacts.capabilities.includes('interaction/v1')?[z.strictObject({kind:z.literal('mechanic'),
         ...basis,content:mechanicShapeFor(activity.world)})]:[]),
       z.strictObject({kind:z.enum(['capability_gap','asset_gap']),need:z.string().min(2).max(160)})
     ])});

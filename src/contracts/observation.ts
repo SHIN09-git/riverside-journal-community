@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {chapterGoal,upcomingPlan,upcomingPlanBinding,upcomingPlanIdentity,upcomingPlanSource} from './chapter';
 import { targetSchema } from './content';
 import { worldContext } from './episode';
 import { storyLeadSchema, supplyStatus } from './story';
@@ -26,6 +27,12 @@ export const playerEvent = z.discriminatedUnion('kind', [
     inputSource:z.enum(['suggested','free']).optional(),
     chapter:z.strictObject({rootEventId:id,anchorId:id,sourceRegion:id,kind:z.enum(['opening','chapter']),profile:z.enum(['standard','large']).optional()}).optional() }),
   event('chapter_transition',{rootEventId:id,state:z.enum(['completed','failed','abandoned','goal_declined']),goalIndex:count.max(1).optional()}),
+  event('upcoming_plan_selected',{...upcomingPlanIdentity.shape,words:chapterGoal,source:upcomingPlanSource,
+    anchorId:id,sourceRegion:id,profile:z.enum(['standard','large'])}),
+  event('upcoming_plan_cancelled',{...upcomingPlanIdentity.shape,selectedAtEventId:id}),
+  event('upcoming_plan_binding',{...upcomingPlanBinding.omit({bindingEventId:true}).shape,anchorId:id,sourceRegion:id,
+    words:chapterGoal,profile:z.enum(['standard','large'])}),
+  event('upcoming_plan_departure_requested',upcomingPlanBinding.shape),
   event('quest_transition', { questId: id, stage: z.enum(['accepted','found','completed','declined','failed']), outcome: id.optional() }),
   event('choice_committed', { opportunityId: id, nodeId: id, option: count, step:count.optional(), terminal:z.boolean().optional(),
     fixtureReceipt:fixtureReceipt.optional() }),
@@ -92,7 +99,8 @@ export const worldSummary = z.strictObject({
   world: worldContext, region: z.string().min(1).max(48), donated: count,
   quest: supplyStatus, known: z.array(id).max(8),
   leads: z.array(storyLeadSchema).max(12), position: z.strictObject({ x: count, y: count }), gameTick: count,
-  candidateFacts:candidateFacts.optional(), experiences:z.array(experienceRecord).max(40).optional(), resolvedHashes:z.array(contentDigest).optional()
+  candidateFacts:candidateFacts.optional(), experiences:z.array(experienceRecord).max(40).optional(), resolvedHashes:z.array(contentDigest).optional(),
+  upcomingPlan:upcomingPlan.optional()
 });
 const installedEpisode = z.strictObject({hash:contentDigest,name:id,anchor:id,novelty:gameplaySignature,lastAction:experienceRecord.optional()})
   .refine(p=>!p.lastAction || p.lastAction.contentHash===p.hash && p.lastAction.state!=='encountered');
@@ -106,6 +114,7 @@ const observationHeader = z.strictObject({
   events: z.array(z.unknown()).max(32), snapshotEventSeq: count, snapshotStateRevision: count,
   observedAt: z.number().int().positive(), playing: z.boolean(), clientId: z.uuid().optional(), retryId: z.uuid().optional(),
   requestedDestination: id.optional(),
+  requestedUpcomingPlan: id.optional(),
   playReadings:z.array(playReading).max(8).optional()
 });
 export const observationBodyLimit = 128 * 1024;
@@ -124,6 +133,7 @@ export const observationBatch = observationHeader.extend({
 }).refine(({target,ancestry=[],snapshotEventSeq,worldSummary})=>{
   const facts=worldSummary.candidateFacts;
   if(facts && (facts.target.worldId!==target.worldId || facts.target.branchId!==target.branchId)) return false;
+  if(worldSummary.upcomingPlan && worldSummary.upcomingPlan.branchId!==target.branchId) return false;
   const seen=new Set([target.branchId]);
   return ancestry.every(({branchId,throughEventSeq},i)=>{
     if(seen.has(branchId) || throughEventSeq>snapshotEventSeq || i>0 && throughEventSeq<ancestry[i-1].throughEventSeq) return false;

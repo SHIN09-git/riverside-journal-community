@@ -74,3 +74,108 @@ export function writingScope(world,trigger,timing) {
     estimateSource:estimatedMs?'设计参考，未经真人标定':null,slowerSampleMs:slowerSample,compact,
     ...(compact && {firstDelivery:'一处现成布局、一个主要人物、一项能亲手完成的活动，以及一个回访可见的结果。保留必要线索、对白和代价。'})};
 }
+import {randomUUID} from 'node:crypto';
+import {appendFile,mkdir,readFile} from 'node:fs/promises';
+import path from 'node:path';
+import {generationClock as clock} from './generation-budget.mjs';
+
+const timingFilename = 'stage-timing.jsonl';
+const processRunId = randomUUID();
+const batches = new Map();
+let spanNumber = 0;
+
+// Timing is buffered separately from the production journal. It never holds up a draft or an offer.
+function recordTiming(dir, row) {
+  let batch = batches.get(dir);
+  if (batch) { batch.push(row); return; }
+  batch = [row];
+  batches.set(dir,batch);
+  setImmediate(async()=>{
+    try {
+      await mkdir(dir,{recursive:true});
+      while (batch.length) {
+        const data = '\n'+batch.splice(0).map(record=>JSON.stringify(record)).join('\n')+'\n';
+        await appendFile(path.join(dir,timingFilename),data);
+      }
+    } catch (error) {
+      console.warn('阶段计时无法保存。',error.code ?? error.message);
+    } finally { batches.delete(dir); }
+  });
+}
+
+const active = new Set();
+let heartbeat, lastBeat;
+const beatMs = 50;
+function sampleEventLoop() {
+  const now = performance.now(), delay = Math.max(0,now-lastBeat-beatMs);
+  if (delay>10) for (const span of active) span.loopDelayMs = Math.max(span.loopDelayMs,delay);
+  lastBeat = now;
+}
+
+const millis = value => Math.round(value*1000)/1000;
+const timingIdentityFor = job => ({processRunId,jobId:job.id,requestId:job.production.requestId,
+  unitId:job.production.unitId,intentRevision:job.production.intentRevision,attemptId:job.attemptToken ?? job.attempts?.at(-1)?.token ?? null});
+
+export function beginStageTiming(job, dir, stage, details = {}) {
+  const tag = {...timingIdentityFor(job),spanId:++spanNumber,stage};
+  const started = {at:clock.now(),tick:clock.monotonic(),cpu:process.cpuUsage()};
+  const span = {loopDelayMs:0};
+  active.add(span);
+  if (!heartbeat) {
+    lastBeat = performance.now();
+    heartbeat = setInterval(sampleEventLoop,beatMs).unref();
+  }
+  recordTiming(dir,{...tag,type:'begin',at:started.at,details});
+  const elapsed = () => millis(Math.max(0,clock.monotonic()-started.tick));
+  return {
+    point(name,details = {}) {
+      recordTiming(dir,{...tag,type:'point',name,at:clock.now(),elapsedMs:elapsed(),details});
+    },
+    finish(outcome,details = {}) {
+      const at = clock.now(), durationMs = elapsed(), cpu = process.cpuUsage(started.cpu);
+      const loopDelayMs = millis(Math.max(span.loopDelayMs,performance.now()-lastBeat-beatMs));
+      const wallSkewMs = millis(at-started.at-durationMs);
+      active.delete(span);
+      if (!active.size) { clearInterval(heartbeat); heartbeat = undefined; }
+      recordTiming(dir,{...tag,type:'end',at,durationMs,outcome,details,wallSkewMs,loopDelayMs,
+        processCpuMs:{user:cpu.user/1000,system:cpu.system/1000},
+        anomalies:[...(Math.abs(wallSkewMs)>1000?['wall_clock_gap']:[]),...(loopDelayMs>1000?['possible_pause_or_event_loop_stall']:[])]});
+    }
+  };
+}
+
+export function recordTimingRestart(job,dir,previousStage) {
+  recordTiming(dir,{...timingIdentityFor(job),type:'restart',at:clock.now(),previousStage});
+}
+
+export async function readStageTimings(dir) {
+  const content = await readFile(path.join(dir,timingFilename),'utf8').catch(error=>{
+    if (error.code==='ENOENT') return null;
+    throw error;
+  });
+  if (content===null) return null;
+  const spans = new Map(), restarts = [], damagedRecords = [];
+  for (const [i,line] of content.split('\n').entries()) {
+    if (!line) continue;
+    let row;
+    try { row = JSON.parse(line); } catch { damagedRecords.push(i+1); continue; }
+    if (!row || typeof row!=='object') { damagedRecords.push(i+1); continue; }
+    const {type,spanId,processRunId,at,details,...identity} = row;
+    if (type==='restart') { restarts.push({processRunId,at,previousStage:row.previousStage}); continue; }
+    const key = processRunId+':'+spanId;
+    if (type==='begin') {
+      spans.set(key,{...identity,spanId,processRunId,startedAt:at,endedAt:null,durationMs:null,
+        outcome:'missing_end',details,points:[]});
+      continue;
+    }
+    const span = spans.get(key);
+    if (!span) { damagedRecords.push(i+1); continue; }
+    if (type==='point') span.points.push({name:row.name,at,elapsedMs:row.elapsedMs,details});
+    if (type==='end') Object.assign(span,{endedAt:at,durationMs:row.durationMs,outcome:row.outcome,endDetails:details,
+      wallSkewMs:row.wallSkewMs,loopDelayMs:row.loopDelayMs,processCpuMs:row.processCpuMs,anomalies:row.anomalies});
+  }
+  return {spans:[...spans.values()].map(span=>({...span,
+    interruptedByRestart:span.outcome==='missing_end' && restarts.some(restart=>restart.processRunId!==span.processRunId)})),
+    restarts,damagedRecords};
+}
+

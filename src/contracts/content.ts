@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {choiceActionContract,fixturePassable} from './site-fixtures';
-import {journeyMap} from './chapter';
+import {journeyMap,upcomingPlanBinding} from './chapter';
 import { candidateEnvelope, contentDigest, worldTarget } from './candidate';
 import { port } from './connections';
 import {checkBinding,mechanicBinding} from './interaction';
@@ -11,6 +11,7 @@ import { errandSchema, storyOrigin, type SceneStory } from './story.ts';
 import { checkEpisode, episodeSchema, fixtureTransitions, inArea, paintLand } from './episode.ts';
 import { ADVENTURE_PRESENTATION, characterBundle, grovePieces, LEGACY_PRESENTATION, presentationDependenciesSchema, presentationKey, resolvePresentation } from './assets';
 import {propKinds} from './scenery';
+import {deliveryScope,earlyLead} from './scene-authoring';
 import {
   NORTH_GATE,
   FERRY_DOCK,
@@ -51,6 +52,7 @@ const manifestFields = z.strictObject({
     .refine(values=>values[0]==='seed' && new Set(values).size===values.length),
   target: targetSchema,
   candidate: candidateEnvelope.optional(),
+  upcomingBinding:upcomingPlanBinding.optional(),
   attachment: z.strictObject({
     anchorId,
     entryRegionId: nameId,
@@ -182,6 +184,8 @@ const mapSchema = z.strictObject({
   episode: episodeSchema.optional(),
   episodeOrigin: storyOrigin.optional(),
   journey:journeyMap.optional(),
+  deliveryScope:deliveryScope.optional(),
+  earlyLead:earlyLead.extend({anchorId:nameId}).optional(),
   story: z
     .strictObject({
       origin: storyOrigin.optional(),
@@ -389,7 +393,21 @@ export function prepareMap(descriptor: Descriptor, files: PackFiles) {
     checkEpisode(data.episode);
     for (const actor of data.episode.site?.people ?? [])
       if (!places.some(p => p.id === m.packageId + '/' + actor.id)) throw Error('现场缺少事件引用的人物或物件。');
-  } else if (!ferry && m.attachment.anchorId !== NORTH_GATE) throw Error('普通地图的入口无效。');
+    const completed=data.episode.playContract?.chapterEnds?.some(end=>(end.state ?? 'completed')==='completed');
+    if(data.deliveryScope==='complete_scene' && (!completed || !data.earlyLead) ||
+       data.deliveryScope==='entry_fragment' && completed)
+      throw Error('地图的章节结果与交付范围不符。');
+    if(data.earlyLead) {
+      const {anchorId,after}=data.earlyLead;
+      const node=data.episode.moments.find(n=>n.id===after.nodeId),first=data.episode.moments[0];
+      const local=anchorId.startsWith(m.packageId+'/');
+      if(!data.deliveryScope || node?.on!=='choice' || !node.choices[after.choiceIndex]?.next ||
+         node!==first && !first.choices.some(c=>c.next===node.id) ||
+         local && !places.some(p=>p.id===anchorId && !['grain','herb'].includes(p.kind)))
+        throw Error('提前线索需要绑定早期的现场选择和已登记的出发点。');
+    }
+  } else if (data.deliveryScope || data.earlyLead || !ferry && m.attachment.anchorId !== NORTH_GATE)
+    throw Error('普通地图的入口或交付范围无效。');
   let story: SceneStory | undefined = data.story;
   // Older generated maps already have a guide and a landmark. Keep their original content hash.
   if (!data.episode && !story && /^river\/(letter|voyage)-/.test(m.packageId)) {
@@ -453,6 +471,8 @@ export function prepareMap(descriptor: Descriptor, files: PackFiles) {
     episode: data.episode,
     episodeOrigin: data.episodeOrigin,
     journey:data.journey,
+    ...(data.deliveryScope && {deliveryScope:data.deliveryScope}),
+    ...(data.earlyLead && {earlyLead:data.earlyLead}),
     ferrySpawn: ferry && !data.episode ? spawn : undefined,
     market: m.rule && { moduleId: m.rule.moduleId, merchantId: m.rule.merchantId },
     mechanic:m.mechanic,

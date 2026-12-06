@@ -6,7 +6,9 @@ import {worldTarget} from '../src/contracts/candidate.ts';
 import {isNewsInquiry} from '../src/contracts/observation.ts';
 import {white} from '../src/contracts/whitebriar.ts';
 import {runtimeDir} from '../src/server/local.mjs';
+import {readStageTimings} from '../src/server/generation-timing.mjs';
 import {groupRequestJobs} from './request-lineage.mjs';
+import {sceneRouteReadings,supplyReadings} from './quality-supply.mjs';
 
 const json=async file=>JSON.parse(await readFile(file,'utf8'));
 async function entries(dir) {
@@ -92,8 +94,24 @@ async function lastTarget(root) {
   return selected;
 }
 
+function clientReadyTiming(job,activation,arrival) {
+  const {times,clientTiming:samples = {}} = job, production=job.production;
+  const startedAt=times.received ?? null, endedAt=times.safeToActivate ?? null;
+  if (!production || !job.hash || [startedAt,endedAt,times.ready,activation?.recordedAt].every(at=>!at)) return;
+  const sameClock=samples.received?.clientTimingId && samples.received.clientTimingId===samples.safeToActivate?.clientTimingId;
+  const points=[['received',times.received],['ready',times.ready],['safeToActivate',times.safeToActivate]].flatMap(([name,at])=>
+    at==null?[]:[{name,at,source:'client_receipt',evidence:samples[name] ?? null}]);
+  if (activation) points.push({name:'activated',at:activation.recordedAt,source:'world_event',eventId:activation.eventId});
+  if (arrival) points.push({name:'entered',at:arrival.recordedAt,source:'world_event',eventId:arrival.eventId});
+  if (times.activationAcknowledged) points.push({name:'activationAcknowledged',at:times.activationAcknowledged,source:'server_receipt'});
+  return {stage:'client_ready',source:'client_and_world_receipts',requestId:production.requestId,unitId:production.unitId,
+    intentRevision:production.intentRevision,jobId:job.id,attemptId:job.attempts?.at(-1)?.token ?? null,
+    startedAt,endedAt,durationMs:sameClock?(samples.safeToActivate.monotonicSinceReceivedMs ?? null):null,
+    outcome:startedAt==null?'missing_start':endedAt==null?'missing_end':'complete',points};
+}
+
 // Publication, durable activation, hearing about a place, and acting at it can occur minutes apart.
-function jobReport(job,events,byId,checkpoint) {
+function jobReport(job,events,byId,checkpoint,serverTiming) {
   const candidate=job.candidate,t=job.times,hash=job.hash;
   const p=job.production;
   const causeIds=causeIdsFor(job);
@@ -138,10 +156,14 @@ function jobReport(job,events,byId,checkpoint) {
     planStarted:t.submitted,authorStarted:firstAttemptTime('turnStarted'),firstDelta:firstAttemptTime('firstDelta'),
     firstArtifact:t.firstArtifact ?? null,
     draftComplete:t.generated ?? null,validated:t.validated ?? null,offered:t.published ?? null,
-    clientReady:t.ready ?? null,activated:activated?.recordedAt ?? null,activationAcknowledged:t.activationAcknowledged ?? null,
+    clientReceived:t.received ?? null,clientReady:t.ready ?? null,safeToActivate:t.safeToActivate ?? null,
+    activated:activated?.recordedAt ?? null,activationAcknowledged:t.activationAcknowledged ?? null,
     firstDemand:t.demand ?? null,actuallyPlayable:t.actuallyPlayable ?? null,
     heard:heard?.recordedAt ?? null,encountered:firsthand?.recordedAt ?? null,outcomeCommitted:outcomes[0]?.recordedAt ?? null
   };
+  const clientTiming=clientReadyTiming(job,activated,arrival);
+  const timing=serverTiming && clientTiming ? {...serverTiming,spans:[...serverTiming.spans,clientTiming]} :
+    serverTiming ?? (clientTiming?{spans:[clientTiming],restarts:[],damagedRecords:[]}:null);
   const report={jobId:job.id,candidateId:candidate?.candidateId ?? null,target:job.request.target,
     requestId:p?.requestId ?? null,unitId:p?.unitId ?? null,previousJobId:job.previousJobId ?? job.request.retryOfJobId ?? null,
     intentRevision:p?.intentRevision ?? null,
@@ -163,7 +185,7 @@ function jobReport(job,events,byId,checkpoint) {
     deadline:{kind:job.budgetKind ?? null,budgetMs:job.budgetMs ?? null,at:job.deadlineAt ?? null,timedOut:t.timedOut ?? null},
     payload:candidate?.payload.kind ?? null,protocol:candidate?.payload.handler ?? candidate?.requiredCapabilities ?? null,
     hash:hash ?? null,causes:causeIds.map(id=>stamp(eventFor(id)) ?? {id,at:null,acceptedAt:null}),planEvent:stamp(planEvent),trigger:stamp(trigger),
-    times,actionToReadyMs:times.clientReady!==null && times.actionCommitted!==null?Math.max(0,times.clientReady-times.actionCommitted):null,
+    times,timing,actionToReadyMs:times.clientReady!==null && times.actionCommitted!==null?Math.max(0,times.clientReady-times.actionCommitted):null,
     regionId:region ?? null,activation:stamp(activated),
     firsthand:stamp(firsthand),arrival:stamp(arrival),firstAction:stamp(firstAction),outcomes:outcomes.map(stamp),choices,fixtureActions,
     attempts:(job.attempts ?? []).map(a=>({number:a.number,attemptId:a.token ?? null,kind:a.kind ?? null,
@@ -171,7 +193,8 @@ function jobReport(job,events,byId,checkpoint) {
       session:a.sessionId ?? null,turn:a.sessionTurn ?? null,
       reuse:a.sessionTurn==null?null:a.sessionTurn>1,submitted:a.turnSubmitted ?? null,started:a.turnStarted ?? null,
       firstDelta:a.firstDelta ?? null,completed:a.turnCompleted ?? null,generated:a.generated ?? null,validated:a.validated ?? null,
-      artifactHash:a.artifact?.sha256 ?? null,patchHash:a.patch?.sha256 ?? null,validationHash:a.validation?.sha256 ?? null,
+      artifactHash:a.artifact?.sha256 ?? null,parentArtifactHash:a.artifact?.parentArtifactHash ?? a.parentArtifactHash ?? null,
+      patchHash:a.patch?.sha256 ?? null,validationHash:a.validation?.sha256 ?? null,basisRepair:a.basisRepair ?? null,
       error:a.error ?? null,usage:a.usage ?? null,storyReview:a.storyReview ?? null}))};
   return {...report,caseEvents:caseEventsForJob(report,events)};
 }
@@ -225,7 +248,7 @@ export function newsInquiries(events,jobs) {
   });
 }
 
-export async function readPlayReport(root=runtimeDir,requested) {
+export async function readPlayReport(root=runtimeDir,requested,observation) {
   const target=requested?worldTarget.parse(requested):await lastTarget(root);
   const branch=path.join(root,'observations',target.worldId,target.branchId);
   const latest=await json(path.join(branch,'latest.json')),files=await entries(branch),pages=[];
@@ -253,7 +276,7 @@ export async function readPlayReport(root=runtimeDir,requested) {
   }
   const missing=new Set(states.flatMap(j=>[...causeIdsFor(j),j.request.triggerEventId,j.request.letterEventId]).filter(id=>id && !byId.has(id)));
   const checkpoint=await checkpointCauses(branch,target,missing);
-  const jobs=states.map(job=>jobReport(job,events,byId,checkpoint));
+  const jobs=await Promise.all(states.map(async job=>jobReport(job,events,byId,checkpoint,await readStageTimings(path.join(dir,job.id)))));
   jobs.sort((a,b)=>a.times.planStarted-b.times.planStarted);
   const calls=[],usageDir=path.join(root,'author-usage',target.worldId,target.branchId);
   for(const file of await entries(usageDir)) if(file.name.endsWith('.json')) {
@@ -279,6 +302,8 @@ export async function readPlayReport(root=runtimeDir,requested) {
     ? calls.reduce((total,c)=>total+c.usage[field],0) : null;
   return {target,build:latest.buildId,acceptedEvents:events.length,snapshotAt:latest.observedAt,gameTick:latest.worldSummary.gameTick,
     play:{first:stamp(play[0]),last:stamp(play.at(-1)),screenTime,actionsByKind:Object.fromEntries([...new Set(play.map(e=>e.kind))].map(k=>[k,play.filter(e=>e.kind===k).length]))},
+    supply:supplyReadings({target,states,jobs,calls,events,handoffs,observation}),
+    sceneRoutes:sceneRouteReadings({target,states,jobs,results:chapterResults,observation}),
     jobs,inquiries,handoffs,requests,journeyIntents,chapterResults,cost:{calls:calls.length,
       unreported:calls.filter(c=>c.usage?.input_tokens==null || c.usage?.output_tokens==null).length,
       inputTokens:totalTokens('input_tokens'),outputTokens:totalTokens('output_tokens'),records:calls}};
@@ -368,9 +393,9 @@ export function requestReadings(jobs,handoffs) {
 
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   try {
-    const {values}=parseArgs({options:{runtime:{type:'string'},save:{type:'string'}}});
+    const {values}=parseArgs({options:{runtime:{type:'string'},save:{type:'string'},observations:{type:'string'}}});
     const save=values.save && await json(values.save);
     const target=save?{worldId:save.worldId,branchId:save.branchId}:undefined;
-    console.log(JSON.stringify(await readPlayReport(values.runtime ?? runtimeDir,target),null,2));
+    console.log(JSON.stringify(await readPlayReport(values.runtime ?? runtimeDir,target,values.observations && await json(values.observations)),null,2));
   } catch(error) {console.error(error.message);process.exitCode=1;}
 }

@@ -7,6 +7,7 @@ import {readingRecord,restoreReadings} from './readings';
 import {seedEncounters} from './encounters';
 import {isMechanicIntroduction} from './episodes';
 import type {ExperienceRecord} from '../contracts/candidate';
+import {upcomingIntentActor} from '../contracts/chapter';
 
 const id=z.string().min(1).max(200), count=z.number().int().nonnegative();
 export const versionFields={
@@ -99,6 +100,20 @@ export function forkWorld(backup:World,branchId=crypto.randomUUID()):World {
   next.ancestry.push({branchId:backup.branchId,throughEventSeq:backup.eventSeq,
     packages:backup.activePackages.filter(ref=>ref.target.branchId===backup.branchId).map(ref=>ref.contentHash)});
   next.branchId=branchId;
+  const plan=next.upcomingPlan;
+  if(plan && (plan.status==='queued' || plan.status==='binding')) {
+    plan.branchId=branchId;
+    plan.status='queued';
+    delete plan.bindingEventId;
+    delete plan.parentResultEventId;
+    delete plan.bindingAnchorId;
+    delete plan.bindingSourceRegion;
+    delete plan.departureEventId;
+    (next.intentEvents ??= {})[upcomingIntentActor]=plan.selectedAtEventId;
+  } else {
+    delete next.upcomingPlan;
+    delete next.intentEvents?.[upcomingIntentActor];
+  }
   next.stateRevision++;
   return next;
 }

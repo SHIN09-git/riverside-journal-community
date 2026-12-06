@@ -20,7 +20,7 @@ function changedFacts(before: World, after: World) {
       for (const k of new Set([...Object.keys(left), ...Object.keys(right)])) compare(prefix + '.' + k, left[k], right[k]);
     } else keys.push(prefix);
   }
-  for (const k of ['player','facts','quest','entities','encounters','whitebriar','abilities','elderLead','intentEvents','ferryErrand','errands','decisions','visitors','activePackages','moduleStates','mechanisms','gameTick','waterDay','edits','pinnedGoal','firstPassages','promiseLedger','chapters'] as const)
+  for (const k of ['player','facts','quest','entities','encounters','whitebriar','abilities','elderLead','intentEvents','ferryErrand','errands','decisions','visitors','activePackages','moduleStates','mechanisms','gameTick','waterDay','edits','pinnedGoal','firstPassages','promiseLedger','chapters','upcomingPlan'] as const)
     compare(k, before[k], after[k]);
   return keys;
 }

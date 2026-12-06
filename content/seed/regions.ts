@@ -89,6 +89,8 @@ export type Region = {
   episode?: Episode;
   episodeOrigin?: string;
   journey?: import('../../src/contracts/chapter').JourneyMap;
+  deliveryScope?: import('../../src/contracts/scene-authoring').DeliveryScope;
+  earlyLead?: import('../../src/contracts/scene-authoring').EarlyLead;
   episodeSpawn?: Point;
   terrainRevision?: number;
   surfaceKey?: string;

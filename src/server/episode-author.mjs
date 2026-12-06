@@ -10,7 +10,9 @@ import {openingRoutes} from '../world/opening-interview.ts';
 import {settlementProblem} from '../contracts/play-contract.ts';
 
 import { describeEpisode } from './gameplay.mjs';
-import { composeSite } from './site-scenery.mjs';
+import { authorKitChoices, compileKitSite, composeSite } from './site-scenery.mjs';
+import { checkExperiencePlan } from './experience-plan.mjs';
+import { experienceTarget } from '../contracts/scene-authoring.ts';
 import { bindPresentation, characterBundles, encounterAssets, presentationChoices, propAssetId } from '../contracts/assets.ts';
 export { describeEpisode };
 
@@ -23,6 +25,7 @@ export function openingConcert(request) {
 export function episodePrompt(request, feedback) {
   const a = request.activity;
   const preference=request.authorConfig?.preference;
+  const scope=request.deliveryScope;
   const capabilities=request.planningFacts?.capabilities ?? [];
   const recent=(request.recentPlay ?? []).filter(p=>p.lastAction?.state==='resolved' || p.lastAction?.state==='engaged').slice(-2);
   const mostlyReading=recent.length===2 && recent.every(p=>{
@@ -33,15 +36,19 @@ export function episodePrompt(request, feedback) {
     '你为《无名旅人拒绝终章》正在游玩的存档写一件此刻会发生的事。按玩家真正做过的事和可查的因果续写，用 basisIndex 选取真实线索。玩家的倾向只表明想怎么做。已有地方的事可在当地兑现，明确要去的新地点要能抵达。',
     request.journey?.kind==='opening' &&
       '新站要等断旗关打通才能进入。届时守卫洛安在断旗关（'+white.pass+'）。如果后续要问他，可以用人物目标 '+white.rowan+'；仅在剧情确实要求人物在特定地点时声明 entity-at 依赖。快照中的开局位置不能当作抵达时的位置。',
-    openingConcert(request) &&
+    openingConcert(request) && !scope &&
       '这张首站可以很小：在关外摆一个能直接到达的台口。使用 episode、site.open=true、site.scenery="recipe/inn-courtyard-v1"、site.music="market-reel"，音乐台初态 playing。一位本地乐手加一个可亲自做完的旁听选择就能成一场戏。听完曲终可用 rest-stage；不想留下也能回去。依照玩家原话决定是否邀请他参与。用能跨状态成立的简短物件名称和说明，舞台开演或歇息由真实物件显示。',
-    !feedback && preference==='fast' &&
+    openingConcert(request) && scope &&
+      '首站用旅店庭院组合，site.open=true。台口安排本地乐手和初态为 playing 的 music-stage，宿主加入 market-reel。给来旁听的玩家一条按曲目与台上、台下真实动作展开的路线，可选择继续听或自由离开，参与演出须符合玩家原意。',
+    !feedback && preference==='fast' && !scope &&
       '旅人选了尽快可玩。先交一处可抵达的现场和一件能结算的事，多用已有场景、角色和动作。按玩家所求做，较大的目标先给一个能兑现的步骤。',
+    !feedback && preference==='fast' && scope &&
+      '旅人选了尽快可玩。选现成构图和共享操作，把写作集中在玩家所求的事情和可兑现的活动。',
     !feedback && preference==='careful' &&
       '旅人选了精心设计。让玩家凭人物的处境和现场线索作决定，并能回访结果。后续按旧决定改变机会、代价或人物所做的事。',
     JSON.stringify({ story: request.story, trigger:a.trigger, clues: a.clues, recent: a.evidence, committedEvents: a.causalEvents,
       world: a.world, previous: request.previous,
-      writingScope:request.writingScope,
+      writingScope:request.writingScope,deliveryScope:scope,
       recentPlay: request.recentPlay?.map(({name,anchor,novelty,lastAction}) => ({name,anchor,novelty,lastAction})), playerExperiences:request.experiences,
       relatedHistory:request.relatedHistory, publicOpportunities:request.publicOpportunities,
       storylinePlay:request.storylinePlay, continuationBudget:request.continuationBudget,journey:request.journey,
@@ -58,9 +65,18 @@ export function episodePrompt(request, feedback) {
       '从原地区可做的动作开始，用其中一个动作的选项 open=true 打开通道并留下 next。让玩家之后亲自从起点的通道进入新地图。沿用已有道路、物品和未完的约定。',
     request.journey &&
       '同章查线索、问人、走路要接着解决同一件事。到确有结果时再结章。留下未决问题或新机会时，让结尾给出可从已知人物或地标开始的不同做法，由玩家决定要不要继续。',
-    request.writingScope?.compact && '本轮游玩余量较短。多用已有场景和熟人，先完成一件有独立结果的事。已接下的承诺优先，玩家明确要去新地点就交付可进入的小场景。',
+    request.writingScope?.compact && (scope?'本轮可用写作余量较短。优先复用场景组合和现有机制，先满足这次交付的范围。':
+      '本轮游玩余量较短。多用已有场景和熟人，先完成一件有独立结果的事。已接下的承诺优先，玩家明确要去新地点就交付可进入的小场景。'),
+    scope==='complete_scene' &&
+      '本次交付 complete_scene。围绕一个玩家能兑现的目标写完整活动。experiencePlan 逐条写所有成功路线。每条路线分 5 到 7 段，每段列实际的 nodeId、choiceIndex、动作、新信息、可见变化和估计秒数。普通首玩每条路线的设计预算为 '+experienceTarget.min+' 到 '+experienceTarget.max+' 秒。互斥分支独立计算。生成等待、空走路、重复对话、挂机和强制计时不计入。估计属于设计预算，留给实玩验证。保留自愿离开的选项。成功结尾写进 chapterEnds，payoff 绑定实际生效的动作或世界变化。',
+    scope==='entry_fragment' &&
+      '本次明确交付 entry_fragment。写出可亲自开始的现场步骤，在 experiencePlan 标明 firstAction 和 remainingWork。活动保持部分完成，chapterEnds 不登记成功。',
+    scope && '下一站用 earlyLead 写一个自然且无剧透的建议。after 绑定前两项中会让当前活动继续的现场选项，anchorId 填已在场的出发点，label 写给玩家看的短题，words 写玩家确认后的目的。继续当前活动无需选下一站。后继方向保持独立，不假设这里的结果。',
     '用熟人的原身份。新角色从 people 选固定站位的外观。featuredPeople 只给同一位已有主角使用。新地图出生在 (floor(width/2), height-3)，回程在同列的南边界。',
-    '游戏按 site.scenery 布置场景。填 recipes 中的组合 ID 或 null。样式、位置和事件各用已有栏位，人物和互动道具由你在 site.people 里放好。素材目录中的 props 按种类、素材、变体排列，recipes 含用途、配色、交互、声景和布置使用的景物。' + JSON.stringify(presentationChoices()),
+    scope ? '同一次写作选 sceneKitPlan 并写人物、线索、动作和结果。选组合时 site 只写 open、passage、people、encounters。给每位人物、告示、物件或遭遇填槽位 slot 和自己的短 id，后续事件通过 local/短id 引用。fixture 槽填写对应物件 kind，land 只能用所选构图登记的矩形。宿主负责地形、装饰坐标、图集版本和声景。'+
+      '需要移动某个可调整的站位时填 overrides=[{slot,position:"alternate"}]。简例：sceneKitPlan={kitId:"kit/roadside-station/v1",variant:"oak-crossroads",overrides:[]}，site.people 可用 {slot:"reception",id:"keeper",name:"守驿人唐茵",role:"resident",text:"想歇脚，就沿土路走到石屋。",persona:null,fixture:null}。'+
+      '最近场景的构图、动作与结果可参考 recent。让本场的行动和结果有实际变化。新地点确实需要其他地形、现有道路或不同活动时，使用旧 site 完整格式，并填 customScene 的 reason 和具体 explanation。自定义可沿用 recipes，无需逐段写装饰围墙。能力或资源缺口可直接说明。'+JSON.stringify(authorKitChoices(request)) :
+      '游戏按 site.scenery 布置场景。填 recipes 中的组合 ID 或 null。样式、位置和事件各用已有栏位，人物和互动道具由你在 site.people 里放好。素材目录中的 props 按种类、素材、变体排列，recipes 含用途、配色、交互、声景和布置使用的景物。' + JSON.stringify(presentationChoices()),
     '门闩打开后可通行。music-stage 控制现场演奏，场地用 market-reel 播放已有曲子。让乐手、听众和可见动作表现出这是场演出。',
     capabilities.includes(choiceActionContract) &&
       'episode.choiceContract 填 "choice-actions/v1"。每个现场 choice 选项必填 action.kind。decision 对应真实的取舍或处理，observe 查实际线索，express 表达偏好并得到人物回应，continue 继续交谈。观察、表达和继续可以不改物资或地图，也不能用来结算救人、奖励、交付或承诺。自动触发的选项不填 action。',
@@ -194,7 +210,15 @@ function chapterOpensFromSource(episode,world,sourceRegion) {
 export async function writeEpisode(dir, raw, request, packageId, mechanism) {
   const {authorBasis: _basis,...content} = raw;
   assertChoiceActionBindings(content.episode ?? {});
-  const d = episodeDraft.parse(content), compiled=compileAuthoredChoices(d.episode);
+  const d = episodeDraft.parse(content), draftSite=d.episode.site;
+  const scope=mechanism?undefined:request.deliveryScope;
+  const manualLayout=draftSite && 'width' in draftSite;
+  if(d.customScene && (!manualLayout || d.sceneKitPlan) || scope && manualLayout && !d.customScene)
+    throw Error('手写新图时须用 customScene 说明为何需要自定义布置。');
+  if(d.customScene && draftSite.props.filter(p=>p.kind==='wall-fragment').length>10)
+    throw Error('自定义图有过多装饰墙段。请用场景组合或为玩法保留必要的墙。');
+  const site=d.sceneKitPlan ? compileKitSite(draftSite,d.episode.moments,d.sceneKitPlan) : composeSite(draftSite,d.episode.moments);
+  const compiled=compileAuthoredChoices({...d.episode,site:d.sceneKitPlan ? site : draftSite});
   for (const resident of [
     ...(d.episode.site?.people ?? []),
     ...compiled.moments.flatMap(moment=>moment.choices.flatMap(choice=>choice.visitor ? [choice.visitor] : [])),
@@ -202,7 +226,6 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
     if (resident.persona && !localAppearanceId.safeParse(resident.persona.appearanceId).success)
       throw Error('当地人物 '+resident.id+' 的外观请从 people 目录中选择。伊芙、洛安和玛菈沿用固定身份。');
   }
-  const site = composeSite(d.episode.site,compiled.moments);
   const e = {...compiled,site};
   if(request.journey?.kind==='opening' || !request.journey && request.story?.origin===white.village) {
     if(!site || e.anchor!==white.gate || e.route || !site.open)
@@ -265,6 +288,7 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
     goal.anchorId=goal.anchorId.replace(/^local\//,'');
   compileFixtureActions(e);
   checkEpisode(e, request.activity.world.places, request.activity.world.areas,undefined,request.activity.world.work,request.activity.world);
+  const delivery = checkExperiencePlan(e,d.experiencePlan,scope,request.activity.world);
   const opening = request.journey?.kind==='opening' || !request.journey && request.story?.origin===white.village;
   if (site && !mechanism && (opening || request.journey?.kind==='chapter') &&
     !e.moments.some(n=>n.on==='choice' && site.people.some(p=>p.id===n.at)))
@@ -273,6 +297,9 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
   reviewEpisode(e,request,d.editorial);
   if (['reeds','terraces'].includes(request.story?.choice) && !site) throw Error('玩家选了去芦湾或梯田，请提供可进入的地点。');
   const play = describeEpisode({...d,episode:compiled},request.activity.world);
+  if(delivery) play.delivery=delivery;
+  if(d.sceneKitPlan) play.sceneKit={id:d.sceneKitPlan.kitId,variant:d.sceneKitPlan.variant,compiledProps:site.props.length,
+    authoredProps:0,layoutBytes:Buffer.byteLength(JSON.stringify(d.sceneKitPlan))+Buffer.byteLength(JSON.stringify(draftSite))};
   if(mechanism) {play.novelty=mechanism;play.pattern=mechanism.structure;}
   const repeated = [...(request.recentPlay ?? []).slice(-5),...(request.storylinePlay ?? []),...(request.publicOpportunities ?? [])].find(other =>
     other.pattern===play.pattern || !mechanism && other.novelty?.experience?.core===play.novelty.experience.core);
@@ -283,6 +310,9 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
   const terrain = Array(height).fill((site?.ground ?? 'g').repeat(width));
   for (const p of site?.patches ?? []) paintLand(terrain, p);
   const regionId = packageId + '/scene', exitId = packageId + '/return';
+  const lead=d.experiencePlan?.earlyLead;
+  const earlyLead=lead && {...lead,anchorId:site?.people.some(p=>p.id===lead.anchorId.replace(/^local\//,'')) ?
+    packageId+'/'+lead.anchorId.replace(/^local\//,'') : lead.anchorId};
   for(const prop of site?.props ?? []) prop.assetId ??= propAssetId(prop.kind,prop.variant);
   for(const encounter of site?.encounters ?? []) encounter.assetId ??= encounterAssets[encounter.behavior];
   for(const person of site?.people ?? []) if(person.persona)
@@ -296,7 +326,8 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
     width, height, terrain, blocked: Array(height).fill('0'.repeat(width)),
     spawn: { x: center, y: height - 3 }, exits: [{ id: exitId, x: center, y: height - 1, direction: 'down' }],
     props: site?.props ?? [], decorations: [], episode: e, episodeOrigin: request.story?.origin,
-    ...(request.journey && {journey:{rootEventId:request.journey.rootEventId,
+    ...(delivery && {deliveryScope:delivery.scope}),...(earlyLead && {earlyLead}),
+    ...(request.journey?.rootEventId && {journey:{rootEventId:request.journey.rootEventId,
       intentEventId:request.journey.intentEventId,depth:request.journey.depth}}),
     places: (site?.people ?? []).map(p => {
       const id=packageId+'/'+p.id,human=personRole(p.role);

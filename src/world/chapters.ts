@@ -1,5 +1,5 @@
 import type {RegionCatalog} from '../../content/seed/regions';
-import {chapterIntentActor,type JourneyChapter} from '../contracts/chapter';
+import {chapterIntentActor,upcomingIdentity,upcomingIntentActor,type JourneyChapter} from '../contracts/chapter';
 import {episodeState} from '../contracts/episode';
 import {white} from '../contracts/whitebriar';
 import {eventIdAt,appendEvent} from './events';
@@ -51,6 +51,23 @@ export function chapterStartPlace(s:World,catalog:RegionCatalog,words:string,anc
   const suggestion=[...(s.chapters ?? [])].reverse().flatMap(chapter=>chapter.result?.nextGoals ?? [])
     .find(goal=>normalizeChapterGoal(goal.words)===normalized && chapterPlace(s,catalog,goal.anchorId));
   return chapterPlace(s,catalog,suggestion?.anchorId);
+}
+
+export function openUpcomingBinding(s:World,catalog:RegionCatalog,events?:PlayerEventV2[]) {
+  const plan=s.upcomingPlan,chapter=currentChapter(s);
+  if(plan?.status!=='queued' || plan.branchId!==s.branchId || !chapter?.result || !s.whitebriar?.victory ||
+    chapter.rootEventId!==plan.parentChapterRoot || chapter.intentEventId!==plan.parentIntentEventId) return;
+  const spot=chapterPlace(s,catalog,plan.anchorId) ?? chapterPlace(s,catalog);
+  if(!spot) return;
+  const before=structuredClone(s), bindingEventId=eventIdAt(s,s.eventSeq+1), parentResultEventId=chapter.result.eventId;
+  Object.assign(plan,{status:'binding',bindingEventId,parentResultEventId,
+    bindingAnchorId:spot.place.id,bindingSourceRegion:spot.region.id});
+  (s.intentEvents ??= {})[upcomingIntentActor]=bindingEventId;
+  appendEvent(before,s,'quest','行纪开始衔接下一段旅程。',{
+    kind:'upcoming_plan_binding',targetIds:[spot.place.id],causeEventIds:[plan.selectedAtEventId,parentResultEventId],
+    payload:{...upcomingIdentity(plan),selectedAtEventId:plan.selectedAtEventId,parentResultEventId,
+      anchorId:spot.place.id,sourceRegion:spot.region.id,words:plan.words,profile:plan.profile}
+  },'system',events);
 }
 
 export function settleChapter(s:World,catalog:RegionCatalog,events?:PlayerEventV2[]) {

@@ -135,7 +135,7 @@ export function observedCauses(branch, eventIds) {
     const event = eventFor(branch,id);
     if (!event) continue;
     causes.push(id);
-    if (['world_reacted','shipment_arrived','clues_compared','clue_found','timber_moved','region_entered','supplies_exchanged','goods_traded','provisions_made','mechanism_crossed','chapter_transition'].includes(event.kind)) pendingCauses.push(...event.causeEventIds);
+    if (['world_reacted','shipment_arrived','clues_compared','clue_found','timber_moved','region_entered','supplies_exchanged','goods_traded','provisions_made','mechanism_crossed','chapter_transition','upcoming_plan_binding','upcoming_plan_selected'].includes(event.kind)) pendingCauses.push(...event.causeEventIds);
   }
   return causes;
 }
@@ -160,7 +160,8 @@ export async function bindCandidate(dir, job, branch, play) {
     ...(ep?.playContract?.settlements ?? []).map(p=>p.acceptedEventId),...(play?.editorial?.sourceEventIds ?? [])];
   for(const id of contractRefs) if(!eventFor(branch,id)) throw Error('剧情契约引用了本分支不可见的事实 '+id+'。');
   const roots = [basis.eventId, ...basis.causeEventIds, ...(job.authorBasis?.causes ?? []),...contractRefs];
-  if (req.story?.choice && facts.intents[speaker]) roots.push(facts.intents[speaker]);
+  if (req.upcomingBinding) roots.unshift(req.upcomingBinding.bindingEventId,req.upcomingBinding.parentResultEventId,req.upcomingBinding.selectedAtEventId);
+  if (!req.upcoming && req.story?.choice && facts.intents[speaker]) roots.push(facts.intents[speaker]);
   const causes = observedCauses(branch,roots);
   const refs = new Set([m.attachment.anchorId]), followupRefs = new Set(), regions = new Set();
   const roadHashes=new Set();
@@ -262,7 +263,7 @@ export async function bindCandidate(dir, job, branch, play) {
       authorVersion:'riverside-v03',promptVersion:'world-events-3',model:job.model,sourceHash:sha(source ?? mapBytes)}});
   const problem = candidateProblem(candidate,facts);
   if (problem) throw Error(problem);
-  await writeFile(manifestPath,JSON.stringify({...m,candidate}));
+  await writeFile(manifestPath,JSON.stringify({...m,candidate,...(req.upcomingBinding && {upcomingBinding:req.upcomingBinding})}));
   return candidate;
 }
 export function latestProblem(job, branch) {

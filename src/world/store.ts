@@ -36,8 +36,9 @@ import {freshWhite,white,whiteOpening,type WhiteAction} from '../contracts/white
 import {openingAnswerLimit,openingWords} from '../contracts/opening-interview';
 import {abilities,abilityState} from '../contracts/abilities';
 import {rememberReading,rememberWhiteReading,restoreReadings,rememberOpeningLesson,type OpeningLesson,type ReadingRecord} from './readings';
-import {chapterGoal,chapterIntentActor,journeyChapter,type JourneyChapter} from '../contracts/chapter';
-import {chapterRegions,chapterStartPlace,currentChapter,normalizeChapterGoal,settleChapter} from './chapters';
+import {chapterGoal,chapterIntentActor,journeyChapter,upcomingIdentity,upcomingIntentActor,upcomingPlan,upcomingPlanSource,
+  type JourneyChapter,type UpcomingPlan} from '../contracts/chapter';
+import {chapterRegions,chapterStartPlace,currentChapter,normalizeChapterGoal,openUpcomingBinding,settleChapter} from './chapters';
 import {openingAction,soundAlarm,villageClear,whiteBattle,whiteStrike,whiteTurn,type WhiteResult} from './whitebriar';
 import {hasOpeningInterview,nextOpeningDraft} from './opening-interview';
 import {abilityTurn,applyPlayerDamage,availableAbility,canPracticeAbility,clearBrace,damageText,rowanTraining} from './abilities';
@@ -132,6 +133,7 @@ export const worldV1Schema = z.object({
   whitebriar:whiteOpening.optional(),
   abilities:abilityState.optional(),
   chapters:z.array(journeyChapter).optional(),
+  upcomingPlan:upcomingPlan.optional(),
   pinnedGoal:z.string().min(1).max(160).nullable().optional(),
   productionProfile:z.enum(['standard','large']).optional(),
   edits:worldEdits.optional(),
@@ -363,6 +365,7 @@ export class WorldStore {
       catalog = actionConsequences(this.state, next, catalog, kind, events, cause, proof,
         detail?.kind==='region_entered'?detail.payload.connectionId:undefined);
       if(next.eventSeq!==this.state.eventSeq) settleChapter(next,catalog,events);
+      openUpcomingBinding(next,catalog,events);
       if (change === 'move' && next.eventSeq !== seq) change = 'action';
     }
     if(mapWalk) {
@@ -697,7 +700,10 @@ export class WorldStore {
     if(!openingWords.safeParse(words).success) return fail('用 2 到 100 个字写下去处和打算。');
     const next=structuredClone(s),eventId=eventIdAt(next,next.eventSeq+1);
     const w=next.whitebriar!;
-    if(redirect) this.setGenerationControl(next,false,jobId);
+    if(redirect) {
+      this.setGenerationControl(next,false,jobId);
+      this.clearUpcomingBinding(next);
+    }
     else (w.interview ??= {version:1}).farewell=true;
     const draft=w.interview?.draft;
     const inputSource=redirect?'free':draft?.step==='review'?(draft.previous.step==='detail'?'suggested':'free'):undefined;
@@ -739,6 +745,62 @@ export class WorldStore {
     chapters.push(chapter);
     (next.intentEvents ??= {})[chapterIntentActor]=chapter.intentEventId;
   }
+  reserveUpcomingPlan(raw:string,anchorId?:string,source:UpcomingPlan['source']='explicit-player'):Result {
+    const s=this.state,chapter=currentChapter(s),previous=s.upcomingPlan;
+    if(!chapter || !s.whitebriar) return fail('先在行纪里定下当前旅程的目标。');
+    const parsed=chapterGoal.safeParse(raw);
+    if(!parsed.success || !upcomingPlanSource.safeParse(source).success) return fail('用 2 到 100 个字写下去处和打算。');
+    const words=parsed.data,normalized=normalizeChapterGoal(words);
+    if((s.chapters ?? [chapter]).some(old=>[old.goal,...(old.goalHistory ?? [])].some(goal=>normalizeChapterGoal(goal)===normalized)))
+      return fail('这个目标已经记在行纪里。可以写下另一个去处。');
+    const spot=chapterStartPlace(s,this.catalog,words,anchorId);
+    if(!spot) return fail('先找一个可以抵达的出发地点。');
+    const sameParent=previous?.parentChapterRoot===chapter.rootEventId && previous.parentIntentEventId===chapter.intentEventId;
+    if(sameParent && (previous.status==='queued' || previous.status==='binding') && previous.anchorId===spot.place.id &&
+      normalizeChapterGoal(previous.words)===normalized) return ok('这份打算已记在行纪里。');
+    const next=structuredClone(s),selectedAtEventId=eventIdAt(s,s.eventSeq+1);
+    const plan:UpcomingPlan={planId:sameParent?previous.planId:crypto.randomUUID(),branchId:s.branchId,
+      parentChapterRoot:chapter.rootEventId,parentIntentEventId:chapter.intentEventId,
+      selectedAtEventId,revision:sameParent?previous.revision+1:1,words,source,
+      anchorId:spot.place.id,sourceRegion:spot.region.id,status:'queued',profile:s.productionProfile ?? 'standard'};
+    next.upcomingPlan=plan;
+    (next.intentEvents ??= {})[upcomingIntentActor]=selectedAtEventId;
+    return this.record(next,'quest','你记下了下一站的打算。'+words,{kind:'upcoming_plan_selected',targetIds:[plan.anchorId],
+      causeEventIds:[chapter.intentEventId,...(sameParent?[previous.selectedAtEventId]:[])],
+      payload:{...upcomingIdentity(plan),words,source,anchorId:plan.anchorId,sourceRegion:plan.sourceRegion,profile:plan.profile}});
+  }
+  cancelUpcomingPlan():Result {
+    const s=this.state,plan=s.upcomingPlan;
+    if(!plan || plan.status==='promoted' || plan.status==='cancelled') return fail('行纪里没有正在准备的下一站。');
+    const next=structuredClone(s);
+    this.clearUpcomingBinding(next);
+    return this.record(next,'quest','你暂时收起了下一站的打算。',{kind:'upcoming_plan_cancelled',targetIds:[plan.anchorId],
+      causeEventIds:[plan.selectedAtEventId],payload:{...upcomingIdentity(next.upcomingPlan!),selectedAtEventId:plan.selectedAtEventId}});
+  }
+  private clearUpcomingBinding(next:World) {
+    const plan=next.upcomingPlan;
+    if(!plan || plan.status==='promoted' || plan.status==='cancelled') return;
+    plan.status='cancelled';
+    plan.revision++;
+    delete next.intentEvents?.[upcomingIntentActor];
+  }
+  restoreUpcomingBinding() {
+    const next=structuredClone(this.state);
+    openUpcomingBinding(next,this.catalog,this.events);
+    if(next.eventSeq!==this.state.eventSeq) this.commit(next,'setting');
+  }
+  requestUpcomingDeparture():Result {
+    const s=this.state,plan=s.upcomingPlan,chapter=currentChapter(s);
+    if(!plan || !chapter?.result || plan.status!=='binding' || chapter.result.eventId!==plan.parentResultEventId || !plan.bindingEventId)
+      return fail('这段旅程告一段落后，就可以准备出发。');
+    if(plan.departureEventId) return ok('行纪已经记下你想出发。');
+    const next=structuredClone(s);
+    next.upcomingPlan!.departureEventId=eventIdAt(s,s.eventSeq+1);
+    return this.record(next,'quest','你想从这里出发，去下一站。',{kind:'upcoming_plan_departure_requested',
+      targetIds:[plan.bindingAnchorId!],causeEventIds:[plan.bindingEventId],
+      payload:{...upcomingIdentity(plan),selectedAtEventId:plan.selectedAtEventId,
+        bindingEventId:plan.bindingEventId,parentResultEventId:chapter.result.eventId}});
+  }
   beginChapter(raw:string,goalIndex?:number,jobId?:string,rewrite=false):Result {
     const s=this.state,previous=currentChapter(s);
     if(!s.whitebriar?.victory || !previous || !rewrite && !previous.result)
@@ -756,6 +818,7 @@ export class WorldStore {
     const chapter={rootEventId:rewrite?previous.rootEventId:eventId,intentEventId:eventId,goal:parsed.data,
       kind:'chapter' as const,anchorId:spot.place.id,sourceRegion:spot.region.id,profile:s.productionProfile ?? 'standard'};
     this.setGenerationControl(next,false,jobId);
+    this.clearUpcomingBinding(next);
     this.saveChapter(next,chapter,rewrite);
     return this.record(next,'quest','你定下了新的旅程目标。'+parsed.data,
       {kind:'intent_expressed',targetIds:[spot.place.id],
@@ -1430,6 +1493,18 @@ export class WorldStore {
       return {phase:'stale',message:'这份内容依赖的旧地图尚未接入。'};
     const previousDecision = latest.offerDecisions?.[contentHash];
     if (previousDecision?.decision === 'declined') return { phase:'stale', message: previousDecision.reason };
+    const binding=m.upcomingBinding, plan=latest.upcomingPlan, parent=currentChapter(latest);
+    if(binding && (!plan || plan.status!=='binding' || plan.branchId!==latest.branchId ||
+      plan.planId!==binding.planId || plan.revision!==binding.revision || plan.selectedAtEventId!==binding.selectedAtEventId ||
+      plan.bindingEventId!==binding.bindingEventId || plan.parentResultEventId!==binding.parentResultEventId ||
+      parent?.rootEventId!==binding.parentChapterRoot || parent.intentEventId!==binding.parentIntentEventId ||
+      parent.result?.eventId!==binding.parentResultEventId || m.attachment.anchorId!==plan.bindingAnchorId ||
+      pack.region.journey?.rootEventId!==binding.bindingEventId || pack.region.journey.intentEventId!==binding.bindingEventId ||
+      !chapterStartPlace(latest,this.catalog,plan.words,plan.bindingAnchorId))) {
+      const message='这张地图对应的下一站打算已经变更。';
+      this.decideWithdrawal(offer ?? {packageId:m.packageId,version:m.version,target:m.target,contentHash},message);
+      return {phase:'stale',message};
+    }
     const control=latest.generationControl;
     if (m.candidate && control && (control.jobId ? m.candidate.jobId===control.jobId : m.candidate.basedOnEventSeq<=control.eventSeq)) {
       const message = '写这份地图时的生成任务已结束。';
@@ -1484,9 +1559,14 @@ export class WorldStore {
       target: m.target
     };
     const next = structuredClone(latest);
+    if(binding && plan) {
+      next.upcomingPlan!.status='promoted';
+      this.saveChapter(next,{rootEventId:binding.bindingEventId,intentEventId:binding.bindingEventId,
+        goal:plan.words,kind:'chapter',anchorId:plan.bindingAnchorId!,sourceRegion:plan.bindingSourceRegion!,profile:plan.profile},false);
+    }
     installEncounters(next.encounters,pack.region);
-    const identity=moduleIdentity(pack),binding=m.mechanic ?? m.rule;
-    if(binding && identity) next.moduleIdentities[binding.moduleId]=identity;
+    const identity=moduleIdentity(pack),module=m.mechanic ?? m.rule;
+    if(module && identity) next.moduleIdentities[module.moduleId]=identity;
     if(m.mechanic) (next.mechanisms ??= {})[m.mechanic.moduleId]=installMechanic(pack,next.gameTick ?? 0);
     if (m.rule) {
       const r = m.rule;

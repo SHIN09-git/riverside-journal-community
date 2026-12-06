@@ -21,9 +21,17 @@ const validatorVersion = hashJSON(validationFiles.map(name => digest(readFileSyn
 export function validationDependencies(request, shape, buildId) {
   return {schemaVersion: draftSchemaVersion, schemaHash: hashJSON(z.toJSONSchema(shape)), validatorVersion,
     assetsHash: hashJSON([Object.fromEntries(assetCatalog), Object.fromEntries(assetVersions)]),
-    factsHash: hashJSON({predicates:request.planPredicates, facts:request.planningFacts,
-      world:request.activity?.world, intent:request.intent ?? request.story ?? null,
-      journey:request.journey, clues:request.activity?.clues, buildId})};
+    factsHash: validationFactsHash(request,buildId)};
+}
+
+const validationFactsHash = (request,buildId) => hashJSON({predicates:request.planPredicates,facts:request.planningFacts,
+  world:request.activity?.world,intent:request.intent ?? request.story ?? null,
+  journey:request.journey,clues:request.activity?.clues,buildId});
+
+export function basisRepairIdentity({production:p,request:r,buildId},base) {
+  return {requestId:p.requestId,unitId:p.unitId,intentRevision:p.intentRevision,parentArtifactHash:base.sha256,
+    factsHash:validationFactsHash(r,buildId),cluesHash:hashJSON(r.activity.clues),
+    intentHash:hashJSON([r.target,r.intentRevision,r.intent,r.story,r.journey,r.planPredicates])};
 }
 
 export async function atomicGenerationJSON(file, value) {
@@ -64,7 +72,7 @@ export async function recoverGenerationEvents(dir) {
   return {sequence, damaged};
 }
 
-const artifactName = /^(?:attempt-[a-f0-9-]+\/)(?:draft-\d+\.json|merged-draft-\d+\.json|(?:partial|recovered)-[a-f0-9-]+\.txt|patch-[a-f0-9-]+\.json|validation-[a-f0-9-]+\.json)$/;
+const artifactName = /^(?:attempt-[a-f0-9-]+\/)(?:draft-\d+\.json|merged-draft-\d+\.json|prepared\.json|(?:partial|recovered)-[a-f0-9-]+\.txt|patch-[a-f0-9-]+\.json|validation-[a-f0-9-]+\.json)$/;
 
 export async function saveArtifact(dir, name, text, metadata) {
   if (!artifactName.test(name)) throw Error('草稿文件路径无效。');
@@ -115,6 +123,33 @@ function summarizeValue(value) {
 
 const draftRoot = raw => raw?.proposal ? ['proposal','content'] : [];
 const references = candidates => [...new Map(candidates.map(candidate=>[candidate.value,candidate])).values()].slice(0,24);
+const basisPath = raw => jsonPointer([...draftRoot(raw),'basisIndex']);
+
+export function activityBasisIssue(raw, request, visibleCauses) {
+  const clues = request.activity?.clues;
+  if (!clues || raw?.proposal && !['episode','mechanic'].includes(raw.proposal.kind)) return;
+  const content = lookup(raw,draftRoot(raw));
+  if (!content || !Object.hasOwn(content,'basisIndex')) return;
+  const oldValue = content.basisIndex;
+  if (Number.isInteger(oldValue) && oldValue>=0 && oldValue<=11 && clues[oldValue]) return;
+  const seen = new Set();
+  const candidateReferences = clues.flatMap((clue,value)=>{
+    const id = clue?.eventId;
+    if (value>11 || !id || seen.has(id) || !visibleCauses.has(id)) return [];
+    seen.add(id);
+    return [{value,source:'request.activity.clues',eventId:id,...(clue.text && {text:clue.text})}];
+  });
+  const options = candidateReferences.map(ref=>`${ref.value} (${ref.eventId})`).join('、');
+  return {code:'invalid_basis_index',pointer:basisPath(raw),oldValue,received:summarizeValue(oldValue),
+    message:options?'所选行动索引无效。只可从与原稿因果一致的行动中选择 '+options+'。':'所选行动索引无效。原稿没有可核对的候选行动。',
+    ...(candidateReferences.length && {repair:{operations:['replace'],valueType:'number',candidateReferences}})};
+}
+
+export function duplicateDestinationIssue(raw, name) {
+  return {code:'duplicate_destination_name',pointer:jsonPointer([...draftRoot(raw),'name']),oldValue:name,
+    message:'新地点「'+name+'」与已有地点同名。'};
+}
+
 function factEntry(keys,raw) {
   const path=keys.slice(draftRoot(raw).length);
   return /^\d+$/.test(String(path.at(-1))) && (
@@ -355,6 +390,10 @@ export function repairablePaths(errors, raw) {
     try { keys = pointerKeys(pointer); } catch { continue; }
     const terminal = keys.at(-1);
     const current = lookup(raw,keys);
+    if (pointer===basisPath(raw)) {
+      if (code==='invalid_basis_index' && repair?.candidateReferences?.length) result.add(pointer);
+      continue;
+    }
     if (keys.includes('next')) {
       if (repair && invalidLinks.has(pointer)) result.add(pointer);
       continue;
@@ -499,6 +538,9 @@ export function applyDraftPatch(base, raw, patch, allowedPaths, diagnostics = []
     const keys = pointerKeys(path);
     if (!permitted.has(path) || touched.has(path)) throw patchError(path,'修稿修改了允许范围以外的内容。');
     const issue = diagnostics.find(issue=>issue.pointer===path), scope=issue?.repair;
+    if (path===basisPath(raw) && (operations.length!==1 || op!=='replace' || issue?.code!=='invalid_basis_index' ||
+        !scope?.candidateReferences?.length || oldValue===undefined || canonical(oldValue)!==canonical(issue.oldValue)))
+      throw patchError(path,'只能单独替换已核对的无效行动索引。');
     if (keys.includes('chapterEnds')) {
       const candidates=chapterEndScope(raw,keys), selected=z.array(chapterEndLocation).min(1).max(4).safeParse(value);
       const index=Number(keys.at(-1)), end=lookup(raw,keys);

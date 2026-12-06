@@ -63,12 +63,8 @@ async function startGame() {
       },
       release: (hash) => { assets.release(hash);rules.release(hash);mechanisms.release(hash); },
       activated: pack=>{if(store.state.player.region!==pack.region.id) assets.releaseTerrain(pack.descriptor.contentHash);},
-      staged: (pack) => {
-        view.journey.staged(pack);
-        const origin = pack.region.episodeOrigin ?? pack.region.story?.origin;
-        if (origin || pack.descriptor.manifest.candidate)
-          view.director.markTiming(origin, 'ready', pack.descriptor.contentHash);
-      },
+      staged: pack=>view.journey.staged(pack),
+      timing: receipt=>view.director.markPackageTiming(receipt),
       canActivate: view.canActivate,
       safe: view.isSafe,
       safeForEpisode: view.isSafeForEpisode,

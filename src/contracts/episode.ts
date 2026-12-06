@@ -14,6 +14,7 @@ import {choiceActionContract,fixtureAction,fixtureActionKind,fixtureActionLabel,
   type FixtureAction,type FixtureTransition,type FixtureView} from './site-fixtures';
 import {authoredPlayContract,checkPlayContract,playContract,promiseRecord} from './play-contract';
 import {propKinds,siteRecipeIds,siteSoundscapes} from './scenery';
+import {completeScenePlan,customScene,entryFragmentPlan,experiencePlan,kitSlot,sceneKitPlan,type DeliveryScope} from './scene-authoring';
 
 const word = z.string().trim().min(1).max(100);
 const prose = z.string().trim().min(1).max(300);
@@ -76,15 +77,21 @@ export const episodeSchema = z.strictObject({
 });
 const scenery = z.enum(['courtyard','woodland','quay',...siteRecipeIds]).nullable();
 const authoredSite = site.omit({soundscape:true}).extend({scenery:scenery.optional()});
+const kitSite=z.strictObject({
+  open:site.shape.open,passage:site.shape.passage,
+  people:z.array(actor.omit({x:true,y:true}).extend({slot:kitSlot})).max(12),
+  encounters:z.array(siteEncounters.element.omit({x:true,y:true,assetId:true}).extend({slot:kitSlot})).max(4)
+});
 const authoredPlainChoice = plainChoice.extend({visitor:visitor.nullable()});
 const authoredFixtureChoice = authoredPlainChoice.omit({label:true,outcome:true,pay:true,gain:true,via:true})
   .extend({action:fixtureChoiceAction,flavor:prose.nullable()});
-const authoredEpisode = episodeSchema.extend({site:authoredSite.nullable(), moments: z.array(moment.extend({
+const authoredEpisode = episodeSchema.extend({site:z.union([authoredSite,kitSite,z.null()]), moments: z.array(moment.extend({
   choices: z.array(z.union([authoredPlainChoice,authoredPlainChoice.extend({action:conversationAction}),authoredFixtureChoice])).min(1).max(4)
 })).min(1).max(12) });
 export const episodeDraft = z.strictObject({
   name: word.max(24), english: word.max(45), arrival: narration, basisIndex: z.number().int().min(0).max(11),
-  possibility: word, episode: authoredEpisode, editorial:editorialNote.nullable().optional()
+  possibility: word, episode: authoredEpisode, editorial:editorialNote.nullable().optional(),
+  sceneKitPlan:sceneKitPlan.optional(),customScene:customScene.optional(),experiencePlan:experiencePlan.optional()
 });
 export const worldContext = z.strictObject({
   availableActivities:z.array(z.strictObject({id:z.string().max(240),title:z.string().max(240),action:z.string().max(2000)})).max(3).optional(),
@@ -129,7 +136,8 @@ export const worldContext = z.strictObject({
 });
 export type WorldContext = z.infer<typeof worldContext>;
 // Restrict externally generated references to the IDs the player can actually reach.
-export function episodeShapeFor(world: WorldContext, structuredOutput=false, sharedOperations=false, factIds?:string[], structuredChoices=false) {
+export function episodeShapeFor(world: WorldContext, structuredOutput=false, sharedOperations=false, factIds?:string[],
+  structuredChoices=false, scope?:DeliveryScope) {
   const anchors = z.enum(world.places.map(p => p.id));
   const knownPeople=world.places.filter(p=>personKind(p.kind)).map(p=>p.id);
   const localPerson=z.string().regex(/^local\/[a-z][a-z0-9-]{0,35}$/);
@@ -184,7 +192,7 @@ export function episodeShapeFor(world: WorldContext, structuredOutput=false, sha
   const fact=factIds?.length?z.enum(factIds):undefined;
   const authoredContract=fact?authoredPlayContract.extend({intentEventRefs:z.array(fact).max(6),factsUsed:z.array(fact).max(8)}):authoredPlayContract;
   const editorial=fact?editorialNote.extend({sourceEventIds:z.array(fact).min(1).max(4)}):editorialNote;
-  const contract=structuredOutput?(world.chapter?authoredContract:authoredContract.omit({chapterEnds:true})).nullable():
+  const contract=structuredOutput?((world.chapter || scope)?authoredContract:authoredContract.omit({chapterEnds:true})).nullable():
     playContract.nullable().optional();
   const encounterSlots=siteEncounters.element;
   const propSlots=site.shape.props.element;
@@ -197,8 +205,18 @@ export function episodeShapeFor(world: WorldContext, structuredOutput=false, sha
   const inOldWorld = authoredShape.extend({playContract:contract,site:z.null(),route,changes,anchor:anchors,
     moments:z.array(z.union([manual,arrival.extend({at:oldArea}),sleep,challenge.extend({at:oldArea}),landmark,withGoods.extend({at:oldArea}),...field,
       ...walking.map(node=>node.extend({at:oldArea}))])).min(1).max(12)});
-  return episodeDraft.extend({episode:z.union([withSite,inOldWorld]),
-    editorial:structuredOutput?editorial.nullable():editorial.nullable().optional()});
+  const draft=episodeDraft.omit({sceneKitPlan:true,customScene:true,experiencePlan:true})
+    .extend({editorial:structuredOutput?editorial.nullable():editorial.nullable().optional()});
+  if(!scope) return draft.extend({episode:z.union([withSite,inOldWorld])});
+  const scoped=draft.extend({experiencePlan:scope==='complete_scene'?completeScenePlan:entryFragmentPlan});
+  const withKit=withSite.extend({site:kitSite.extend({
+    people:z.array(kitSite.shape.people.element.extend({persona:profileSlot,fixture:fixtureSchema.nullable()})).max(12)
+  })});
+  return z.union([
+    scoped.extend({episode:withKit,sceneKitPlan}),
+    scoped.extend({episode:withSite,customScene}),
+    scoped.extend({episode:inOldWorld})
+  ]);
 }
 export type Episode = z.infer<typeof episodeSchema>;
 export type Moment = Episode['moments'][number];
@@ -269,7 +287,7 @@ export function assertChoiceActionBindings(e:{choiceContract?:unknown;moments?:u
         'missing_choice_action',['episode','moments',nodeIndex,'choices',index,'action']);
   }
 }
-export function compileAuthoredChoices(e:z.infer<typeof authoredEpisode>):Episode {
+export function compileAuthoredChoices(e:Omit<z.infer<typeof authoredEpisode>,'site'> & Pick<Episode,'site'>):Episode {
   return {...e,moments:e.moments.map(node=>({...node,choices:node.choices.map(c=>{
     if('label' in c) return c;
     const action=c.action.from ? {...c.action,from:c.action.from.replace(/^local\//,'')} : c.action;

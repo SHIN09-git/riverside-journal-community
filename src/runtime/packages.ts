@@ -128,12 +128,15 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 type Stage = 'preparing' | 'staged' | 'active' | 'failed' | 'stale';
-type Entry = { offer: Offer; stage: Stage; detail: string; diagnostic?: string; pack?: PreparedMap };
+export type DeliveryTiming = { kind:'received'|'ready'|'safeToActivate'; hash:string; at:number; clientTimingId:string; duration:number };
+type Entry = { offer: Offer; stage: Stage; detail: string; diagnostic?: string; pack?: PreparedMap;
+  timing?:{id:string;started:number;safe:boolean} };
 type Hooks = {
   prepare: (p: PreparedMap) => Promise<void>;
   release?: (hash: string) => void;
   activated?: (p:PreparedMap) => void;
   staged?: (pack: PreparedMap) => void;
+  timing?: (receipt:DeliveryTiming) => void;
   canActivate?: (pack: PreparedMap) => boolean;
   safe: () => boolean;
   safeForEpisode?: () => boolean;
@@ -221,8 +224,10 @@ export class PackageManager {
         continue;
       }
       if (entry && !(retry && (entry.stage === 'failed' || entry.stage === 'stale'))) continue;
-      const next: Entry = { offer, stage: 'preparing', detail: '正在准备地图和素材' };
+      const next: Entry = { offer, stage: 'preparing', detail: '正在准备地图和素材', timing:entry?.timing ??
+        (offer.packageId.startsWith('river/')?{id:crypto.randomUUID(),started:performance.now(),safe:false}:undefined) };
       this.entries.set(offer.contentHash, next);
+      if (!entry?.timing) this.markTiming(next,'received');
       this.hooks.updated();
       try {
         const pack = await loadPackage(offer.contentHash),
@@ -237,6 +242,7 @@ export class PackageManager {
         await this.hooks.prepare(pack);
         next.pack = pack;
         next.stage = 'staged';
+        this.markTiming(next,'ready');
         this.hooks.staged?.(pack);
         next.detail = '已准备好，结束交互或移动一步后接入';
         if (pack.region.episode || performance.now() - this.safeAt < 250) void this.activateAtSafePoint();
@@ -251,6 +257,11 @@ export class PackageManager {
     }
     await this.reportActivations();
     this.hooks.updated();
+  }
+  private markTiming(entry:Entry,kind:DeliveryTiming['kind']) {
+    if (!entry.timing) return;
+    this.hooks.timing?.({kind,hash:entry.offer.contentHash,at:Date.now(),clientTimingId:entry.timing.id,
+      duration:kind==='received'?0:Math.round(performance.now()-entry.timing.started)});
   }
   private async reportActivations() {
     const s = this.world.state;
@@ -290,6 +301,10 @@ export class PackageManager {
         (this.hooks.canActivate?.(e.pack) ?? true)
     );
     if (!entry?.pack) return;
+    if (entry.timing && !entry.timing.safe) {
+      entry.timing.safe = true;
+      this.markTiming(entry,'safeToActivate');
+    }
     this.committing = this.commit(entry, entry.pack).finally(() => {
       this.committing = undefined;
     });

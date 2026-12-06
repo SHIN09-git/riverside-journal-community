@@ -21,3 +21,22 @@ export const chapterContext=journeyChapter.omit({goalHistory:true}).extend({paus
 export type JourneyChapter=z.infer<typeof journeyChapter>;
 export type JourneyMap=z.infer<typeof journeyMap>;
 export const chapterIntentActor='journey/goal';
+export const upcomingIntentActor='journey/upcoming';
+export const upcomingPlanSource=z.enum(['explicit-player','accepted-early-lead']);
+export const upcomingPlanIdentity=z.strictObject({
+  planId:z.uuid(),parentChapterRoot:id,parentIntentEventId:id,revision:z.number().int().positive()
+});
+export const upcomingPlanBinding=upcomingPlanIdentity.extend({selectedAtEventId:id,bindingEventId:id,parentResultEventId:id});
+export const upcomingPlan=upcomingPlanIdentity.extend({
+  branchId:z.uuid(),selectedAtEventId:id,words:chapterGoal,source:upcomingPlanSource,anchorId:id,sourceRegion:id,
+  profile:z.enum(['standard','large']),status:z.enum(['queued','binding','promoted','cancelled']),
+  bindingEventId:id.optional(),parentResultEventId:id.optional(),bindingAnchorId:id.optional(),bindingSourceRegion:id.optional(),
+  departureEventId:id.optional()
+}).refine(p=>p.status==='binding' || p.status==='promoted' ?
+  !!(p.bindingEventId && p.parentResultEventId && p.bindingAnchorId && p.bindingSourceRegion) : true);
+export type UpcomingPlan=z.infer<typeof upcomingPlan>;
+export type UpcomingPlanStatus=UpcomingPlan['status']|'preparing'|'prepared'|'stale'|'failed';
+
+export function upcomingIdentity({planId,parentChapterRoot,parentIntentEventId,revision}:z.infer<typeof upcomingPlanIdentity>) {
+  return {planId,parentChapterRoot,parentIntentEventId,revision};
+}

@@ -8,6 +8,8 @@ import { authorWorld, authorExperiences, factsForCandidate } from '../world/epis
 import {PlayClock,type PlayScreen} from './play-clock';
 import {currentChapter} from '../world/chapters';
 import {availableActivities} from '../world/goals';
+import type {UpcomingPlanStatus} from '../contracts/chapter';
+import type {DeliveryTiming} from './packages';
 
 export type Project = {
   id: string; number: number; stage: string; source: string; name?: string;
@@ -28,10 +30,12 @@ export type Project = {
   possibility?: string; error?: string; hash?:string; triggerEventId?:string; causeEventIds?:string[]; topicEventIds?:string[]; deliveredCauseIds?:string[]; deliveryState?:string;
 };
 type Status = {enabled: boolean; instanceId?:string; mode?:string; budget?:{exhausted:boolean}; pendingSubjectEventId?:string;
+  upcomingPlan?:{planId:string;revision:number;status:UpcomingPlanStatus;jobId?:string;generation?:Project};
   timing?:{samples:number;lowMs?:number;highMs?:number;mockWriteMs?:number};
   continuationNotice?:{reason:'depth'|'attempts'|'capacity';eventId:string;text:string};
   total: number; latest: Project | null; activeGeneration?:Project | null; recent?:Project[]; stories?: Record<string, {id: string; stage: string}>};
-type ReadyReceipt = {hash:string;at:number;eventId:string};
+type DeliveryTimingReceipt = Pick<DeliveryTiming,'hash'|'at'|'kind'> &
+  Partial<Pick<DeliveryTiming,'clientTimingId'|'duration'>> & {eventId:string};
 type Snapshot = {id:string;revision:number;sequence:number;data:string;next:number};
 class SyncRejected extends Error {
   constructor(message:string,readonly eventId?:string) { super(message); }
@@ -70,7 +74,7 @@ export class Director {
   private requestedDestination?:string;
   private readonly clientId = crypto.randomUUID();
   private readonly timings = new Set<string>();
-  private readonly readyReceipts=new Map<string,ReadyReceipt>();
+  private readonly readyReceipts=new Map<string,DeliveryTimingReceipt>();
   private readonly readyKey:string;
   private sendingReady=false;
   private polling=false;
@@ -101,7 +105,10 @@ export class Director {
     try {
       const pending=JSON.parse(localStorage.getItem(this.readyKey) ?? '[]');
       if(Array.isArray(pending)) for(const r of pending)
-        if(r && /^[0-9a-f]{64}$/.test(r.hash) && Number.isSafeInteger(r.at) && typeof r.eventId==='string') this.readyReceipts.set(r.hash,r);
+        if(r && /^[0-9a-f]{64}$/.test(r.hash) && Number.isSafeInteger(r.at) && typeof r.eventId==='string') {
+          const kind=r.kind ?? 'ready';
+          if (['received','ready','safeToActivate'].includes(kind)) this.readyReceipts.set(r.hash+':'+kind,{...r,kind});
+        }
     } catch { /* Requests can still be retried during this visit. */ }
   }
   private registerAuthor() {
@@ -129,6 +136,8 @@ export class Director {
     window.addEventListener('pagehide',leaving);
   }
   start() {
+    if(this.world.state.upcomingPlan?.status==='queued' && currentChapter(this.world.state)?.result)
+      void this.world.perform(draft=>draft.restoreUpcomingBinding()).catch(error=>console.warn('未能保存新的出发记录',error));
     const restore = () => {
       if (document.hidden) { this.leave(); return; }
       this.clock.show(this.screen());
@@ -139,7 +148,7 @@ export class Director {
     };
     const unsub = this.world.subscribe((s, change, events) => {
       if(s.directorPaused) this.requestedDestination=undefined;
-      if(!s.directorPaused && events?.some(e=>e.kind==='intent_expressed')) {
+      if(events?.some(e=>e.kind.startsWith('upcoming_plan_') || !s.directorPaused && e.kind==='intent_expressed')) {
         this.forceSnapshot=true;
         clearTimeout(this.timer);
         this.timer=undefined;
@@ -356,6 +365,7 @@ export class Director {
             known: s.activePackages.slice(-8).map(p => this.world.catalog.get(p.regionId).name),
             leads:recentLeads,
             candidateFacts:factsForCandidate(s,this.world.catalog), experiences,resolvedHashes,
+            ...(s.upcomingPlan && {upcomingPlan:s.upcomingPlan}),
             position: {x:s.player.x,y:s.player.y}, gameTick:s.gameTick ?? 0 }});
         this.snapshot={id:crypto.randomUUID(),revision:s.stateRevision,sequence:s.eventSeq,data,next:0};
       }
@@ -367,6 +377,8 @@ export class Director {
         observedAt:Date.now(),playing,retryId,
         requestedDestination:this.requestedDestination && !s.directorPaused && !document.hidden && document.hasFocus()
           ? this.requestedDestination : undefined,
+        requestedUpcomingPlan:!s.directorPaused && !document.hidden && document.hasFocus() &&
+          (s.upcomingPlan?.status==='queued' || s.upcomingPlan?.status==='binding') ? s.upcomingPlan.selectedAtEventId : undefined,
         playReadings});
       const r=await postObservation('activity',body);
       const result=observationAck.safeParse(await r.json());
@@ -434,15 +446,15 @@ export class Director {
     }
     return false;
   }
-  markTiming(origin: string|undefined, kind: 'demand' | 'ready', detail: string) {
-    if(kind==='ready') {
-      if(!this.readyReceipts.has(detail)) {
-        this.readyReceipts.set(detail,{hash:detail,at:Date.now(),eventId:crypto.randomUUID()});
-        this.saveReady();
-      }
-      void this.sendReady();
-      return;
+  markPackageTiming(receipt:DeliveryTiming) {
+    const key=receipt.hash+':'+receipt.kind;
+    if (!this.readyReceipts.has(key)) {
+      this.readyReceipts.set(key,{...receipt,eventId:crypto.randomUUID()});
+      this.saveReady();
     }
+    void this.sendReady();
+  }
+  markTiming(origin: string|undefined, kind: 'demand', detail: string) {
     const id = JSON.stringify([origin, kind]);
     if (this.timings.has(id)) return;
     this.timings.add(id);
@@ -461,14 +473,15 @@ export class Director {
     if(this.sendingReady || !this.readyReceipts.size || this.closed) return;
     this.sendingReady=true;
     try {
-      for(const [hash,r] of this.readyReceipts) {
+      for(const [key,r] of this.readyReceipts) {
         try {
           const response=await fetch('/api/journey/event',{method:'POST',headers:{'Content-Type':'application/json'},
-            keepalive:true,signal:AbortSignal.timeout(8000),body:JSON.stringify({target:this.target,kind:'ready',detail:hash,at:r.at,eventId:r.eventId})});
+            keepalive:true,signal:AbortSignal.timeout(8000),body:JSON.stringify({target:this.target,kind:r.kind,detail:r.hash,
+              at:r.at,eventId:r.eventId,clientTimingId:r.clientTimingId,duration:r.duration})});
           if(!response.ok) continue;
           const ack=await response.json();
-          if(ack?.hash===hash && ack.times?.ready && ack.target?.branchId===this.target.branchId && ack.target.worldId===this.target.worldId) {
-            this.readyReceipts.delete(hash);
+          if(ack?.hash===r.hash && ack.times?.[r.kind] && ack.target?.branchId===this.target.branchId && ack.target.worldId===this.target.worldId) {
+            this.readyReceipts.delete(key);
             this.saveReady();
           }
         } catch { /* A missed receipt for one package does not block later packages. */ }

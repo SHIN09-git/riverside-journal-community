@@ -75,6 +75,7 @@ class Observations {
     if(this.clientId===clientId) {
       this.playing=false;
       this.requestedDestination=undefined;
+      this.requestedUpcomingPlan=undefined;
     }
   }
   fresh() {
@@ -103,6 +104,8 @@ class Observations {
   remember(event) {
     this.archive.add(event);
     this.sequences.set(event.eventSeq, event.eventId);
+    if(event.kind==='upcoming_plan_selected' || event.kind==='upcoming_plan_cancelled')
+      this.latestPlanDecisionSeq=Math.max(this.latestPlanDecisionSeq ?? 0,event.eventSeq);
   }
   async setAncestry(ancestry, persist) {
     if (!ancestry) return;
@@ -147,7 +150,7 @@ class Observations {
     const files = await readdir(this.directory);
     this.archive=await archiveFor(this.target,files);
     this.events=this.archive.events;
-    for (const event of this.events.values()) this.sequences.set(event.eventSeq,event.eventId);
+    for (const event of this.events.values()) this.remember(event);
     if (files.includes('ancestry.json'))
       await this.setAncestry(JSON.parse(await readFile(path.join(this.directory,'ancestry.json'),'utf8')),false);
     for (const f of files.filter(f => f.startsWith('clock-') && f.endsWith('.json'))) {
@@ -232,6 +235,7 @@ class Observations {
       this.presenceAt = observedAt;
       this.playing = batch.playing;
       this.requestedDestination = batch.requestedDestination;
+      this.requestedUpcomingPlan = batch.requestedUpcomingPlan;
       this.clientId = batch.clientId;
       if (batch.retryId) this.retryId = batch.retryId;
     }

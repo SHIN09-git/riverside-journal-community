@@ -141,14 +141,14 @@ async function recordOnce(file, value, commit) {
   }
 }
 const offerDir = (t) => path.join(runtimeDir, 'offers', t.worldId, t.branchId);
+const offerPath = (target, packageId, version) => path.join(offerDir(target),packageId.replace('/', '_')+'@'+version+'.json');
 export async function publishBuilt(dir, beforeOffer = () => {}, commit) {
   const { descriptor: d, files } = await readBuilt(path.resolve(dir));
   const { packageId, version, target } = d.manifest;
   await writePackage(path.join(runtimeDir, 'packages'), d, files);
   const offer = { packageId, version, contentHash: d.contentHash, target };
-  const name = packageId.replace('/', '_') + '@' + version + '.json';
   await beforeOffer();
-  await recordOnce(path.join(offerDir(target), name), offer, commit);
+  await recordOnce(offerPath(target,packageId,version), offer, commit);
   return offer;
 }
 export async function offersFor(target, revisions = false) {
@@ -222,7 +222,13 @@ export async function packageFile(hash, name) {
     return;
   const dir = path.join(runtimeDir, 'packages', hash);
   const descriptor = await readFile(path.join(dir, 'descriptor.json'));
+  const {manifest,payloadFiles}=JSON.parse(descriptor);
+  if(manifest.upcomingBinding) {
+    // Promotion may have copied the immutable files before it lost the world transaction.
+    const posted=await readOptional(offerPath(manifest.target,manifest.packageId,manifest.version));
+    if(posted?.contentHash!==hash) return;
+  }
   if (name === 'descriptor.json') return descriptor;
-  if (!JSON.parse(descriptor).payloadFiles.some((f) => f.path === name)) return;
+  if (!payloadFiles.some((f) => f.path === name)) return;
   return readFile(path.join(dir, name));
 }

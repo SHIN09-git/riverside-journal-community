@@ -27,6 +27,11 @@ export function collectPlayerText(draft) {
   listing('ui.meters',draft.ui?.meters,(meter,p)=>add(p+'.label',meter.label,'水位表标签'));
   const episode=draft.episode;
   if(!episode) return fields;
+  const lead=draft.experiencePlan?.earlyLead;
+  if(lead) {
+    add('experiencePlan.earlyLead.label',lead.label,'预约入口',lead.anchorId,lead.after.nodeId);
+    add('experiencePlan.earlyLead.words',lead.words,'下一旅程目标',lead.anchorId,lead.after.nodeId);
+  }
   add('episode.site.passage',episode.site?.passage,'通道名');
   add('episode.route.label',episode.route?.label,'通道名');
   add('episode.playContract.localGoal',episode.playContract?.localGoal,'任务摘要');

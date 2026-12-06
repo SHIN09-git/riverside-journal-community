@@ -2,6 +2,7 @@
 import {white} from '../../src/contracts/whitebriar.ts';
 import {closeMedicine,eastMerchant,missingMedicine,nextGuildChapter} from './sample-guild.mjs';
 import {sampleAdventure} from './sample-adventures.mjs';
+import {sampleRuinedPost} from './sample-ruined-post.mjs';
 
 const pick=(label,outcome,effects={})=>({label,outcome,next:null,pay:null,gain:null,open:false,land:null,witness:null,visitor:null,...effects});
 const token=(id,name,role,x,y,text,persona)=>({id,name,role,x,y,text,...(persona && {persona})});
@@ -54,6 +55,9 @@ function firstSite(road) {
 export function sampleFrontier(request) {
   const a=request.activity, index=a.clues.length-1, clue=a.clues[index];
   const base={basisIndex:index,possibility:'接着旅人亲手留下的经过，在当地办成一件可回访的小事。'};
+  const words=request.journey?.goal ?? request.story?.detail;
+  if(words?.replace(/[。！？]$/u,'')==='去桦林旧哨所，救出被困的送信人')
+    return sampleRuinedPost(request);
   const adventure=sampleAdventure(base,request);
   if(adventure) return adventure;
   if(request.journey?.kind==='chapter') {

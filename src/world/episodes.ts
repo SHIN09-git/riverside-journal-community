@@ -152,8 +152,11 @@ export function authorWorld(s: World, catalog: RegionCatalog): WorldContext {
   }
   const chapter=s.chapters?.at(-1);
   if(chapter) focusPlace(chapter.anchorId);
+  const plan=s.upcomingPlan;
+  if(plan?.status==='queued' || plan?.status==='binding') focusPlace(plan.bindingAnchorId ?? plan.anchorId);
   const chapterView=chapter && {...chapter,paused:!!s.directorPaused,regions:chapterRegions(s,catalog,chapter).map(entry=>{
-    const episode=catalog.get(entry.id).episode;
+    const {episode,deliveryScope}=catalog.get(entry.id);
+    if(deliveryScope==='complete_scene') return {...entry,remainingStepsReady:true};
     const ends=episode?.playContract?.chapterEnds;
     if(!episode || !ends?.length || episode.playContract?.promises.some(p=>p.defer)) return entry;
     const current=episodeState(episode,s.decisions?.[entry.id]).node;

@@ -63,7 +63,7 @@ function worldFixture(api,initial=newAdventure('test')) {
   const persist=async(_before,_after,batch)=>events.push(...batch.map(event=>({...event,recordedAt:Date.now()})));
   const game=new WorldStore(initial,seedCatalog,persist);
   const target={worldId:initial.worldId,branchId:initial.branchId};
-  const pulse=async (server=api,{retryId,buildId='test',separateActions=false}={})=>{
+  const pulse=async (server=api,{retryId,buildId='test',separateActions=false,known=[]}={})=>{
     const s=game.state;
     const pending=events.splice(0);
     if(separateActions && pending.length) {
@@ -74,7 +74,7 @@ function worldFixture(api,initial=newAdventure('test')) {
     return server.playerActivity({schemaVersion:2,target,events:separateActions?[]:pending,observedAt:Date.now(),playing:true,retryId,
       snapshotStateRevision:s.stateRevision,snapshotEventSeq:s.eventSeq,worldSummary:{world:authorWorld(s,game.catalog),
         candidateFacts:factsForCandidate(s,game.catalog),region:game.catalog.get(s.player.region).name,
-        position:{x:s.player.x,y:s.player.y},quest:s.quest.stage,donated:s.facts.donated,known:[],
+        position:{x:s.player.x,y:s.player.y},quest:s.quest.stage,donated:s.facts.donated,known,
         leads:game.storyLeads(),gameTick:s.gameTick}},buildId);
   };
   const ask=async()=>{
@@ -172,6 +172,7 @@ test('本地制作流程故障回放',async t=>{
   process.env.RIVERSIDE_AUTONOMY='on';
   register('./fixtures/recovery-loader.mjs',import.meta.url,{data:'./generation-production-author.mjs'});
   const api=await import('../src/server/journeys.mjs');
+  const {readPlayReport}=await import('../scripts/play-report.mjs');
   const {offersFor}=await import('../src/server/packages.mjs');
   const {applyDraftPatch,digest}=await import('../src/server/generation-recovery.mjs');
   const evidenceDir=process.env.RIVERSIDE_PRODUCTION_EVIDENCE_DIR;
@@ -194,6 +195,70 @@ test('本地制作流程故障回放',async t=>{
   };
   try {
     await api.restoreJobs();
+    await t.test('A08 王宫索引 8→0 最小变体沿同一请求完成本地补丁与后续校验',async t=>{
+      const advance=virtualClock(t), w=worldFixture(api), pointer='/proposal/content/basisIndex';
+      let original, clueId;
+      const scenario=setScenario(w.target,({request,recovery})=>{
+        assert.equal(recovery.repair,undefined);
+        assert.equal(request.activity.clues.length,1);
+        assert.deepEqual(request.previous,['关外驿亭','白垣城南门']);
+        clueId=request.activity.clues[0].eventId;
+        original=JSON.parse(JSON.stringify(openingDraft(request,true)));
+        Object.assign(original.proposal.content,{basisIndex:8,name:'白垣城·王宫侧门'});
+        advance(800);
+        return original;
+      },{proposalEnvelope:true});
+      assert.ok((await w.game.perform(draft=>draft.changeDestination(firstStops[0]))).ok);
+      await w.pulse(api,{known:['关外驿亭','白垣城南门']});
+      const done=await settled(w.latest);
+      assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+      await recorded(done.id);
+      const saved=await state(done.id), [first,local]=saved.attempts;
+      const firstCheck=await artifact(done,first.validation), finalCheck=await artifact(done,local.validation);
+      const patch=await artifact(done,local.patch), merged=await artifact(done,local.artifact);
+      assert.deepEqual(firstCheck.errors.map(issue=>[issue.code,issue.pointer]),[['invalid_basis_index',pointer]]);
+      assert.equal(firstCheck.errors[0].repair.candidateReferences[0].eventId,clueId);
+      assert.deepEqual(finalCheck.errors,[]);
+      assert.equal(local.kind,'local_basis');
+      assert.equal(local.parentAttemptId,first.token);
+      assert.equal(local.artifact.parentArtifactHash,first.artifact.sha256);
+      assert.deepEqual(patch,{baseDraftHash:first.artifact.sha256,operations:[{op:'replace',path:pointer,oldValue:8,value:0}]});
+      assert.deepEqual(await artifact(done,first.artifact),original);
+      original.proposal.content.basisIndex=0;
+      assert.deepEqual(merged,original);
+      assert.equal(scenario.turns,1);
+      assert.deepEqual(local.providerCalls.map(call=>call.phase),['reviewing']);
+      assert.equal(done.requestId,done.id);
+      assert.equal(done.budget.productionBudgetUsedMs,800);
+      assert.equal(local.basisRepair.productionBudgetUsedMs,800);
+      assert.ok(done.deliveredCauseIds.includes(clueId));
+      const [offer]=await offersFor(w.target,true);
+      assert.equal(offer.contentHash,done.hash);
+
+      const clientTimingId=crypto.randomUUID();
+      for (const [kind,duration] of [['received',0],['ready',20],['safeToActivate',25]]) {
+        advance(25);
+        await api.journeyEvent({target:w.target,kind,detail:done.hash,eventId:crypto.randomUUID(),at:Date.now(),clientTimingId,duration});
+      }
+      assert.equal((await w.game.activate(await packageAt(root,done.hash),w.persist,offer)).phase,'active');
+      await api.confirmOffer(w.game.state.offerDecisions[done.hash]);
+      await w.pulse(api,{separateActions:true});
+      const reported=(await readPlayReport(root,w.target)).jobs.find(job=>job.jobId===done.id);
+      const client=reported.timing.spans.find(span=>span.stage==='client_ready');
+      assert.equal(client.durationMs,25);
+      assert.ok(client.points.some(point=>point.name==='activated' && point.source==='world_event'));
+      assert.ok(reported.timing.spans.some(span=>span.stage==='write_episode' && span.details.draftHash===local.artifact.sha256));
+      const trace=(await events(done.id)).map(row=>row.event).find(event=>event.kind==='local_repair');
+      assert.equal(trace.normalization,'basis_index');
+      assert.equal(trace.attemptId,local.token);
+      assert.deepEqual(trace.allowedPatchPaths,[pointer]);
+      await evidence('A08-8到0.json',{mode:'controlled_reconstruction',sourceJobId:'02a613b8-2fd9-4d76-ae48-2dec29d86556',
+        sourceArtifactHashes:['f15a71d82dfe548cbf78dc26183328d6c6e397b6ebe381dcf691fc26f900b10e',
+          '4c3ca673f43f258c371659bc154c8e3c805fed5bc6c355ac6e1815481e4aba2a'],realModelCalls:0,
+        firstCheck,patch,finalCheck,trace,replay:{jobId:done.id,requestId:done.requestId,unitId:done.unitId,intentRevision:done.intentRevision,
+          publicationHash:done.hash,writerTurns:scenario.turns,spentMs:done.budget.productionBudgetUsedMs},timing:reported.timing});
+    });
+
     for (const [caseId,badAt] of [['错类型',17],['错引用','local/board-typo']]) {
       await t.test('E03 首稿'+caseId+'按允许路径修好并发布',async ()=>{
         const w=worldFixture(api);
