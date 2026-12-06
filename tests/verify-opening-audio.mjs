@@ -2,6 +2,19 @@ import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
+export async function setSoundOptions(page,btn,edits) {
+  await page.keyboard.press('Escape');await btn('设置').click();
+  await page.getByText('分项音量',{exact:true}).click();
+  for(const [id,value] of Object.entries(edits)) {
+    const field=page.locator('#'+id);
+    if(typeof value==='boolean') await field.setChecked(value);
+    else await field.fill(String(value));
+  }
+  await page.locator('[data-act="back"]').click();await btn('继续游戏').click();
+  await page.locator('dialog[open]').waitFor({state:'hidden'});
+  await page.waitForTimeout(350);
+}
+
 export async function verifyOpeningAudio({page,btn,until,origin,art,buildId}) {
   const receipt={buildId,health:await fetch(origin+'/api/health').then(r=>r.json()),samples:{},humanListening:false};
   const available=await fetch(origin+'/api/music/village',{method:'HEAD'});
@@ -27,18 +40,7 @@ export async function verifyOpeningAudio({page,btn,until,origin,art,buildId}) {
     receipt.samples[name]=values;
     return Math.max(...values);
   };
-  const settings=async edits=>{
-    await page.keyboard.press('Escape');await btn('设置').click();
-    await page.getByText('分项音量',{exact:true}).click();
-    for(const [id,value] of Object.entries(edits)) {
-      const field=page.locator('#'+id);
-      if(typeof value==='boolean') await field.setChecked(value);
-      else await field.fill(String(value));
-    }
-    await page.locator('[data-act="back"]').click();await btn('继续游戏').click();
-    await page.locator('dialog[open]').waitFor({state:'hidden'});
-    await page.waitForTimeout(350);
-  };
+  const settings=edits=>setSoundOptions(page,btn,edits);
   await page.keyboard.press('ArrowLeft');
   await until(()=>page.evaluate(()=>window.riversideSoundProbe.themes.find(e=>e.event==='playing')),'村庄实际播放');
   await settings({'volume-ambience':0,'volume-effects':0});

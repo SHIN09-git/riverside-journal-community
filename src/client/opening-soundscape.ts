@@ -1,5 +1,6 @@
 import type {Region} from '../../content/seed/regions';
 import {distance,geometry} from '../../content/seed/regions';
+import type {SiteSoundscape} from '../contracts/scenery';
 import {white} from '../contracts/whitebriar';
 import type {World} from '../world/store';
 import {villageClear,wardenEngaged} from '../world/whitebriar';
@@ -8,6 +9,13 @@ type Bed='water'|'wind'|'hearth'|'banner';
 type Theme='village'|'gate';
 export type ListeningMode='field'|'conversation'|'menu'|'away';
 export type SoundLocation={beds:Record<Bed,number>;theme?:Theme;musicLevel:number};
+export const conversationGain=.56;
+const siteBeds:Record<SiteSoundscape,Omit<SoundLocation['beds'],'water'>>={
+  'quiet-field':{wind:.27,hearth:0,banner:0},
+  'roadside-inn':{wind:.17,hearth:.34,banner:0},
+  'ruined-post':{wind:.38,hearth:0,banner:.22},
+  'intentionally-quiet':{wind:0,hearth:0,banner:0},
+};
 export function soundLocation(region:Region,state:World):SoundLocation {
   const p=state.player;
   let water=0;
@@ -22,8 +30,11 @@ export function soundLocation(region:Region,state:World):SoundLocation {
   };
   const alarm=!!w && w.alarm && !villageClear(w);
   const theme=village && !alarm?'village':wardenEngaged(state)?'gate':undefined;
-  return {beds:{water:water*.44,wind:pass ? .43 : village ? .2 : 0,
-    hearth:village?at(white.mara,6)*.53:0,banner:pass?at(white.gate,9)*.31:0},
+  const site=region.episode?.site;
+  const preset=site || region.contentHash ? site?.soundscape ?? 'quiet-field' : undefined;
+  const beds=preset ? siteBeds[preset] : {wind:pass ? .43 : village ? .2 : 0,
+    hearth:village?at(white.mara,6)*.53:0,banner:pass?at(white.gate,9)*.31:0};
+  return {beds:{...beds,water:preset==='intentionally-quiet'?0:water*.44},
     theme,musicLevel:theme==='gate' ? .44 : .70*(1-.75*at(white.wagon,6))};
 }
 
@@ -41,6 +52,7 @@ export class OpeningSoundscape {
   private mode:ListeningMode='away';
   private ambience=false;
   private musicEnabled=false;
+  private performance=false;
   constructor(private ctx:AudioContext,private ambienceBus:GainNode,private musicBus:GainNode,
     private makeBed:(kind:Bed,output:GainNode)=>AudioBufferSourceNode|undefined) {}
   selectVillageRecording() {
@@ -52,17 +64,19 @@ export class OpeningSoundscape {
       this.mix();
     });
   }
-  update(location:SoundLocation,mode:ListeningMode,ambience:boolean,music:boolean) {
-    if(this.location===location && this.mode===mode && this.ambience===ambience && this.musicEnabled===music) return;
-    this.location=location;this.mode=mode;this.ambience=ambience;this.musicEnabled=music;
+  update(location:SoundLocation,mode:ListeningMode,ambience:boolean,music:boolean,performance=false) {
+    if(this.location===location && this.mode===mode && this.ambience===ambience &&
+      this.musicEnabled===music && this.performance===performance) return;
+    this.location=location;this.mode=mode;this.ambience=ambience;this.musicEnabled=music;this.performance=performance;
     this.mix();
   }
   private mix() {
     if(!this.location || this.closed) return;
     const audible=this.mode==='field' || this.mode==='conversation';
-    const duck=this.mode==='conversation' ? .56 : 1;
+    const duck=this.mode==='conversation' ? conversationGain : 1;
+    const bedGain=duck*(this.performance ? .22 : 1);
     for(const key of bedKinds) {
-      const level=audible && this.ambience?this.location.beds[key]*duck:0;
+      const level=audible && this.ambience?this.location.beds[key]*bedGain:0;
       const existing=this.loops.get(key);
       if(!level) {
         if(existing) {existing.source.stop();existing.source.disconnect();existing.gain.disconnect();this.loops.delete(key);}
@@ -75,7 +89,7 @@ export class OpeningSoundscape {
         source.loop=true;source.start();this.loops.set(key,{source,gain,level});
       }
     }
-    const desired=audible && this.musicEnabled?this.location.theme:undefined;
+    const desired=audible && this.musicEnabled && !this.performance?this.location.theme:undefined;
     if(desired!==this.music?.name) this.stopMusic();
     if(!desired) return;
     const level=this.location.musicLevel*duck;

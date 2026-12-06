@@ -9,8 +9,17 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright-core';
 import {enterGame,clickTile} from './game-input.mjs';
-if (!process.argv[2]) throw Error('用法：node tests/player-release.mjs <玩家包解压后的游戏目录>');
-const root=path.resolve(process.argv[2]);
+const [directory,mode,evidence,...extra]=process.argv.slice(2);
+if (!directory || extra.length || mode && (mode!=='--full' || !evidence))
+  throw Error('用法：node tests/player-release.mjs <玩家包安装目录> [--full <证据目录>]');
+const root=path.resolve(directory);
+if(mode==='--full') {
+  (await import('tsx/esm/api')).register();
+  const {verifyInstalledJourney}=await import('./verify-installed-journey.mjs');
+  await verifyInstalledJourney(root,path.resolve(evidence));
+} else await smoke(root);
+
+async function smoke(root) {
 const frozen=JSON.parse(await readFile(new URL('../build/build.json',import.meta.url),'utf8'));
 const {authorRuntimeRevision}=await import('../scripts/build.mjs');
 await mkdir('output',{recursive:true});
@@ -72,4 +81,5 @@ try{
  await browser?.close();
  host.kill();await stopped;
  await rm(runtime,{recursive:true,force:true,maxRetries:5,retryDelay:150});
+}
 }

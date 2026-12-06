@@ -19,6 +19,20 @@ export async function enterGame(page) {
   await page.locator('canvas[aria-label]').waitFor();
   await page.locator('#opening').waitFor({ state: 'hidden' });
 }
+
+export function readSavedWorld(page) {
+  return page.evaluate(() => new Promise((resolve,reject) => {
+    const request = indexedDB.open('riverside-journal');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction('worlds','readonly');
+      const current = tx.objectStore('worlds').get('current');
+      tx.oncomplete = () => { db.close(); resolve(current.result); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  }));
+}
 // Follow the same disclosure a player uses when a reply belongs to another topic.
 export async function revealReply(page,label) {
   const reply=typeof label==='string'?page.getByRole('button',{name:label,exact:true,includeHidden:true}):label;

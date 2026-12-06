@@ -214,6 +214,8 @@ function productionSummary(j) {
   const remoteRun = p.checkpoint.remoteRun;
   const host = config?.route==='host';
   const launch = host && authorSettings(j.request);
+  // Earlier Host receipts only established that this server rejected further drafts.
+  const cancelState=host && p.stop?.state==='confirmed_stopped' ? 'local_delivery_revoked' : p.stop?.state ?? null;
   return {requestId:p.requestId,unitId:p.unitId,intentRevision:p.intentRevision,generationSeq:p.sequence,
     productionStatus,verifiedCompletionPercent:Math.max(0,...p.checks.map(check=>milestones[check.id]?.[0] ?? 0)),
     ...entry,budget:budgetView(p.budget),lastTransportEventAt:p.lastTransportEventAt ?? null,
@@ -221,7 +223,7 @@ function productionSummary(j) {
     lastMilestone:p.lastMilestone ?? null,runIdentity:p.runIdentity ?? null,scope:p.scope,
     ...(config && {authorConfig:{route:config.route,providerId:config.providerId,endpointIdentity:config.endpointIdentity,
       model:config.model,explicitEffort:config.explicitEffort,preference:config.preference,fingerprint:config.fingerprint}}),
-    canPause:running.has(j.stage) && !p.stop,canResume:!!canResume(j),cancelState:p.stop?.state ?? null,
+    canPause:running.has(j.stage) && !p.stop,canResume:!!canResume(j),cancelState,
     ...(host && {hostActivity:p.hostActivity ?? (running.has(j.stage) ? 'configured' : 'unknown'),
       hostLastReportAt:p.hostLastReportAt ?? null,hostHandedOff:!!launch && launch.hostWorker!==config.hostWorker,
       ...(p.stop && {providerStopped:p.stop.providerStopped ?? null})}),
@@ -468,7 +470,7 @@ export async function playerActivity(raw, buildId) {
         if (j.candidate && !j.deliveryState && latestProblem(j,branch)) {
           delivery(j,await requestWithdrawal(j.request.target,j.hash));
           await productionEvent(j,'offer_withdrawn');
-        } else await updateEntryFacts(j,branch,raw.events);
+        } else await updateEntryFacts(j,branch);
       }
     }
     await yieldToRestoredGame(branch);
@@ -507,9 +509,14 @@ export async function playerActivity(raw, buildId) {
   return directorFor(target);
 }
 
-async function updateEntryFacts(j,branch,batch) {
+async function updateEntryFacts(j,branch) {
+  if (!j.hash || j.entryEventId && j.times.actuallyPlayable) return;
   const previous = [j.installedRegion,j.times.actuallyPlayable,j.entryEventId].join('|');
-  const installed = batch.find(e=>e.kind==='package_activated' && e.payload?.contentHash===j.hash && eventFor(branch,e.eventId));
+  // Current clients deliver actions first, then a snapshot with an empty event list.
+  // Read the durable events visible at that snapshot's sequence in either protocol.
+  const own = e => e.branchId===branch.target.branchId;
+  const installed = [...branch.eventsForTargets([j.hash])].find(e=>own(e) && e.kind==='package_activated' &&
+    e.origin==='system' && e.payload.contentHash===j.hash);
   if (installed) j.installedRegion = installed.targetIds[0];
   if (installed?.payload.entryCondition==='available-action') j.times.actuallyPlayable ??= installed.recordedAt;
   if (installed?.payload.entryCondition==='open-gate' && !j.times.actuallyPlayable) {
@@ -522,7 +529,9 @@ async function updateEntryFacts(j,branch,batch) {
     j.times.actuallyPlayable ??= Math.max(j.times.worldActivation,gate.recordedAt);
     j.entryGatePending = false;
   }
-  const entered = j.installedRegion && batch.find(e=>e.kind==='region_entered' && e.payload?.to===j.installedRegion && eventFor(branch,e.eventId));
+  const entered = !j.entryEventId && j.installedRegion && [...branch.eventsForTargets([j.installedRegion])]
+    .find(e=>own(e) && e.kind==='region_entered' && e.origin==='player' && e.payload.to===j.installedRegion &&
+      (!installed || e.eventSeq>installed.eventSeq));
   if (entered && !j.entryEventId) {
     j.entryEventId = entered.eventId;
     j.times.entered ??= entered.recordedAt;

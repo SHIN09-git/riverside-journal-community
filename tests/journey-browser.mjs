@@ -1,7 +1,8 @@
-import { clickTile, enterGame,revealReply } from './game-input.mjs';
+import { clickTile, enterGame,readSavedWorld,revealReply } from './game-input.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { mkdtemp, mkdir, readFile, writeFile, readdir, rm, cp } from 'node:fs/promises';
 import { createServer } from 'node:net';
@@ -27,8 +28,12 @@ import {verifyRevisit} from './verify-revisit.mjs';
 import { legacyClient, serveLegacyClient } from './legacy-client.mjs';
 import { seedRiverside } from './riverside-profile.mjs';
 import {authorRuntimeRevision} from '../scripts/build.mjs';
+import {selectQualityCase} from '../scripts/quality-cases.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+const qualityCase=await selectQualityCase(process.argv.slice(2));
+const qualitySession=qualityCase && {sessionId:randomUUID(),startedAt:Date.now()};
+const qualityTools=qualityCase && await import('../scripts/quality-run.mjs');
 const resumeDir=process.argv.includes('--resume-author-save')?process.env.RIVERSIDE_TEST_SAVED_SESSION:undefined;
 const resumePort=Number(process.env.RIVERSIDE_TEST_SAVED_PORT);
 if(process.argv.includes('--resume-author-save') && (!resumeDir || !process.argv.includes('--author-play') ||
@@ -39,6 +44,8 @@ const providerArg=process.argv.find(arg=>arg.startsWith('--provider='))?.slice('
 const mode = providerArg ?? (process.argv.includes('--real') ? process.env.RIVERSIDE_AGENT || 'codex' : 'mock');
 if(!['mock','codex','deepseek'].includes(mode) || process.argv.includes('--real') && mode==='mock')
   throw Error('请指定实际作者 --provider=codex 或 --provider=deepseek；本地演练可用 --provider=mock。');
+const siteAudio=process.argv.includes('--site-audio-check');
+if(siteAudio && mode!=='mock') throw Error('声景检查只用本地固定稿。');
 const recovery=process.argv.find(arg=>arg.startsWith('--recovery='))?.slice(11);
 if(recovery && (mode!=='mock' || !['timeout','network','capability','asset'].includes(recovery))) throw Error('未知的本地故障场景');
 const chapterRetry=process.argv.includes('--chapter-retry');
@@ -70,7 +77,8 @@ const port = await new Promise((resolve,reject) => {
   });
 });
 const origin = 'http://127.0.0.1:' + port,
-  art = process.env.RIVERSIDE_TEST_ART || path.join(root, 'output', 'playwright');
+  artRoot = process.env.RIVERSIDE_TEST_ART || path.join(root, 'output', 'playwright'),
+  art = qualityCase ? path.join(artRoot,qualityCase.id+'-'+qualitySession.sessionId) : artRoot;
 const retainSession=authorPlay && process.env.RIVERSIDE_TEST_RETAIN_SESSION==='1';
 const replayDir=path.join(root,'tests','fixtures','herb-garden');
 if(process.argv.includes('--revisit')) await cp(path.join(replayDir,'packages'),path.join(temp,'runtime','packages'),{recursive:true});
@@ -92,7 +100,7 @@ const host = spawn(process.execPath, [replayConcert?'tests/fixtures/archived-con
     RIVERSIDE_MOCK_MS: process.env.RIVERSIDE_TEST_DELAY_MS ?? (recovery==='timeout' ? '1100' : observations ? '30000' : generationSettings || process.argv.includes('--slow-author') || process.argv.includes('--writing') ? '7200' : process.argv.includes('--cascade') ? '3500' : episodes ? '1100' : dialogue ? '3500' : continuous ? '1600' : autonomous ? '22000' : fast ? '14000' : '2500')
   }
 });
-let ctx, page, target, latest, archive, buildId;
+let ctx, page, target, latest, archive, buildId, connectedHealth, qualityBuild, qualityStartSave, qualityFailure;
 const errors = [],
   workers = [],
   requested = [];
@@ -109,6 +117,7 @@ async function until(f, label, ms = 17000) {
 async function profile(slot = 'profile', {oldOpeningAlarm = false} = {}) {
   if (ctx) await ctx.close();
   const opts = { headless: true, viewport: { width: 1280, height: openingFilm?720:900 },
+    ...(siteAudio && {channel:'chromium'}),
     ...((openingFilm || whitebriar && process.argv.includes('--reading-video')) && {
       recordVideo:{dir:path.join(art,'video'),size:{width:openingFilm?1280:1024,height:720}}
     })
@@ -124,14 +133,15 @@ async function profile(slot = 'profile', {oldOpeningAlarm = false} = {}) {
   page = ctx.pages()[0];
   if(whitebriar && process.argv.includes('--presentation')) await page.addInitScript(installRouteRecorder);
   if(oldOpeningAlarm) await seedRiverside(page,origin,buildId,{oldOpeningAlarm:true});
-  else if(generationSettings) await seedRiverside(page,origin,buildId,{openedPass:true});
+  else if(generationSettings || siteAudio) await seedRiverside(page,origin,buildId,{openedPass:true});
   else if(!whitebriar && !process.argv.includes('--versions') && (!autonomous || episodes || observations))
     await seedRiverside(page,origin,buildId);
   if(openingFilm) {
     // The shareable recording uses the shipped score even on a machine with a private playlist.
     await page.route('**/api/music/village',route=>route.fulfill({status:204}));
     await page.addInitScript(installSoundProbe,'audio');
-  } else if(process.argv.includes('--opening-audio-check')) await page.addInitScript(installSoundProbe,'meters');
+  } else if(siteAudio) await page.addInitScript(installSoundProbe,'samples');
+  else if(process.argv.includes('--opening-audio-check')) await page.addInitScript(installSoundProbe,'meters');
   else if(['--water-day','--hud','--encounters','--observations','--check-market-music','--check-concert-arrival'].some(flag=>process.argv.includes(flag)))
     await page.addInitScript(installSoundProbe);
   if(process.argv.includes('--versions')) await serveLegacyClient(page,await legacyClient(root,temp));
@@ -157,21 +167,7 @@ async function profile(slot = 'profile', {oldOpeningAlarm = false} = {}) {
   page.setDefaultTimeout(17000);
   return page;
 }
-const saved = () =>
-  page.evaluate(
-    () =>
-      new Promise((resolve, reject) => {
-        const req = indexedDB.open('riverside-journal');
-        req.onerror = () => reject(req.error);
-        req.onsuccess = () => {
-          const db = req.result,
-            tx = db.transaction('worlds'),
-            q = tx.objectStore('worlds').get('current');
-          q.onsuccess = () => resolve(q.result);
-          tx.oncomplete = () => db.close();
-        };
-      })
-  );
+const saved = () => readSavedWorld(page);
 async function whenState(f, label) {
   return until(async () => {
     const s = await saved();
@@ -221,7 +217,6 @@ async function forageUntilNews() {
 try {
   await mkdir(art, { recursive: true });
   if(retainSession) await writeFile(path.join(art,'本机续走位置.json'),JSON.stringify({directory:temp,port}));
-  let connectedHealth;
   await until(async () => {
     try {
       const response=await fetch(origin+'/api/health');
@@ -237,6 +232,7 @@ try {
   }, '服务启动');
   if(authorPlay) {
     assert.equal(connectedHealth.authorRuntimeRevision,await authorRuntimeRevision(),'浏览器对应的后台与验收源码指纹一致');
+    if(qualityCase) qualityBuild=await qualityTools.qualityBuild({root,health:connectedHealth,baselineCommit:qualityCase.baselineCommit});
     await writeFile(path.join(art,'验证环境.json'),JSON.stringify({
       startedAt:Date.now(),buildId,authorRuntimeRevision:connectedHealth.authorRuntimeRevision,
       author:replayConcert?'archive-replay':mode,...(replayConcert && {transport:'local archived bytes',externalCalls:0}),
@@ -244,7 +240,10 @@ try {
       localSession:path.basename(temp),port},null,2));
   }
   await profile();
-  if(process.argv.includes('--opening-audio-check')) {
+  if(siteAudio) {
+    const {verifySiteAudio}=await import('./verify-site-audio.mjs');
+    await verifySiteAudio({page,btn,saved,whenState,origin,art,temp,buildId,health:connectedHealth,errors});
+  } else if(process.argv.includes('--opening-audio-check')) {
     const {verifyOpeningAudio}=await import('./verify-opening-audio.mjs');
     await verifyOpeningAudio({page,btn,until,origin,art,buildId});
   } else if(recovery) {
@@ -262,7 +261,8 @@ try {
       await whenState(s=>s.worldId===before.worldId && s.branchId!==before.branchId,'从手动档创建新分支');
       await enterGame(page);
     }
-    await verifyAuthorPlay({page,saved,whenState,until,travel,origin,art,temp,mode,buildId});
+    if(qualityCase) qualityStartSave=await saved();
+    await verifyAuthorPlay({page,saved,whenState,until,travel,origin,art,temp,mode,buildId,qualityCase});
   } else if(process.argv.includes('--revision-opening')) {
     const {verifyRevisionOpening}=await import('./verify-revision-opening.mjs');
     await verifyRevisionOpening({page,saved,whenState,until,origin,art,temp,mode,buildId,errors,profile});
@@ -367,6 +367,7 @@ try {
     });
   } else await letterFlow();
 } catch (error) {
+  qualityFailure=error;
   const name = (generationSettings?'generation-settings-':whitebriar?'whitebriar-':process.argv.includes('--mechanic')?'mechanic-':episodes ? process.argv.includes('--ecology') ? 'ecology-' : 'world-events-' : process.argv.includes('--hud') ? 'hud-' : story ? 'story-' : autonomous ? 'director-' : 'journey-') + mode;
   if (page && !page.isClosed())
     await page.screenshot({ path: path.join(art, name + '-failure.png') }).catch(() => {});
@@ -379,6 +380,7 @@ try {
   }
   throw error;
 } finally {
+  let qualityArchiveError;
   if(openingFilm && page && !page.isClosed()) {
     const sound=await page.evaluate(async()=>{
       const probe=window.riversideSoundProbe;
@@ -392,6 +394,20 @@ try {
       await writeFile(path.join(art,'实机声音记录.json'),JSON.stringify(timing,null,2));
     }
   }
+  if(qualityCase) try {
+    const current=page && !page.isClosed();
+    const authorPrefix=mode==='mock'?null:'RIVERSIDE_'+mode.toUpperCase()+'_';
+    const file=await qualityTools.writeQualityRun({art,root,runtime:path.join(temp,'runtime'),qualityCase,health:connectedHealth,build:qualityBuild,
+      ...qualitySession,mode,kind:replayConcert?'archive_replay':mode==='mock'?'mock':'real_provider',
+      startSave:qualityStartSave,endSave:current?await saved().catch(()=>null):null,
+      browser:current?await page.evaluate(()=>({userAgent:navigator.userAgent,headless:true})).catch(()=>null):null,
+      viewport:current?page.viewportSize():null,error:qualityFailure,
+      routeSource:providerArg?'--provider':process.argv.includes('--real') && process.env.RIVERSIDE_AGENT?'RIVERSIDE_AGENT':'runner_default',
+      requestedModel:authorPrefix?process.env[authorPrefix+'MODEL']:null,requestedEffort:authorPrefix?process.env[authorPrefix+'EFFORT']:null,
+      sampleMode:process.argv.some(arg=>arg==='--check-safe-delivery' || arg.startsWith('--episode-choice='))?'controlled':'natural',
+      pace:process.argv.find(arg=>arg.startsWith('--pace='))?.slice(7),continueAfterGap:process.argv.includes('--continue-after-gap')});
+    console.log('质量基线记录 '+file);
+  } catch(error) {qualityArchiveError=error;console.error('质量基线归档失败。',error.message);}
   if (ctx) await ctx.close();
   if (mode !== 'mock' && episodes) {
     try { await recordAuthorRun(); } catch (error) { console.error('作者计量记录读取失败。',error.message); }
@@ -403,6 +419,7 @@ try {
   else host.kill();
   if (!retainSession && !resumeDir && path.dirname(temp) === path.resolve(tmpdir()) && path.basename(temp).startsWith('riverside-letter-'))
     await rm(temp, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
+  if(qualityArchiveError && !qualityFailure) throw qualityArchiveError;
 }
 async function recordAuthorRun() {
   const root=path.join(temp,'runtime'), jobsPath=path.join(root,'journeys');

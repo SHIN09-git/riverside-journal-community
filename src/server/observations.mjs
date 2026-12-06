@@ -19,6 +19,7 @@ class EventArchive {
     this.events.set(event.eventId,event);
     const targets=new Set(event.targetIds);
     if(event.payload.questId) targets.add(event.payload.questId);
+    if(event.kind==='package_activated') targets.add(event.payload.contentHash);
     for(const id of targets) {
       const list=this.byTarget.get(id) ?? [];
       list.push(event);

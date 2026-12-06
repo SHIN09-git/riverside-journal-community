@@ -1,28 +1,32 @@
 // Instrument the browser's real audio output graph. Playback and persistence still run normally.
 export function installSoundProbe(recordMedia=false) {
   const probe=window.riversideSoundProbe={contexts:0,voices:[],themes:[]},Native=window.AudioContext,edges=new WeakMap(),records=new WeakMap();
+  const samples=recordMedia==='samples',metering=samples || recordMedia==='meters',loops=new Map();
   let capture,recorder,chunks,meter;
+  const record=(stream,mimeType)=>{
+    recorder=new MediaRecorder(stream,{mimeType});
+    chunks=[];recorder.ondataavailable=e=>chunks.push(e.data);recorder.start();
+  };
   const wire=AudioNode.prototype.connect;
   AudioNode.prototype.connect=function(to,...ports) {
     if(capture && to===this.context.destination && this.context===capture.context) wire.call(this,capture);
-    if(recordMedia==='meters' && to===this.context.destination) {
+    if(metering && to===this.context.destination) {
       meter=this.context.createAnalyser();meter.fftSize=2048;wire.call(this,meter);
     }
     const result=wire.call(this,to,...ports);edges.set(this,to);return result;
   };
-  if(recordMedia==='meters') probe.level=()=>{
+  if(metering) probe.level=()=>{
     if(!meter) return null;
     const values=new Float32Array(meter.fftSize);meter.getFloatTimeDomainData(values);
     return Math.sqrt(values.reduce((sum,v)=>sum+v*v,0)/values.length);
   };
+  if(samples) probe.activeLoops=()=>[...loops].map(([source,voice])=>({...voice,gain:edges.get(source)?.gain?.value}));
   window.AudioContext=class extends Native {
     constructor(...args){
       super(...args);probe.contexts++;
       if(recordMedia) capture=this.createMediaStreamDestination();
       if(recordMedia==='audio') {
-        recorder=new MediaRecorder(capture.stream,{mimeType:'audio/webm;codecs=opus'});
-        chunks=[];recorder.ondataavailable=e=>chunks.push(e.data);
-        recorder.start();probe.audioStartedAt=Date.now();
+        record(capture.stream,'audio/webm;codecs=opus');probe.audioStartedAt=Date.now();
       }
     }
     createMediaElementSource(element) {
@@ -45,6 +49,7 @@ export function installSoundProbe(recordMedia=false) {
       const voice={ms:Math.round(this.buffer.duration*1000),at:performance.now(),loop:this.loop,rms:Math.sqrt(energy/Math.ceil(b.length/8)),
         connected:destination===this.context.destination,state:this.context.state,stopped:false};
       probe.voices.push(voice);records.set(this,voice);
+      if(samples && this.loop) loops.set(this,voice);
     }
     return result;
   };
@@ -52,14 +57,15 @@ export function installSoundProbe(recordMedia=false) {
   AudioBufferSourceNode.prototype.stop=function(...args) {
     const result=stop.apply(this,args),voice=records.get(this);
     if(voice) voice.stopped=true;
+    loops.delete(this);
     return result;
   };
   if(recordMedia) {
     probe.record=()=>{
+      if(samples) return record(capture.stream,'audio/webm;codecs=opus');
       const canvas=document.querySelector('#phaser canvas'),stream=canvas.captureStream(60);
       if(capture) for(const track of capture.stream.getAudioTracks()) stream.addTrack(track);
-      recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8,opus'});
-      chunks=[];recorder.ondataavailable=e=>chunks.push(e.data);recorder.start();
+      record(stream,'video/webm;codecs=vp8,opus');
     };
     probe.save=async()=>{
       if(!recorder || recorder.state==='inactive') return null;

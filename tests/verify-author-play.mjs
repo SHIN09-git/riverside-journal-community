@@ -21,15 +21,15 @@ import {observeAuthorHandoff} from './author-play-handoff.mjs';
 import {respondToWarden} from './warden-input.mjs';
 import {soundProbe} from './sound-probe.mjs';
 
-export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin,art,temp,mode,buildId}) {
+export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin,art,temp,mode,buildId,installed,qualityCase}) {
   const initial=await saved(), target={worldId:initial.worldId,branchId:initial.branchId};
-  const suggested=process.argv.find(arg=>arg.startsWith('--opening-route='))?.split('=')[1]?.split(':');
+  const suggested=installed?.openingRoute ?? process.argv.find(arg=>arg.startsWith('--opening-route='))?.split('=')[1]?.split(':');
   const preset=suggested && openingRoutes[suggested[0]]?.answers[Number(suggested[1])];
   if(suggested && !preset) throw Error('未登记的伊芙对话选项');
-  const intent=preset?.words || process.env.RIVERSIDE_TEST_INTENT || firstStops[0];
+  const intent=qualityCase?.intent || preset?.words || process.env.RIVERSIDE_TEST_INTENT || firstStops[0];
   const pace=process.argv.find(x=>x.startsWith('--pace='))?.slice(7);
   const continueAfterGap=process.argv.includes('--continue-after-gap');
-  const naturalOnly=process.argv.includes('--natural-opportunities');
+  const naturalOnly=qualityCase?.naturalOpportunities || process.argv.includes('--natural-opportunities');
   const intentAfterGate=process.argv.includes('--intent-after-gate');
   const selectedChoices=new Map(process.argv.filter(arg=>arg.startsWith('--episode-choice='))
     .map(arg=>arg.slice('--episode-choice='.length).split(':')).map(([node,index])=>[node,Number(index)]));
@@ -189,6 +189,7 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
       const updated=await whenState(s=>s.whitebriar.destination?.words===intent,'路引保存');
       log(place===white.gate?'在断旗关战后写下自由愿望':'在伊芙面前写下目的地',
         {event:updated.whitebriar.destination.eventId,victory:updated.whitebriar.victory});
+      await installed?.intent(updated);
       if(place===white.ivy && controlled) {
         const matched=await until(async()=>(await status()).recent.find(j=>j.triggerEventId===updated.whitebriar.destination.eventId),
           '伊芙收尾时后台已接收第一站',10000);
@@ -203,8 +204,11 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
     let w;
     if(!intentAfterGate) w=await writeWish(white.ivy);
     else await walk(p=>p.x===18 && p.y===12);
+    installed?.expect('swordGranted');
     await choose(white.mara,'white:sword');
+    if(installed) await installed.sword(await saved());
     log('从玛菈手中领到短剑和伤药');
+    installed?.expect('passCleared');
     for(let i=0;i<2;i++) await until(async()=>{
       const foe=(await saved()).whitebriar.soldiers[i];
       if(!foe.hp) return true;
@@ -237,6 +241,7 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
       await respondToWarden(page,s,reader);
       await delay(120);
     },'打开断旗关',140000);
+    if(installed) await installed.gate(await saved());
     log('打通断旗关',{beganAt:fightingAt});
     if(pace==='explore') {
       await travel('木桥村',white.village);await choose(white.mara,'white:bread-receipt');
@@ -257,7 +262,7 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
       else await dismiss();
     } else await dismiss();
     let firstRedirected=false;
-    const first=await until(async()=>{
+    const first=installed?await installed.delivery():await until(async()=>{
       const s=await saved(), active=s.activePackages.find(p=>p.anchorId===white.gate);
       if(active) return active;
       const latest=(await status()).latest,subject=w.whitebriar.destination.eventId;
@@ -281,8 +286,13 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
         throw Error('首站的投递在接入前撤回。请核对最新事实和候选依赖。');
       await delay(850);
     },'等到可以进入玩家选择的首站',mode==='mock'?900000:3600000);
-    await dismiss();await object(white.gate);await reply('passage:'+first.regionId);await dismiss();
+    installed?.expect('actuallyPlayable');
+    await dismiss();await object(white.gate);
+    const passage=await revealReply(page,page.locator('[data-act="passage:'+first.regionId+'"]'));
+    await installed?.beforeEntry(passage,first);
+    await passage.click();await dismiss();
     await whenState(s=>s.player.region===first.regionId,'进入首站');
+    await installed?.entered(first);
     await crossing?.afterArrival();
     log('实际进入首站',{hash:first.contentHash,region:first.regionId});
     await captureFixtures();
@@ -303,20 +313,20 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
       '演出场地播放实际曲子');
       log('舞台的乐曲已连接到实际音频输出',{music,region:first.regionId});
       await page.keyboard.press('Escape');
+      const off=await until(async()=>(await tracks()).findLast(track=>track.stopped),'打开菜单后乐曲停止');
       await page.getByRole('button',{name:'设置',exact:true}).click();
       await page.getByText('分项音量',{exact:true}).click();
       await page.locator('#volume-music').fill('0');
-      const off=await until(async()=>(await tracks()).findLast(track=>track.stopped),'关掉音乐声道后乐曲停止');
       const muted=await reader.world(await saved());
       const stage=muted.catalog.get(first.regionId).places.find(p=>p.fixture?.kind==='music-stage');
       assert.equal(stage?.fixture.state,'playing');
       await page.locator('#volume-music').fill('65');
-      const on=await until(async()=>(await tracks()).findLast(track=>!track.stopped),'恢复音乐声道后重新播放');
-      assert.equal(on.ms,off.ms);
-      log('音乐声道可以停止并恢复播放',{off,on,mutedStage:stage.fixture.state});
       await page.locator('[data-act="back"]').click();
       await page.getByRole('button',{name:'继续游戏',exact:true}).click();
       await page.locator('dialog[open]').waitFor({state:'hidden'});
+      const on=await until(async()=>(await tracks()).findLast(track=>!track.stopped),'返回现场后重新播放');
+      assert.equal(on.ms,off.ms);
+      log('演出播放随菜单暂停与恢复',{off,on,mutedStage:stage.fixture.state});
     }
     if(process.argv.includes('--collect-post-herb')) {
       const region=(await reader.world(await saved())).catalog.get(first.regionId);
@@ -339,7 +349,9 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
         bag:s.player.bag,gold:s.player.gold,hash:first.contentHash});
       await dismiss();
     }
+    return first;
   }
+  if(installed) return installed.play(await opening());
   try {
     if(process.argv.includes('--resume-author-save')) {
       assert.ok(initial.activePackages.length && initial.chapters?.length,'原浏览器档须已在生成章节游玩');
@@ -350,14 +362,14 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
         bag:initial.player.bag,gold:initial.player.gold});
     } else await opening();
     assert.equal((await status()).mode,mode);
-    const wantedChapters=Number(process.argv.find(x=>x.startsWith('--chapters='))?.slice(11) ?? 0);
+    const wantedChapters=qualityCase?.chapters ?? Number(process.argv.find(x=>x.startsWith('--chapters='))?.slice(11) ?? 0);
     const minPlayMinutes=Number(process.argv.find(x=>x.startsWith('--min-play-minutes='))?.split('=')[1] ?? 0);
     assert.ok(Number.isFinite(minPlayMinutes) && minPlayMinutes>=0 && minPlayMinutes<=75);
     run.requestedPlayMinutes=minPlayMinutes;
     if(wantedChapters>0) {
       const roads=[];
       await verifyStream({page,saved,whenState,until,origin,art,temp,mode,errors:[],route:'chapters',selectedChoices,
-        preferAudience:process.argv.includes('--check-concert-arrival'),
+        preferAudience:qualityCase?.id==='S-01' || process.argv.includes('--check-concert-arrival'),
         ...(checkFixtureActions && {inspectFixture}),
         ...(checkFixtureActions && checkOldPost && {recordRoad:road=>roads.push(road)}),
         btn:label=>page.getByRole('button',{name:label,exact:true}),

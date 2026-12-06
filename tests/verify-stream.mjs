@@ -73,7 +73,10 @@ export async function verifyStream(context) {
         await object(link.place.id);
         const hash=world.state.activePackages.find(p=>p.regionId===link.to)?.contentHash;
         const selector='[data-act="passage:'+link.to+'"]';
-        await onTopic(link.to,hash,selector);await click(selector);
+        await onTopic(link.to,hash,selector);
+        const passage=await revealReply(page,page.locator(selector));
+        await context.beforePassage?.(link.to,hash,passage);
+        await passage.click();
       } else await takeRoad(link.tile);
       await whenState(s=>s.player.region===link.to,'沿路走到 '+link.to);
       await page.waitForFunction(name=>document.querySelector('#phaser canvas')?.getAttribute('aria-label')?.startsWith(name+'游戏地图'),world.catalog.get(link.to).name);
@@ -190,6 +193,14 @@ export async function verifyStream(context) {
     },'等到一段可操作的现场',500000);
     return found;
   }
+  async function showChoice({ref,map},node) {
+    const id=node.at.includes('/')?node.at:map.id.slice(0,map.id.lastIndexOf('/')+1)+node.at;
+    const operation=node.choices.map((_,index)=>fixtureActionAt(map.episode,node.id,index)).find(Boolean);
+    await visit(id,operation && context.inspectFixture ? place=>context.inspectFixture(place,operation) : undefined);
+    const selector='[data-act^="event:'+map.id+':'+node.id+':"]';
+    await onTopic(map.id,ref.contentHash,selector);
+    return revealReply(page,page.locator(selector));
+  }
   async function playOne({ref,map,job},stage,words) {
     if(map.mechanic) {
       assert.ok(job,'试玩脚本缺少机关投递记录 '+map.name);
@@ -208,11 +219,8 @@ export async function verifyStream(context) {
     const area=landmark?landmark.region.id:n.at==='site'?map.id:n.at;
     let choices=[],chosen;
     if(n.on==='choice') {
-      const operation=n.choices.map((_,index)=>fixtureActionAt(map.episode,n.id,index)).find(Boolean);
-      await visit(id,operation && context.inspectFixture ? place=>context.inspectFixture(place,operation) : undefined);
       const selector='[data-act^="event:'+map.id+':'+n.id+':"]';
-      await onTopic(map.id,ref.contentHash,selector);
-      await revealReply(page,page.locator(selector));
+      await showChoice({ref,map},n);
       choices=await page.locator(selector).evaluateAll(buttons=>buttons.map(b=>({text:b.textContent,enabled:!b.disabled,id:b.dataset.act})));
       const available=choices.filter(c=>c.enabled);
       const selected=context.selectedChoices?.get(n.id);
@@ -313,7 +321,7 @@ export async function verifyStream(context) {
       result:resolved?.outcome,pay:resolved?.pay,gain:resolved?.gain,
       resources:{before:{gold:before.player.gold,...before.player.bag},after:{gold:next.player.gold,...next.player.bag}}});
   }
-  if(context.playRoute) return context.playRoute({go,visit,playOne,reader,director,played});
+  if(context.playRoute) return context.playRoute({go,visit,dismiss,playOne,showChoice,reader,director,played});
   async function mixedJourney() {
     await object(river.elder);await btn('我去梯田找粮仓').click();
     const abandoned=await until(async()=>{const j=(await director()).latest;return j?.stage==='running' && j;},'第一份口信开始写');

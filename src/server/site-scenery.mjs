@@ -105,5 +105,5 @@ export function composeSite(draft, moments) {
       if(clearSite(prop)) {props.push(prop);break;}
     }
   }
-  return {...site,props};
+  return {...site,props,...(recipe && {soundscape:recipe.soundscape})};
 }

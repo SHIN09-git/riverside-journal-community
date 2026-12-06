@@ -13,7 +13,7 @@ import {editorialNote} from './editorial';
 import {choiceActionContract,fixtureAction,fixtureActionKind,fixtureActionLabel,fixtureActionOutcome,fixtureFrame,fixtureKind,fixtureSchema,fixtureState,
   type FixtureAction,type FixtureTransition,type FixtureView} from './site-fixtures';
 import {authoredPlayContract,checkPlayContract,playContract,promiseRecord} from './play-contract';
-import {propKinds,siteRecipeIds} from './scenery';
+import {propKinds,siteRecipeIds,siteSoundscapes} from './scenery';
 
 const word = z.string().trim().min(1).max(100);
 const prose = z.string().trim().min(1).max(300);
@@ -38,6 +38,7 @@ const site = z.strictObject({
   width: z.number().int().min(14).max(34), height: z.number().int().min(10).max(21),
   ground: z.enum(['g','s','c']), open: z.boolean(), passage: word.max(34),
   music: z.literal('market-reel').nullable().optional(),
+  soundscape: z.enum(siteSoundscapes).optional(),
   patches: z.array(patch).max(18), people: z.array(actor).max(12),encounters:siteEncounters.optional(),
   props: z.array(z.strictObject({ kind: z.enum(propKinds),
     x: coord, y: coord, variant: z.number().int().min(0).max(3),assetId:z.string().max(80).nullable().optional() })).max(48)
@@ -74,7 +75,7 @@ export const episodeSchema = z.strictObject({
   anchor: ref, site: site.nullable(), moments: z.array(moment).min(1).max(12)
 });
 const scenery = z.enum(['courtyard','woodland','quay',...siteRecipeIds]).nullable();
-const authoredSite = site.extend({scenery:scenery.optional()});
+const authoredSite = site.omit({soundscape:true}).extend({scenery:scenery.optional()});
 const authoredPlainChoice = plainChoice.extend({visitor:visitor.nullable()});
 const authoredFixtureChoice = authoredPlainChoice.omit({label:true,outcome:true,pay:true,gain:true,via:true})
   .extend({action:fixtureChoiceAction,flavor:prose.nullable()});

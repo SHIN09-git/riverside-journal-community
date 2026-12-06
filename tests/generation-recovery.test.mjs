@@ -63,9 +63,15 @@ function worldFixture(api,initial=newAdventure('test')) {
   const persist=async(_before,_after,batch)=>events.push(...batch.map(event=>({...event,recordedAt:Date.now()})));
   const game=new WorldStore(initial,seedCatalog,persist);
   const target={worldId:initial.worldId,branchId:initial.branchId};
-  const pulse=async (server=api,{retryId,buildId='test'}={})=>{
+  const pulse=async (server=api,{retryId,buildId='test',separateActions=false}={})=>{
     const s=game.state;
-    return server.playerActivity({schemaVersion:2,target,events:events.splice(0),observedAt:Date.now(),playing:true,retryId,
+    const pending=events.splice(0);
+    if(separateActions && pending.length) {
+      const {receiveActions}=await import('../src/server/observations.mjs');
+      const receipt=await receiveActions({target,events:pending,afterEventSeq:0,throughEventSeq:s.eventSeq});
+      assert.deepEqual(receipt.acceptedEventIds,pending.map(event=>event.eventId));
+    }
+    return server.playerActivity({schemaVersion:2,target,events:separateActions?[]:pending,observedAt:Date.now(),playing:true,retryId,
       snapshotStateRevision:s.stateRevision,snapshotEventSeq:s.eventSeq,worldSummary:{world:authorWorld(s,game.catalog),
         candidateFacts:factsForCandidate(s,game.catalog),region:game.catalog.get(s.player.region).name,
         position:{x:s.player.x,y:s.player.y},quest:s.quest.stage,donated:s.facts.donated,known:[],
@@ -619,7 +625,7 @@ test('本地制作流程故障回放',async t=>{
       assert.equal(scenarios.get(w.target.worldId).turns,1);
       assert.equal((await w.game.activate(await packageAt(root,done.hash),w.persist,offer)).phase,'active');
       await api.confirmOffer(w.game.state.offerDecisions[done.hash]);
-      await w.pulse();
+      await w.pulse(api,{separateActions:true});
       assert.equal(w.latest().entryState,'blocked_by_gameplay');
       // Start from a controlled last-hit combat fixture, then let the normal
       // attack, world event, and passage code prove the gate handoff.
@@ -631,18 +637,20 @@ test('本地制作流程故障回放',async t=>{
       Object.assign(whiteState.boss,{hp:2,pose:'stunned',struck:false});
       assert.equal((await g.perform(draft=>draft.attack(white.warden))).ok,true);
       assert.ok(g.state.whitebriar.victory);
-      await w.pulse();
+      await w.pulse(api,{separateActions:true});
       assert.equal(w.latest().entryState,'ready');
       const gate=g.catalog.locate(white.gate).place;
       const route=g.catalog.route(white.pass,g.state.player,tile=>distance(tile,gate)===1);
       assert.ok(route);
       for(const tile of route) assert.ok(await g.perform(draft=>draft.step(face(draft.state.player,tile))));
       const region=g.state.activePackages.find(pack=>pack.contentHash===done.hash).regionId;
+      const entryEventId=g.state.branchId+':'+(g.state.eventSeq+1);
       assert.ok((await g.perform(draft=>draft.takePassage(region))).ok);
-      const receipt=await w.pulse();
+      const receipt=await w.pulse(api,{separateActions:true});
       const observedEntry=w.latest();
       assert.equal(observedEntry.entryState,'active',JSON.stringify({receipt,region,actualRegion:g.state.player.region,
         recent:g.state.history.slice(-5),installed:(await state(done.id)).installedRegion,entry:observedEntry.times}));
+      assert.equal((await state(done.id)).entryEventId,entryEventId);
       const trace={base:originalEvent.artifactHash,patch:attempt.patch.sha256,merged:attempt.artifact.sha256,
         stagedHash:done.hash,chargedMs:done.budget.productionBudgetUsedMs,gateWaitMs:900_000,
         stagedAt:done.times.published,actuallyPlayableAt:w.latest().times.actuallyPlayable,

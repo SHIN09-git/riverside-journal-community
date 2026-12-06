@@ -7,7 +7,7 @@ import type {World,WorldStore} from '../world/store';
 import {combatBeatId,white,type CombatPresentationEvent} from '../contracts/whitebriar';
 import {episodeState} from '../contracts/episode';
 import {canPullWardenBell,wardenEngaged} from '../world/whitebriar';
-import {OpeningSoundscape,soundLocation,type SoundLocation,type ListeningMode} from './opening-soundscape';
+import {conversationGain,OpeningSoundscape,soundLocation,type SoundLocation,type ListeningMode} from './opening-soundscape';
 import {random} from './pixels';
 import {marketReel} from './market-music';
 
@@ -125,7 +125,7 @@ export class GameAudio {
   private location:SoundLocation;
   private listening:ListeningMode='away';
   private readyCue=false;
-  private marketBand?:AudioBufferSourceNode;
+  private marketBand?:{source:AudioBufferSourceNode;gain:GainNode;level:number};
   private bandBuffer?:AudioBuffer;
   private atPerformance=false;
   private voiceBuffers=new Map<OpeningVoice,Promise<AudioBuffer|undefined>>();
@@ -151,12 +151,15 @@ export class GameAudio {
       }
     } catch { /* Sound preferences can be used for the current visit without storage. */ }
     let previous=world.state;
-    this.location=soundLocation(world.catalog.get(previous.player.region),previous);
-    this.atPerformance=performing(world.catalog.get(previous.player.region));
+    const initialRegion=world.catalog.get(previous.player.region);
+    this.location=soundLocation(initialRegion,previous);
+    this.atPerformance=performing(initialRegion);
     const stop=world.subscribe((state,_change,events=[],presentation=[])=>{
       const before=previous;previous=state;
       const here=world.catalog.get(state.player.region),moved=before.player.region!==state.player.region || !same(before.player,state.player);
-      if(moved || before.whitebriar!==state.whitebriar || events.length || presentation.length) {
+      const playing=performing(here);
+      if(moved || before.whitebriar!==state.whitebriar || events.length || presentation.length || this.atPerformance!==playing) {
+        this.atPerformance=playing;
         this.location=soundLocation(here,state);this.mixField();
       }
       if(events.some(e=>e.kind==='package_activated' && e.payload.entryCondition==='available-action')) this.readyCue=true;
@@ -167,11 +170,6 @@ export class GameAudio {
       })) this.readyCue=true;
       if(before.player.region!==state.player.region) {
         this.skipWarden();this.stopEffects();
-      }
-      const playing=performing(here);
-      if(this.atPerformance!==playing || before.player.region!==state.player.region) {
-        this.atPerformance=playing;
-        this.playMarketMusic();
       }
       if(presentation.length) {
         for(const event of presentation) {
@@ -193,8 +191,8 @@ export class GameAudio {
       if(cue) this.play(cue);
       else if(moved) this.play(surface(here,state.player));
     });
-    const blur=()=>{this.frame(false);this.skipWarden();this.stopEffects();this.level();this.playMarketMusic();};
-    const focus=()=>{this.level();this.playMarketMusic();};
+    const blur=()=>{this.frame(false);this.skipWarden();this.stopEffects();this.level();};
+    const focus=()=>this.level();
     const visibility=()=>{if(document.hidden) blur();else focus();};
     window.addEventListener('blur',blur);
     window.addEventListener('focus',focus);
@@ -225,7 +223,7 @@ export class GameAudio {
           (kind,output)=>this.source(kind,output));
         this.soundscape.selectVillageRecording();
       }
-      const audible=()=>{this.mixField();this.playMarketMusic();};
+      const audible=()=>this.mixField();
       if(this.context.state!=='running') void this.context.resume().then(audible).catch(()=>{});
       else audible();
     } catch { /* Some browsers have no output device. Gameplay still provides visual feedback. */ }
@@ -233,7 +231,7 @@ export class GameAudio {
   set(settings:SoundSettings) {
     this.settings={...settings,volume:percent(settings.volume,55)};
     try {localStorage.setItem(preference,JSON.stringify(this.settings));} catch { /* Keep the in-memory preference. */ }
-    this.level();this.mixField();this.playMarketMusic();
+    this.level();this.mixField();
     if(settings.muted || settings.volume===0 || !settings.groups.voice) this.skipWarden();
     if(settings.muted || !settings.volume || !settings.groups.effects) this.stopEffects();
   }
@@ -364,25 +362,34 @@ export class GameAudio {
   private mixField() {
     const enabled=this.context?.state==='running' && !this.settings.muted && this.settings.volume>0 &&
       !document.hidden && document.hasFocus();
+    const music=enabled && this.settings.groups.music>0;
+    const performance=music && this.atPerformance && (this.listening==='field' || this.listening==='conversation');
     this.soundscape?.update(this.location,this.listening,enabled && this.settings.groups.ambience>0,
-      enabled && this.settings.groups.music>0);
+      music,performance);
+    this.playMarketMusic(performance);
   }
-  private playMarketMusic() {
+  private playMarketMusic(audible:boolean) {
     const ctx=this.context,bus=this.buses.get('music');
-    const audible=this.atPerformance && ctx?.state==='running' && !this.settings.muted &&
-      this.settings.volume>0 && this.settings.groups.music>0 && !document.hidden && document.hasFocus();
     if(!audible || !ctx || !bus) {
-      this.marketBand?.stop();
+      this.marketBand?.source.stop();
       this.marketBand=undefined;
       return;
     }
-    if(this.marketBand) return;
-    const source=ctx.createBufferSource();
+    const level=this.listening==='conversation' ? conversationGain : 1;
+    if(this.marketBand) {
+      if(this.marketBand.level!==level) {
+        this.marketBand.gain.gain.setTargetAtTime(level,ctx.currentTime,.18);
+        this.marketBand.level=level;
+      }
+      return;
+    }
+    const source=ctx.createBufferSource(),gain=ctx.createGain();
     source.buffer=this.bandBuffer ??= marketReel(ctx);
     source.loop=true;
-    source.connect(bus);
-    source.onended=()=>source.disconnect();
+    gain.gain.value=level;
+    source.connect(gain);gain.connect(bus);
+    source.onended=()=>{source.disconnect();gain.disconnect();};
     source.start();
-    this.marketBand=source;
+    this.marketBand={source,gain,level};
   }
 }

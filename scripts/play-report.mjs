@@ -6,6 +6,7 @@ import {worldTarget} from '../src/contracts/candidate.ts';
 import {isNewsInquiry} from '../src/contracts/observation.ts';
 import {white} from '../src/contracts/whitebriar.ts';
 import {runtimeDir} from '../src/server/local.mjs';
+import {groupRequestJobs} from './request-lineage.mjs';
 
 const json=async file=>JSON.parse(await readFile(file,'utf8'));
 async function entries(dir) {
@@ -101,6 +102,8 @@ function jobReport(job,events,byId,checkpoint) {
   const arrival=related.find(e=>e.origin==='player' && e.kind==='region_entered' && e.payload.to===region);
   const firstAction=related.find(played);
   const firsthand=related.find(e=>e===arrival || e===firstAction);
+  const fixtureActions=outcomes.filter(e=>e.kind==='choice_committed' && e.payload.fixtureReceipt)
+    .map(e=>({...stamp(e),receipt:e.payload.fixtureReceipt}));
   const firstAttemptTime=key=>(job.attempts ?? []).find(a=>Number.isFinite(a[key]))?.[key] ?? t[key] ?? null;
   const times={
     actionCommitted:trigger?.recordedAt ?? null,observationAccepted:trigger?.acceptedAt ?? null,
@@ -118,6 +121,7 @@ function jobReport(job,events,byId,checkpoint) {
     buildId:job.buildId,authorRuntimeRevision:job.authorRuntimeRevision ?? null,
     supplyClass:job.request.supplyClass ?? null,
     intentEventId:job.request.journey?.intentEventId ?? job.request.letterEventId ?? null,
+    journeyKind:job.request.journey?.kind ?? null,journeyDepth:job.request.journey?.depth ?? null,
     author:job.source,model:job.model ?? null,source:candidate?.provenance.mode ?? (job.source==='mock'?'mock':null),
     chapterId:job.request.journey?.rootEventId ?? job.request.chainRoot ?? null,
     chapterInquiry:job.request.journey?.kind==='chapter' && job.request.journey.depth===1 && job.play?.newSite &&
@@ -132,7 +136,8 @@ function jobReport(job,events,byId,checkpoint) {
     payload:candidate?.payload.kind ?? null,protocol:candidate?.payload.handler ?? candidate?.requiredCapabilities ?? null,
     hash:hash ?? null,causes:causeIds.map(id=>stamp(eventFor(id)) ?? {id,at:null,acceptedAt:null}),planEvent:stamp(planEvent),trigger:stamp(trigger),
     times,actionToReadyMs:times.clientReady!==null && times.actionCommitted!==null?Math.max(0,times.clientReady-times.actionCommitted):null,
-    firsthand:stamp(firsthand),arrival:stamp(arrival),firstAction:stamp(firstAction),outcomes:outcomes.map(stamp),
+    regionId:region ?? null,activation:stamp(activated),
+    firsthand:stamp(firsthand),arrival:stamp(arrival),firstAction:stamp(firstAction),outcomes:outcomes.map(stamp),fixtureActions,
     attempts:(job.attempts ?? []).map(a=>({number:a.number,attemptId:a.token ?? null,kind:a.kind ?? null,
       parentAttemptId:a.parentAttemptId ?? null,authorRuntimeRevision:a.authorRuntimeRevision ?? null,runIdentity:a.runIdentity ?? null,
       session:a.sessionId ?? null,turn:a.sessionTurn ?? null,
@@ -235,11 +240,17 @@ export async function readPlayReport(root=runtimeDir,requested) {
   const gate=gateEvent ?? (gateId && (await checkpointCauses(branch,target,new Set([gateId]))).get(gateId));
   const handoffs=jobs.map(job=>handoffReading(job,inquiries,gate?.recordedAt,calls));
   const requests=requestReadings(jobs,handoffs);
+  const journeyIntents=events.filter(e=>e.kind==='intent_expressed' && e.origin==='player')
+    .map(e=>({...stamp(e),sequence:e.eventSeq,words:e.payload.words,inputSource:e.payload.inputSource ?? null,
+      chapter:e.payload.chapter ?? null,retryOf:e.payload.retryOf ?? null,causeEventIds:e.causeEventIds}));
+  const chapterResults=events.filter(e=>e.kind==='chapter_transition' && e.payload.state!=='goal_declined')
+    .map(e=>({...stamp(e),sequence:e.eventSeq,rootEventId:e.payload.rootEventId,state:e.payload.state,
+      regionId:e.targetIds[0] ?? null,causeEventIds:e.causeEventIds}));
   const totalTokens=field=>calls.length && calls.every(c=>Number.isFinite(c.usage?.[field]))
     ? calls.reduce((total,c)=>total+c.usage[field],0) : null;
   return {target,build:latest.buildId,acceptedEvents:events.length,snapshotAt:latest.observedAt,gameTick:latest.worldSummary.gameTick,
     play:{first:stamp(play[0]),last:stamp(play.at(-1)),screenTime,actionsByKind:Object.fromEntries([...new Set(play.map(e=>e.kind))].map(k=>[k,play.filter(e=>e.kind===k).length]))},
-    jobs,inquiries,handoffs,requests,cost:{calls:calls.length,
+    jobs,inquiries,handoffs,requests,journeyIntents,chapterResults,cost:{calls:calls.length,
       unreported:calls.filter(c=>c.usage?.input_tokens==null || c.usage?.output_tokens==null).length,
       inputTokens:totalTokens('input_tokens'),outputTokens:totalTokens('output_tokens'),records:calls}};
 }
@@ -291,17 +302,10 @@ export function handoffReading(job,inquiries,gateAt,calls) {
 }
 
 export function requestReadings(jobs,handoffs) {
-  const groups=new Map(), identities=new Map();
-  for(const job of jobs) {
-    const id=job.requestId ?? identities.get(job.previousJobId) ?? job.jobId;
-    identities.set(job.jobId,id);
-    if(!groups.has(id)) groups.set(id,[]);
-    groups.get(id).push(job);
-  }
   const byJob=new Map(handoffs.map(row=>[row.jobId,row]));
   const earliest=values=>values.filter(Number.isFinite).sort((a,b)=>a-b)[0] ?? null;
   const since=(start,end)=>start==null || end==null?null:Math.max(0,end-start);
-  return [...groups].map(([requestId,lineage])=>{
+  return groupRequestJobs(jobs).map(({requestId,lineageJobId=null,identity,jobs:lineage})=>{
     const entries=lineage.map(job=>byJob.get(job.jobId)).filter(Boolean);
     const first=lineage[0],last=lineage.at(-1);
     const submittedAt=first.production?.requestStartedAt ?? first.times.planStarted;
@@ -321,7 +325,7 @@ export function requestReadings(jobs,handoffs) {
     }
     const activityBeforePlay=entries.flatMap(row=>row.playerAlternativeChosen?[row.playerAlternativeChosen]:[])
       .filter(action=>actuallyPlayableAt==null || action.at<actuallyPlayableAt);
-    return {requestId,target:first.target,jobIds:lineage.map(job=>job.jobId),plannedUnits,stagedHashes,
+    return {requestId,lineageJobId,identity,target:first.target,jobIds:lineage.map(job=>job.jobId),plannedUnits,stagedHashes,
       allUnitsStaged:stagedHashes.length>=plannedUnits,requestedAt,submittedAt,resourcesReadyAt,firstNeedAt,actuallyPlayableAt,
       stagedAt,requestToStagedMs:since(requestedAt,stagedAt),
       requestToResourcesReadyMs:since(requestedAt,resourcesReadyAt),requestToActuallyPlayableMs:since(requestedAt,actuallyPlayableAt),

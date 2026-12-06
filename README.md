@@ -47,7 +47,15 @@
 
 在项目目录运行 `npm ci --include=dev`，再按 [PLAY.md](PLAY.md) 带上当前作者参数运行 `npm run play`。启动器会在需要时构建客户端。运行 `npm run build` 和 `npm test` 可检查构建和游戏规则。纯本地模拟作者可用环境变量 `RIVERSIDE_AGENT=mock` 和 `npm start` 启动。专门重放 v0.1 原版界面的浏览器用例另需以 `RIVERSIDE_LEGACY_CLIENT` 指定该版历史构建。
 
-构建完成后，用 Python 3 运行 `python scripts/player-package.py`，分享包与 SHA-256 校验文件会写到 `output/`。Windows 可用 `Get-FileHash .\riverside-journal-v0.9.4-player.zip -Algorithm SHA256` 与校验文件对照。
+构建完成后，用 Python 3 运行 `python scripts/player-package.py`，分享包与 SHA-256 校验文件会写到 `output/`。Windows 可用 `Get-FileHash .\riverside-journal-v0.9.5-player.zip -Algorithm SHA256` 与校验文件对照。
+
+## 复核首站和后续旅程
+
+从当前源码构建玩家包后，可在独立目录安装，再运行 `node tests/player-release.mjs "<已安装的游戏目录>" --full output/installed-journey`。这条检查通过浏览器从新档走到第二站，在 `installed-journey.json` 中留下各阶段的事件、地图标识和截图。它使用固定稿，外部模型调用为零。
+
+质量案例覆盖听演出、查失踪的乐器、去旧哨所救人，以及同一存档的三章旅程。本地可用 `node tests/journey-browser.mjs --author-play --provider=mock --case=S-01 --single-pass` 练习采集流程。对真实订阅作者运行同一案例会消耗该账号的额度。历史场景微基准 `bench:scenes` 单独测量生成时间，默认会调用真实作者。
+
+每场保留独立记录。用 `node scripts/quality-report.mjs --out output/quality-summary "<某场的 quality-run.json>"` 离线汇总，也可以传入多个记录。汇总区分地图发布、实际进入、愿望兑现和章节结算，真人体验评分留给实际参与者。
 
 ## 代码与素材许可
 

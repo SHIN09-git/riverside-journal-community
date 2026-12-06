@@ -1,0 +1,240 @@
+{
+  "schemaVersion": "quality-cases/v1",
+  "baselineCommit": "1aa127a69f1e98811344bc7ae2a8a1c1b20ed692",
+  "defaultExecution": "none",
+  "firstBatch": [
+    "S-01",
+    "S-02",
+    "S-03"
+  ],
+  "nextBatch": [
+    "M-01"
+  ],
+  "targetedOnly": [
+    "M-02",
+    "R-01",
+    "R-02"
+  ],
+  "openingCheckpoints": [
+    "O-01",
+    "O-02",
+    "O-03",
+    "O-04"
+  ],
+  "cases": [
+    {
+      "id": "O-04",
+      "title": "公开玩家包完整首站",
+      "phase": "opening_checkpoints",
+      "status": "not_run",
+      "playerIntent": null,
+      "intendedAuthorSource": "fixed_fixture",
+      "hardChecks": [
+        "从公开玩家包安装目录启动，从伊芙接取后自然通过关口",
+        "实际进入与演出愿望一致的首站并完成这一段",
+        "从首站提出下一意图并实际进入下一地"
+      ],
+      "requiredEvidence": [
+        "intent_confirmed",
+        "accepted_request",
+        "content_hash",
+        "region_entered",
+        "case_specific_payoff",
+        "chapter_result",
+        "next_intent"
+      ]
+    },
+    {
+      "id": "S-01",
+      "title": "自由听演出",
+      "phase": "first_real_pilots",
+      "status": "not_run",
+      "playerIntent": "我想去有乐队演出的地方，坐下来听一场。不想先帮人跑腿，也不想打架。",
+      "intendedAuthorSource": "real_codex",
+      "hardChecks": [
+        "愿望确认后可到达真实演出地点",
+        "听演出无需强制战斗或跑腿",
+        "有实际演出状态及音频或可读替代",
+        "可离开、返回和正常结束"
+      ],
+      "requiredEvidence": [
+        "intent_confirmed",
+        "accepted_request",
+        "content_hash",
+        "package_activated",
+        "region_entered",
+        "performance_started",
+        "case_specific_payoff",
+        "chapter_result",
+        "next_choice",
+        "human_observation"
+      ],
+      "notes": "静音是合法设置；published、firstAction 和任意 outcome 均不能单独视为愿望兑现。",
+      "variants": {
+        "inn": "我想找一家有小乐队的旅店，坐一会儿听首曲子。今晚想歇歇，打架和差事都先免了。"
+      },
+      "runner": {
+        "chapters": 1
+      }
+    },
+    {
+      "id": "S-02",
+      "title": "公平的小案子",
+      "phase": "first_real_pilots",
+      "status": "not_run",
+      "playerIntent": "我想在一个小镇查清丢失的乐器去了哪里。线索要能让我自己想出来，不要最后突然冒出我从没见过的人。",
+      "intendedAuthorSource": "real_codex",
+      "hardChecks": [
+        "决定性事实先于结论固定",
+        "关键线索在推断前对玩家可得",
+        "调查顺序变化不软锁",
+        "结论有证据支撑且可暂不下判断"
+      ],
+      "requiredEvidence": [
+        "initial_fact_set",
+        "clues_seen_by_player",
+        "inference_choice",
+        "consequence_state",
+        "chapter_result",
+        "human_reasoning_quote"
+      ],
+      "notes": "后台知道答案不算玩家已看见线索；不把演出先转调查当强制中期路线。",
+      "variants": {
+        "tracks": "我想自己查一查镇里那件找不到的乐器。给我些能核对的线索，让我在揭晓前就有机会推出来。"
+      },
+      "runner": {
+        "chapters": 1
+      }
+    },
+    {
+      "id": "S-03",
+      "title": "可学习的救援战",
+      "phase": "first_real_pilots",
+      "status": "not_run",
+      "playerIntent": "我想去一座旧哨所救出被困的人。可以打一场，但希望能观察敌人的动作，也能利用场地帮忙。",
+      "intendedAuthorSource": "real_codex",
+      "hardChecks": [
+        "攻击预告与命中反馈可辨",
+        "场地或已有机制有实际作用",
+        "救援改变人物状态",
+        "失败恢复及返回路线可用"
+      ],
+      "requiredEvidence": [
+        "telegraph_and_hit",
+        "player_response",
+        "tactical_effect",
+        "rescued_character_state",
+        "resource_ledger",
+        "reload_check",
+        "human_learning_quote"
+      ],
+      "notes": "不要求首战必胜，不靠加血量填时；复用现有战斗能力。",
+      "variants": {
+        "lookout": "我听说旧岗楼还有人出不来，想去帮他。要动手也行，希望能看准对方的动作，再借地形找机会。"
+      },
+      "runner": {
+        "chapters": 1
+      }
+    },
+    {
+      "id": "M-01",
+      "title": "连续三段并回访",
+      "phase": "after_first_pilots",
+      "status": "not_run",
+      "playerIntent": null,
+      "intendedAuthorSource": "real_codex",
+      "hardChecks": [
+        "同一存档连续三段",
+        "每段有目标终结",
+        "至少两项旧事实在后文有可执行影响",
+        "至少一次回访与保存重开",
+        "拒绝机会不强制转向"
+      ],
+      "requiredEvidence": [
+        "session_lineage",
+        "per_chapter_result",
+        "player_next_intents",
+        "fact_carryovers",
+        "revisit_state",
+        "save_reload_state",
+        "per_chapter_human_notes"
+      ],
+      "notes": "三段稳定后扩到五段；不预定每段类型；不得通过 continue-after-gap 悄悄更换失败目标。",
+      "runner": {
+        "chapters": 3,
+        "naturalOpportunities": true
+      }
+    },
+    {
+      "id": "M-02",
+      "title": "保持同类偏好",
+      "phase": "later_targeted",
+      "status": "not_run",
+      "playerIntent": "我就想再听一场，换一家旅店也行，不想破案。",
+      "intendedAuthorSource": "real_codex",
+      "hardChecks": [
+        "保留明确偏好",
+        "变化体现在真实可玩内容",
+        "合理同类体验不被迫改题材",
+        "既有结构与状态安全校验保留"
+      ],
+      "requiredEvidence": [
+        "prior_experience_signature",
+        "new_experience_signature",
+        "rejection_reasons",
+        "repair_cost",
+        "player_intent_adherence"
+      ],
+      "notes": "仅在连续样本后针对性加入；不要全局关闭玩法去重。",
+      "runner": {
+        "chapters": 1
+      }
+    },
+    {
+      "id": "R-01",
+      "title": "原稿小错可继续",
+      "phase": "targeted_offline",
+      "status": "not_run",
+      "playerIntent": null,
+      "intendedAuthorSource": "fault_fixture",
+      "hardChecks": [
+        "保留原稿和错误位置",
+        "局部修正通过现有验证",
+        "沿同一逻辑请求继续",
+        "累计预算与调用不清零",
+        "世界状态不污染"
+      ],
+      "requiredEvidence": [
+        "original_artifact_hash",
+        "validation_error",
+        "patch_hash",
+        "request_lineage",
+        "final_artifact_hash",
+        "budget_before_after"
+      ],
+      "notes": "人工删除某 moment 的 at 属性并把原值放到非法属性名 site；合法的 at: site 值不是错误。也可复用章末绑定错误，与自然模型失败分开。"
+    },
+    {
+      "id": "R-02",
+      "title": "取消旧意图并改向",
+      "phase": "targeted_offline",
+      "status": "not_run",
+      "playerIntent": null,
+      "intendedAuthorSource": "fault_fixture",
+      "hardChecks": [
+        "旧稿迟到被拒收",
+        "新意图版本清楚",
+        "当前世界可继续",
+        "本地撤销与外部停工确认分开"
+      ],
+      "requiredEvidence": [
+        "old_intent_revision",
+        "new_intent_revision",
+        "cancel_receipt_scope",
+        "late_reply_rejection",
+        "new_request_progress"
+      ],
+      "notes": "不因 host 活动未知自动并发重派。"
+    }
+  ]
+}

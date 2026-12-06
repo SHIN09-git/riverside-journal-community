@@ -181,7 +181,7 @@ function band(base,anchor) {
         note('band-lit','sheet','lantern-cue',0,'旅人替何冬照谱，木笛接完了最后一段。谱架已移到灯边。')
       ],
       playContract:contract('breather','到台前听曲子。愿意时也能给后排腾地方。',[
-        end('performance'),{...end('performance'),choiceIndex:1},end('lantern-cue')
+        end('performance'),{...end('performance',offer(songGoal,'sheet')),choiceIndex:1},end('lantern-cue')
       ])
     }};
 }
@@ -283,10 +283,14 @@ function carryChapter(base,anchor,grain,aid) {
 function songChapter(base,world,anchor,room,heard) {
   const fiddler=world.places.find(place=>place.region===world.places.find(p=>p.id===anchor)?.region && place.id.endsWith('/fiddler'));
   if(!fiddler) return;
-  return {...base,name:'曲谱边的蓝点',english:'Blue Dots on the Score',arrival:room?'右侧的空地还在。阿铃演完了，正等人在木台前问曲谱。':
-    '台上的这首曲子已经听完了。可以看看台边的谱，再问阿铃那些蓝点的意思。',
-    episode:{anchor,site:null,moments:[
-      manual('look-tune',anchor,'蓝点隔得很开。有一处蓝点画在音符的空当上。',
+  return {...base,name:'曲谱边的蓝点',english:'Blue Dots on the Score',
+    arrival:'灯架后面有一座抄谱棚。进棚看看摊开的曲谱，再回木台找阿铃。',
+    episode:{anchor,site:{width:16,height:12,ground:'c',open:true,passage:'走进抄谱棚',
+      patches:[land(6,5,4,7,'p'),land(3,3,10,2,'b')],
+      props:[prop('fence',4,3),prop('fence',11,3),prop('lantern',5,6),prop('lantern',11,6)],
+      people:[actor('score-copy','抄谱桌','sign',8,5,'桌上摊着台上这首曲子的抄本。蓝点画在音符之间。')]},
+      moments:[
+      manual('look-tune','score-copy','蓝点隔得很开。有一处蓝点画在音符的空当上。',
         pick('数清曲谱边上的蓝点','蓝点有三处，都画在这首曲子的空当。去问问木台上的阿铃。',{next:'ask-tune'})),
       manual('ask-tune',fiddler.id,room?
         '蓝点是给送灯人的提醒。曲子歇一拍，就能换灯。小满现在有地方站，下一次可以在右边看灯。':
