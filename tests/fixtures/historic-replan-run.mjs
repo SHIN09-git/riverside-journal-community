@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
 import {register} from 'node:module';
 import {mkdtemp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -12,7 +14,18 @@ import {white} from '../../src/contracts/whitebriar.ts';
 import {checkDescriptor,checkPayload} from '../../src/contracts/content.ts';
 import {authorWorld,factsForCandidate} from '../../src/world/episodes.ts';
 
-const name = process.argv[2], root = await mkdtemp(path.join(tmpdir(),'riverside-historic-replan-'));
+const [name='revision-1',root] = process.argv.slice(2);
+if (!root) {
+  // Standalone runs also let the launching process clean up after the replay exits.
+  const directory=await mkdtemp(path.join(tmpdir(),'riverside-historic-replan-'));
+  try {
+    const child=spawn(process.execPath,['--import','tsx',fileURLToPath(import.meta.url),name,directory],
+      {stdio:'inherit',windowsHide:true});
+    const [code]=await once(child,'close');
+    process.exitCode=code ?? 1;
+  } finally { await rm(directory,{recursive:true,force:true}); }
+  process.exit();
+}
 process.env.RIVERSIDE_RUNTIME_DIR = root;
 process.env.RIVERSIDE_AGENT = 'deepseek';
 process.env.RIVERSIDE_AUTONOMY = 'on';
@@ -207,8 +220,6 @@ try {
   }
 } finally {
   release.resolve(revisedText);
-  await delay(80);
-  await rm(root,{recursive:true,force:true});
 }
 
 async function play(done,offer) {
