@@ -514,7 +514,6 @@ export function checkEpisode(e: Episode, places?: WorldContext['places'], areas?
   const doors=scene?.people.filter(p=>p.fixture?.kind==='barred-door') ?? [];
   const initialFixtures=new Map((scene?.people ?? []).flatMap(p=>p.fixture?[[p.id,p.fixture.initial] as const]:[]));
   function visit(id: string, opened: boolean, path: Set<string>, residents: Set<string>, changes: Land[], states:ReadonlyMap<string,FixtureView['state']>) {
-    if (path.has(id)) throw Error('事件的选择不能循环结算。');
     const consumed=once.filter(n=>path.has(n.id)).map(n=>n.at);
     const openDoors=doors.filter(p=>states.get(p.id)==='open').map(p=>p.id);
     const key = id + ':' + opened + ':' + [...residents].sort().join(',') + (hasWalk || doors.length ? JSON.stringify(changes) : '')+consumed.join('|')+':'+[...states.values()].join(',');
@@ -604,6 +603,11 @@ export function checkEpisode(e: Episode, places?: WorldContext['places'], areas?
           places && !local.has(c.witness.at) ? momentTargetReferences('choice',scene,targets,arrivals) : undefined);
       }
       if (c.next) {
+        if (c.next===id || path.has(c.next)) {
+          const route=[...path,id], cycle=[...route.slice(route.indexOf(c.next)),c.next];
+          throw new EpisodeCheckError('事件的选择不能循环结算。'+cycle.join(' → ')+'。',
+            'cyclic_next',[...nodePath,'choices',index,'next']);
+        }
         const following = e.moments.find(m => m.id === c.next);
         if (!following) throw new EpisodeCheckError('next='+c.next+' 找不到对应的事件。','invalid_reference',
           [...nodePath,'choices',index,'next'],e.moments.filter(moment=>moment!==n)

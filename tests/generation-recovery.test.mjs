@@ -374,6 +374,47 @@ test('本地制作流程故障回放',async t=>{
       });
     }
 
+    await t.test('S-02 返工指出多个成环选项，保留无关连边并复验整稿',async ()=>{
+      const w=worldFixture(api);
+      const base='/proposal/content/episode/moments';
+      const returnToBoard=base+'/3/choices/0/next';
+      const repeatCrossing=base+'/2/choices/0/next';
+      const openBridge=base+'/0/choices/1/next';
+      let original,expected;
+      const scenario=setScenario(w.target,({request,recovery})=>{
+        if (!original) {
+          expected=nextRepairFixture(request,{proposalEnvelope:true,ledger:true}).good;
+          original=structuredClone(expected);
+          original.proposal.content.episode.moments[3].choices[0].next='bounty';
+          original.proposal.content.episode.moments[2].choices[0].next='walk-bridge';
+          return original;
+        }
+        const {baseDraftHash,allowedPatchPaths,errors}=recovery.repair;
+        assert.equal(baseDraftHash,digest(JSON.stringify(original)));
+        assert.deepEqual(errors.find(issue=>issue.pointer===returnToBoard).cycle,['ledger','bounty','shield','ledger']);
+        assert.deepEqual(errors.find(issue=>issue.pointer===repeatCrossing).cycle,['walk-bridge','walk-bridge']);
+        assert.ok(errors.every(issue=>issue.code==='cyclic_next'));
+        assert.ok(allowedPatchPaths.includes(returnToBoard) && allowedPatchPaths.includes(repeatCrossing));
+        assert.ok(!allowedPatchPaths.includes(openBridge));
+        assert.throws(()=>applyDraftPatch({sha256:baseDraftHash},original,{baseDraftHash,operations:[
+          {op:'replace',path:openBridge,oldValue:'walk-bridge',value:null}
+        ]},[...allowedPatchPaths,openBridge],errors),/没有获得修稿许可/);
+        return {baseDraftHash,operations:[
+          {op:'replace',path:returnToBoard,oldValue:'bounty',value:null},
+          {op:'replace',path:repeatCrossing,oldValue:'walk-bridge',value:null}
+        ]};
+      },{proposalEnvelope:true});
+      await w.ask();
+      const done=await settled(w.latest);
+      assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+      await recorded(done.id);
+      assert.equal(scenario.turns,2);
+      const saved=await state(done.id), [first,repaired]=saved.attempts;
+      assert.deepEqual(await artifact(done,first.artifact),original);
+      assert.deepEqual(await artifact(done,repaired.artifact),expected);
+      assert.deepEqual((await offersFor(w.target,true)).map(offer=>offer.contentHash),[done.hash]);
+    });
+
     for (const [name,options,change,reason,graphRejected=false] of [
       ['偷换有效连边',{},(patch,op)=>patch.operations.push({...op,path:'/episode/moments/0/choices/1/next',oldValue:'walk-bridge'}),/允许范围/u],
       ['引入未声明节点',{},(_patch,op)=>{op.value='not-declared';},/已列出的有效目标/u],

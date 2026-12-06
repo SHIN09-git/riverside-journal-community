@@ -243,6 +243,56 @@ export function episodeDiagnostic(error, raw) {
 }
 
 const readEpisode = raw => episodeDraft.shape.episode.safeParse(lookup(raw,[...draftRoot(raw),'episode'])).data;
+
+export function episodeDiagnostics(error,raw) {
+  if (error instanceof EpisodeCheckError && error.code==='cyclic_next') {
+    const pointer=jsonPointer([...draftRoot(raw),...error.draftPath]);
+    const cycles=cycleDiagnostics(raw);
+    return cycles.sort((a,b)=>Number(b.pointer===pointer)-Number(a.pointer===pointer));
+  }
+  const issue=episodeDiagnostic(error,raw);
+  return issue?[issue]:[];
+}
+
+function cycleDiagnostics(raw) {
+  const episode=readEpisode(raw);
+  if (!episode) return [];
+  const nodes=new Map(episode.moments.map(node=>[node.id,node]));
+  if (nodes.size!==episode.moments.length) return [];
+  const reachable=reachableNodes(nodes,[episode.moments[0].id]);
+  const base=[...draftRoot(raw),'episode','moments'];
+  function route(from,to) {
+    const pending=[[from]], seen=new Set([from]);
+    for(const path of pending) {
+      const id=path.at(-1);
+      if (id===to) return path;
+      for(const {next} of nodes.get(id).choices) {
+        if (!nodes.has(next) || seen.has(next)) continue;
+        seen.add(next);
+        pending.push([...path,next]);
+      }
+    }
+  }
+  return episode.moments.flatMap((node,index)=>{
+    if (!reachable.has(node.id)) return [];
+    const routes=new Map([...nodes.keys()].map(id=>[id,route(id,node.id)]));
+    const candidateReferences=[{value:null,source:'terminal'},...[...routes]
+      .filter(([,path])=>!path).map(([value])=>({value,source:'episode.moments'}))];
+    return node.choices.flatMap((choice,choiceIndex)=>{
+      const back=routes.get(choice.next);
+      if (!back) return [];
+      const cycle=[node.id,...back];
+      return [{code:'cyclic_next',pointer:jsonPointer([...base,index,'choices',choiceIndex,'next']),
+        nodeId:node.id,choiceIndex,oldValue:choice.next,cycle,
+        message:'事件的选择不能循环结算。'+cycle.join(' → ')+'。改动造成回跳的连边，保留其他步骤。'+
+          '仍需继续时，连到候选中不会回到此节点的后续。分支确实结束时填 null。',
+        repair:{operations:['replace'],candidateReferences}}];
+    });
+  });
+}
+
+const linkDiagnostics = (raw,errors) => [...draftNextDiagnostics(raw),
+  ...(errors.some(issue=>issue.code==='cyclic_next') ? cycleDiagnostics(raw) : [])];
 const sameLocation = (a,b) => a.nodeId===b.nodeId && a.choiceIndex===b.choiceIndex;
 function chapterEndScope(raw,keys) {
   const rest=keys.slice(draftRoot(raw).length);
@@ -297,7 +347,7 @@ export const draftPatchSchema = z.strictObject({baseDraftHash:hashString,operati
 })).min(1).max(24)});
 
 export function repairablePaths(errors, raw) {
-  const result = new Set(), invalidLinks = new Set(draftNextDiagnostics(raw).filter(issue=>issue.repair).map(issue=>issue.pointer));
+  const result = new Set(), invalidLinks = new Set(linkDiagnostics(raw,errors).filter(issue=>issue.repair).map(issue=>issue.pointer));
   for (const {pointer,repair,code} of errors) {
     if (designReasons.has(code)) continue;
     if (!pointer) continue;
@@ -444,7 +494,7 @@ export function applyDraftPatch(base, raw, patch, allowedPaths, diagnostics = []
   const {baseDraftHash,operations} = draftPatchSchema.parse(patch);
   if (base.sha256 !== baseDraftHash) throw patchError(operations[0].path,'修稿对应另一份原稿。');
   const revised = structuredClone(raw), permitted = new Set(allowedPaths), touched = new Set();
-  const invalidLinks = new Map(draftNextDiagnostics(raw).map(issue=>[issue.pointer,issue.repair]));
+  const invalidLinks = new Map(linkDiagnostics(raw,diagnostics).map(issue=>[issue.pointer,issue.repair]));
   for (const {op,path,oldValue,value} of operations) {
     const keys = pointerKeys(path);
     if (!permitted.has(path) || touched.has(path)) throw patchError(path,'修稿修改了允许范围以外的内容。');

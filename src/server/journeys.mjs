@@ -27,7 +27,7 @@ import {generationTiming,writingScope} from './generation-timing.mjs';
 import * as author from './journey-agent.mjs';
 import {budgetSnapshot,budgetView,extendProduction,generationClock as clock,newProductionBudget,nextUnitBudget,
   productionLeft,productionUsed,recoverProduction,stageUnit,startProduction,stopProduction,useProductionKind} from './generation-budget.mjs';
-import {applyDraftPatch,assertBoundedRevision,assertDesignReplan,atomicGenerationJSON,chapterEndPatchFromRevision,designReplanScope,draftDiagnostics,draftNextDiagnostics,draftSchemaVersion,episodeDiagnostic,fixtureCopyDiagnostics,hashJSON,momentTargetPatch,
+import {applyDraftPatch,assertBoundedRevision,assertDesignReplan,atomicGenerationJSON,chapterEndPatchFromRevision,designReplanScope,draftDiagnostics,draftNextDiagnostics,draftSchemaVersion,episodeDiagnostics,fixtureCopyDiagnostics,hashJSON,momentTargetPatch,
   readArtifact,recoverGenerationEvents,repairablePaths,saveArtifact,validationDependencies,writeGenerationEvent} from './generation-recovery.mjs';
 
 const productionProfile = z.enum(['standard','large']);
@@ -1926,9 +1926,11 @@ async function produce(j, ctl, dir) {
         const merged = pending?.mergedArtifact, revised = pending?.kind==='design_replan' ? pending.revisedArtifact : null;
         const checked = revised ?? merged ?? saved;
         const raw = checked && error.draftPath ? JSON.parse(await loadArtifact(j,checked)) : null;
-        const issue = episodeDiagnostic(error,raw) ?? diagnostic(error,error.candidate?'draft_shape':'gameplay');
+        const [matched,...related] = episodeDiagnostics(error,raw);
+        const issue = matched ?? diagnostic(error,error.candidate?'draft_shape':'gameplay');
         const rejectedPatch = pending?.kind==='patch' && (measurement.patch || merged);
-        const issues = rejectedPatch && !issue.pointer ? pending.paths.map(pointer=>({...issue,pointer})) : [issue];
+        const issues = rejectedPatch && !issue.pointer ? pending.paths.map(pointer=>({...issue,pointer})) :
+          rejectedPatch ? [issue] : [issue,...related];
         if (merged) delete pending.mergedArtifact;
         if (pending?.kind==='design_replan') pending.rejected = true;
         if (saved && !pending) {
