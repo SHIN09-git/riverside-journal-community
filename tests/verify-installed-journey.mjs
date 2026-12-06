@@ -389,7 +389,7 @@ function installedRoute({page,saved,until,origin,runtime,report,mark,expect,repl
           expect('chapterOutcome');
           const lastResult=settled.chapters[0].result;
           assert.equal(lastResult?.state,'completed');
-          assert.match(lastResult.text,/演完/);
+          assert.equal(lastResult.text,proof.summary);
           const outcome=await byId(lastResult.eventId,'听完演出后的明确章节结算');
           assert.equal(outcome.kind,'chapter_transition');
           assert.equal(outcome.origin,'world');
