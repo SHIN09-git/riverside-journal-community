@@ -53,7 +53,8 @@
 .chapter-detail{overflow-wrap:anywhere}
 .chapter-goals{display:grid;gap:.55rem;max-width:39rem;margin-block:1rem}
 .chapter-goals>div:first-child,.chapter-goals>div:nth-child(2){border-bottom:1px solid #baac89;padding-bottom:.55rem}
-.chapter-goals input{box-sizing:border-box;min-width:0;width:100%;padding:.45rem;background:#fffaf0;color:#312e22;border:1px solid #95805d;font:inherit}
+.chapter-goals input,.next-stop input{box-sizing:border-box;min-width:0;width:100%;padding:.45rem;background:#fffaf0;color:#312e22;border:1px solid #95805d;font:inherit}
+.next-stop label{display:block;margin:.8rem 0 .35rem}
 #chapter-notice:empty{display:none}
 @container(max-width:30rem){.journal-book{display:block}.journal-book:not(.detail-mode) .book-detail,.journal-book.detail-mode .book-list{display:none}.book-detail>[data-act="book-list"]{display:inline-block}.book-list{border:0;padding-right:0}}
 .atlas-signs .local-range{transform:none;background:#ce9f382b;border:2px dashed #875321}

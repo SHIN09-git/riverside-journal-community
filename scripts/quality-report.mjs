@@ -156,11 +156,18 @@ export function summarizeQualityRuns(sources,manifest) {
 function qualityCSV(report) {
   const columns=['row','caseId','variant','session','buildId','authorRuntimeRevision','commit','authorKind','route','operator',
     'requestId','identity','worldId','branchId','role','status','chapterResult',...stages,
-    'requestToActuallyPlayableMs','firstNeedToActuallyPlayableMs','forcedIdleDueToGenerationMs','unknownWait',...measures,'source'];
+    'requestToActuallyPlayableMs','firstNeedToActuallyPlayableMs','forcedIdleDueToGenerationMs','unknownWait','planId','nextAuthorStartedAt','parentOutcomeAt','preparedAt','productiveOverlapMs','preparedResidenceMs','supplyGapMs','observedForcedWaitMs','sceneMeaningfulPlayMs',...measures,'source'];
+  columns.push('scope','kit','routeChoices','rawElapsedMs','observedActivityMs','humanEvidence','outcomeEventId','designTarget','invalidatedCalls','invalidatedOutputTokens');
   const lines=[columns];
   for(const item of report.cases) if(item.status==='not_run') lines.push(columns.map(key=>({row:'case',...item})[key]));
   for(const {source,run} of report.runs) lines.push(columns.map(key=>({row:'session',...run,...run.build,session:run.sessionId,
     authorKind:run.author?.kind,route:run.author?.route,operator:run.operation?.operator,status:run.results?.technicalStatus,source})[key]));
+  for(const {source,run} of report.runs) for(const plan of run.supply ?? []) lines.push(columns.map(key=>
+    ({row:'reservation',caseId:run.caseId,session:run.sessionId,...run.build,...run.target,...plan,
+      invalidatedCalls:plan.invalidatedWork?.calls,invalidatedOutputTokens:plan.invalidatedWork?.outputTokens,source})[key]));
+  for(const {source,run} of report.runs) for(const route of run.sceneRoutes ?? []) lines.push(columns.map(key=>
+    ({row:'scene_route',caseId:run.caseId,session:run.sessionId,...run.build,...route,kit:route.kit?.id,
+      routeChoices:JSON.stringify(route.route),designTarget:route.designTarget?JSON.stringify(route.designTarget):null,source})[key]));
   for(const cohort of report.cohorts) for(const request of cohort.requestDetails) {
     const values={row:'request',...cohort,...cohort.build,...request,...request.target,...request.timing,...request.cost,
       ...Object.fromEntries(stages.map(stage=>[stage,request.milestones[stage]?.status ?? 'unknown'])),
@@ -187,6 +194,18 @@ function qualityMarkdown(report) {
       `已登记的作者调用合计 ${clean(calls.knownTotal)} 次。${calls.unknownRequests} 个请求的调用数未知。`,'',
       '| 阶段 | 已确认受理的请求 | 缺受理证据的请求 |','| --- | ---: | ---: |',
       ...stages.map(stage=>`| ${stage} | ${cohort.funnel[stage]} | ${cohort.observedWithoutAcceptance[stage]} |`));
+  }
+  for(const {run} of report.runs) {
+    if(!run.supply?.length) continue;
+    lines.push('',`## 下一站预约 · ${clean(run.caseId)} · ${clean(run.operation?.operator)}`,'',
+      '| 请求 | 前章结束前已开工 | 实际交互与作者重叠（毫秒） | 私有稿驻留（毫秒） | 出发需求至可玩缺口（毫秒） | 已实际入图 |',
+      '| --- | --- | ---: | ---: | ---: | --- |',...run.supply.map(p=>`| ${clean(p.requestId)} | ${clean(p.authorStartedBeforeParentOutcome)} | ${clean(p.productiveOverlapMs)} | ${clean(p.preparedResidenceMs)} | ${clean(p.supplyGapMs)} | ${p.firstEnteredAt==null?'未观察到':'是'} |`));
+  }
+  for(const {run} of report.runs) {
+    if(!run.sceneRoutes?.length) continue;
+    lines.push('',`## 实走路线 · ${clean(run.caseId)} · ${clean(run.operation?.operator)}`,'',
+      '| 地点 | 交付范围 | 素材组合 | 选择次数 | 入场至结算（毫秒） | 真人有效时长（毫秒） |','| --- | --- | --- | ---: | ---: | ---: |',
+      ...run.sceneRoutes.map(r=>`| ${clean(r.name)} | ${clean(r.scope)} | ${clean(r.kit?.id)} | ${r.route.length} | ${clean(r.rawElapsedMs)} | ${clean(r.sceneMeaningfulPlayMs)} |`));
   }
   return lines.join('\n')+'\n';
 }

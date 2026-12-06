@@ -6,8 +6,9 @@ import {escapeHtml as esc} from './text';
 import {chapterPlace,chapterRegions,currentChapter} from '../world/chapters';
 import type {KeyBindings} from './controls';
 import {carriageGoal} from './onboarding';
+import {nextStopPage} from './upcoming-plan';
 
-const tabs={active:'进行中',waiting:'等待结果',leads:'线索与委托',done:'已结束',reading:'阅读记录',chapters:'旅程目标',help:'操作帮助'};
+const tabs={active:'进行中',waiting:'等待结果',leads:'线索与委托',done:'已结束',reading:'阅读记录',chapters:'旅程目标',upcoming:'下一站',help:'操作帮助'};
 type Tab=keyof typeof tabs;
 const button=(action:string,label:string)=>'<button class="action" data-act="'+esc(action)+'">'+esc(label)+'</button>';
 export class Journal {
@@ -15,6 +16,8 @@ export class Journal {
   private selected='';
   private smallDetail=false;
   private branch='';
+  nextStopOrigin?:string;
+  showNextStop(s:World,origin?:string) {this.branch=s.branchId;this.tab='upcoming';this.nextStopOrigin=origin;}
   showChapters(s:World) {this.branch=s.branchId;this.tab='chapters';}
   showGoal(s:World,c:RegionCatalog) {
     const active=resolveActiveGoal(s,c);
@@ -23,7 +26,7 @@ export class Journal {
     if(this.selected){const g=goals(s,c).find(e=>e.id===this.selected);if(g)this.tab=this.group(describeGoal(s,c,g).state);}
   }
   command(cmd:string) {
-    if(cmd.startsWith('book-group:')) {this.tab=cmd.slice(11) as Tab;this.selected='';this.smallDetail=false;}
+    if(cmd.startsWith('book-group:')) {this.tab=cmd.slice(11) as Tab;this.selected='';this.smallDetail=false;this.nextStopOrigin=undefined;}
     if(cmd.startsWith('book-entry:')) {this.selected=cmd.slice(11);this.smallDetail=true;}
     if(cmd==='book-list')this.smallDetail=false;
   }
@@ -32,14 +35,15 @@ export class Journal {
     this.branch=s.branchId;this.selected=id;this.smallDetail=true;this.tab=this.group(describeGoal(s,c,g).state);
   }
   private group(state:string):Tab {return state==='waiting'?'waiting':['active','ready_to_turn_in'].includes(state)?'active':['done','declined','ended'].includes(state)?'done':'leads';}
-  html(s:World,c:RegionCatalog,keys:KeyBindings) {
+  html(s:World,c:RegionCatalog,keys:KeyBindings,planProgress?:Parameters<typeof nextStopPage>[2]) {
     if(this.branch!==s.branchId)this.showGoal(s,c);
     const entries=goals(s,c),active=resolveActiveGoal(s,c,entries),details=entries.map(g=>describeGoal(s,c,g));
     const following=(id:string)=>active.combat?s.pinnedGoal===id:active.detail?.goal.id===id;
     const records=Object.values(s.readingRecords ?? {}).sort((a,b)=>b.sequence-a.sequence);
-    const tabsHtml=Object.entries(tabs).filter(([id])=>id!=='chapters' || currentChapter(s))
+    const tabsHtml=Object.entries(tabs).filter(([id])=>!['chapters','upcoming'].includes(id) || currentChapter(s))
       .map(([id,name])=>'<button data-act="book-group:'+id+'" aria-pressed="'+(id===this.tab)+'">'+name+'</button>').join('');
     const nav='<nav class="book-tabs" aria-label="日志分组">'+tabsHtml+'</nav>';
+    if(this.tab==='upcoming') return nav+nextStopPage(s,c,planProgress,this.nextStopOrigin);
     if(this.tab==='chapters') return nav+this.chapters(s,c);
     if(this.tab==='help') return nav+this.help(keys);
     const list=this.tab==='reading'?records.map(r=>({id:r.id,title:r.title,sub:({document:'文书',decision:'决定',outcome:'结果'})[r.category]})):

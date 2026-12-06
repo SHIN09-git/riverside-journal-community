@@ -23,6 +23,19 @@
   ],
   "cases": [
     {
+      "id": "M-03",
+      "title": "边游玩边预约下一站",
+      "phase": "lookahead",
+      "baselineCommit": "d7e7d82031455c3eca961d22ad10e1d5a67fb379",
+      "status": "not_run",
+      "playerIntent": "我想找公主离城后的去向。去路边驿站，亲自查两条线索，再决定下一步。",
+      "variants": {"fixture": "去桦林旧哨所，救出被困的送信人。"},
+      "intendedAuthorSource": "real_codex",
+      "hardChecks": ["三处生成地点均实际进入", "两次作者均在上一章结束前开工", "当前目标和承诺一直有效"],
+      "requiredEvidence": ["reservation", "author_start", "private_prepare", "parent_outcome", "actual_entry", "request_cost"],
+      "runner": {"chapters": 3, "naturalOpportunities": true}
+    },
+    {
       "id": "O-04",
       "title": "公开玩家包完整首站",
       "phase": "opening_checkpoints",

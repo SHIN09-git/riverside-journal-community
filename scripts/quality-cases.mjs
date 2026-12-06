@@ -38,6 +38,6 @@ export async function selectQualityCase(args, env=process.env) {
     throw Error('案例的玩家愿望与另一个开场输入冲突。');
   if(item.runner.naturalOpportunities && (args.includes('--continue-after-gap') || option('min-play-minutes')!==undefined))
     throw Error('连续旅程案例按实际机会续玩，恢复与耐久检查请单独运行。');
-  return {id,variant:variant ?? null,intent,baselineCommit:manifest.baselineCommit,chapters:item.runner.chapters,
+  return {id,variant:variant ?? null,intent,baselineCommit:item.baselineCommit ?? manifest.baselineCommit,chapters:item.runner.chapters,
     naturalOpportunities:item.runner.naturalOpportunities ?? false};
 }

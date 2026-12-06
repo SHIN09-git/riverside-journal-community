@@ -18,7 +18,8 @@ import { exportSave, type Checkpoint, type Slot, type SaveCoordinator, type Save
 import { MAX_HP, sceneText, type Result,type World, type WorldStore } from '../world/store';
 import {GameAudio,soundGroups,type SoundGroup} from './audio';
 import { episodeChoiceProblem, siteInteraction } from '../world/episodes';
-import {chapterRegions,chapterStartPlace,currentChapter} from '../world/chapters';
+import {chapterPlace,chapterRegions,chapterStartPlace,currentChapter} from '../world/chapters';
+import {earlyLead} from './upcoming-plan';
 import type {Moment} from '../contracts/episode';
 import {openingTopic,topicsAt} from '../world/topics';
 import {answerFor,questionsFor,type Inquiry} from '../world/news';
@@ -171,6 +172,7 @@ export class GameUI {
         this.updateWaybill();
         const notice=document.getElementById('chapter-notice');
         if(notice) notice.textContent=this.chapterNotice();
+        if(this.currentPanel==='journal' && document.querySelector('.next-stop')) this.paintDialog();
         if(this.inquiry && this.newsWait && !this.director.expectingNews(this.inquiry.subjectEventId)) {
           this.finishNewsWait(answerFor(this.world.state,this.world.catalog,this.inquiry.subjectEventId)?'answer':'unavailable');
           this.paintDialog();
@@ -405,9 +407,9 @@ export class GameUI {
         return;
       }
       if (e.key === 'Enter' && e.target instanceof HTMLInputElement &&
-          ['elder-intent','letter-intent','generation-intent','chapter-intent','opening-intent'].includes(e.target.id)) {
+          ['elder-intent','letter-intent','generation-intent','chapter-intent','opening-intent','upcoming-intent'].includes(e.target.id)) {
         e.preventDefault();
-        if (!e.repeat) void this.action(e.target.id==='chapter-intent'?'chapter-custom':e.target.id==='generation-intent'?'generation-change':
+        if (!e.repeat) void this.action(e.target.id==='upcoming-intent'?'upcoming-save':e.target.id==='chapter-intent'?'chapter-custom':e.target.id==='generation-intent'?'generation-change':
           e.target.id==='opening-intent'?'opening:answer':e.target.id==='elder-intent'?'lead-custom':'send-letter').catch(this.actionError);
         return;
       }
@@ -1021,6 +1023,10 @@ export class GameUI {
         if (person && panel !== 'letter' && panel !== 'routes' && !(opening && hasOpeningInterview(opening,person.id))) {
           this.addWorldEvents(talk, person);
           const chapter=currentChapter(this.world.state);
+          if(chapter && !chapter.result && chapterPlace(this.world.state,this.world.catalog,person.id)) {
+            const lead=earlyLead(this.world.state,this.world.catalog);
+            talk.replies.push(btn('upcoming-open',lead?.anchorId===person.id?lead.label:'问问下一程的路'));
+          }
           if(chapter?.result?.nextGoals?.some((goal,index)=>goal.anchorId===person.id && !chapter.refusedGoals?.includes(index)))
             talk.replies.push(btn('chapter-open','看看接下来能做什么'));
           if(!this.revising && (speakerSkin(person) || person.id===white.gate || chapter?.anchorId===person.id)) for(const q of questionsFor(this.world.state,this.world.catalog,person.id))
@@ -1030,15 +1036,16 @@ export class GameUI {
     } else if(panel==='map') {
       this.atlas.update(body,this.world.state,this.world.catalog,this.activeGoal);
     } else if(panel==='journal') {
-      const html=this.book.html(this.world.state,this.world.catalog,this.keys);
+      const html=this.book.html(this.world.state,this.world.catalog,this.keys,this.director.status?.upcomingPlan ?? undefined);
       if(body.dataset.journalHtml!==html || !body.querySelector('.journal-book,.chapter-detail,.book-help')) {
         const active=document.activeElement;
         const focus=active instanceof HTMLElement && body.contains(active)?active:undefined;
-        const value=body.querySelector<HTMLInputElement>('#chapter-intent')?.value;
+        const oldInput=body.querySelector<HTMLInputElement>('#chapter-intent,#upcoming-intent');
+        const value=oldInput?.value;
         body.innerHTML=html;
         body.dataset.journalHtml=html;
-        const input=body.querySelector<HTMLInputElement>('#chapter-intent');
-        if(input && value) {input.value=value;this.updateChapterStart(value);}
+        const input=oldInput && body.querySelector<HTMLInputElement>('#'+oldInput.id);
+        if(input && value) {input.value=value;if(input.id==='chapter-intent') this.updateChapterStart(value);}
         if(focus) {
           const action=focus.dataset.act;
           const replacement=action?body.querySelector<HTMLElement>('[data-act="'+CSS.escape(action)+'"]'):focus.id?document.getElementById(focus.id):undefined;
@@ -1466,6 +1473,27 @@ export class GameUI {
   }
   private async action(command: string) {
     if (this.restoring || this.world.activating || this.settlingPanel || this.submittingReading) return;
+    if(command==='upcoming-open') {
+      this.book.showNextStop(this.world.state,this.talking?.id);
+      this.open('journal');
+      return;
+    }
+    if(command.startsWith('upcoming-')) {
+      if(this.currentPanel!=='journal') return;
+      const input=document.getElementById('upcoming-intent') as HTMLInputElement|null;
+      let result:Result;
+      if(command==='upcoming-cancel') result=await this.world.perform(d=>d.cancelUpcomingPlan());
+      else if(command==='upcoming-depart') result=await this.world.perform(d=>d.requestUpcomingDeparture());
+      else if(command==='upcoming-lead') {
+        const lead=earlyLead(this.world.state,this.world.catalog);
+        if(!lead) return;
+        result=await this.world.perform(d=>d.reserveUpcomingPlan(lead.words,lead.anchorId,'accepted-early-lead'));
+      } else if(command==='upcoming-save' && input?.reportValidity()) {
+        result=await this.world.perform(d=>d.reserveUpcomingPlan(input.value,this.book.nextStopOrigin));
+      } else return;
+      if(result.ok && input) input.value='';
+      this.message=result.text;this.paintDialog();return;
+    }
     if(command.startsWith('chapter-')) {
       if(command==='chapter-open') {
         this.book.showChapters(this.world.state);

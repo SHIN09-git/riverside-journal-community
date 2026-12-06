@@ -229,7 +229,8 @@ export async function writeQualityRun({art,root,runtime,qualityCase,health,build
   const sameTarget=endSave ?? startSave;
   const target=sameTarget?.worldId && sameTarget?.branchId?{worldId:sameTarget.worldId,branchId:sameTarget.branchId}:null;
   let report=null;
-  if(target) report=await readPlayReport(runtime,target).catch(e=>{reasons.playReport=e.message;return null;});
+  const observed=await readJSON(path.join(art,'lookahead-observations.json')).catch(absent);
+  if(target) report=await readPlayReport(runtime,target,observed).catch(e=>{reasons.playReport=e.message;return null;});
   else reasons.playReport='没有可定位世界和分支的存档。';
   if(report && report.build!==build.buildId) reasons.playReport='观察分支的客户端构建与本次后台构建不同。';
   const jobEvents={}, artifacts=[];
@@ -306,10 +307,11 @@ export async function writeQualityRun({art,root,runtime,qualityCase,health,build
         model:single('modelRequested')?'runtime_request_identity':requestedModel?'launch_environment':null,
         effort:[...new Set(identities.map(identity=>identity.effortSource).filter(Boolean))]},identityEvidence:identities},
     operation:{operator:'automated_browser',sampleMode,pace:pace ?? null,injectedState:false,continueAfterGap},
-    target,intent,externalModelCalls,requests,evidence,
+    target,intent,externalModelCalls,requests,evidence,supply:report?.supply ?? [],sceneRoutes:report?.sceneRoutes ?? [],
     excludedJobs:(report?.jobs ?? []).filter(job=>!ids.has(job.jobId)).map(job=>({jobId:job.jobId,requestId:job.requestId,
       buildId:job.buildId,authorRuntimeRevision:job.authorRuntimeRevision,reason:sameBuild(job,build)?'outside_case':'unmatched_build'})),
-    results:{technicalStatus:error?'failed':installedStages?.nextStep?'passed':'not_observed',runnerStatus:error?'failed':'finished',
+    results:{technicalStatus:error?'failed':installedStages?.nextStep || qualityCase.id==='M-03' && observed?.entries?.length===3 &&
+      report?.supply?.filter(p=>p.firstEnteredAt!=null && p.authorStartedBeforeParentOutcome===true).length===2?'passed':'not_observed',runnerStatus:error?'failed':'finished',
       error:error?.message ?? error ?? null,experience:dimensions.map(dimension=>({dimension,score:null,status:'not_observed',evidence:null}))},
     cost:measureCost(calls,externalModelCalls),unknownReasons:reasons});
   return file;

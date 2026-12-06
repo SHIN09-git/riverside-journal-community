@@ -22,6 +22,7 @@ import {respondToWarden} from './warden-input.mjs';
 import {soundProbe} from './sound-probe.mjs';
 import {openingProgress,verifyJourneyContinuity} from './verify-journey-continuity.mjs';
 import {observePerformance} from './observe-performance.mjs';
+import {lookaheadRoute} from './verify-lookahead.mjs';
 
 export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin,art,temp,mode,buildId,installed,qualityCase}) {
   const initial=await saved(), target={worldId:initial.worldId,branchId:initial.branchId};
@@ -384,6 +385,8 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
         ...(checkFixtureActions && checkOldPost && {recordRoad:road=>roads.push(road)}),
         btn:label=>page.getByRole('button',{name:label,exact:true}),
         playRoute:async({go,visit,playOne,director,played})=>{
+          const lookahead=qualityCase?.id==='M-03' && lookaheadRoute({target,page,art,saved,whenState,visit,dismiss,reply,director,log,
+            fixedItinerary:mode==='mock' && qualityCase.variant==='fixture'});
           const stop=Date.now()+Math.max(75,wantedChapters*60)*60000, photographed=new Set();
           let reopened=false,lastProgress=Date.now();
           if(process.argv.includes('--revisit-retained-passage'))
@@ -493,6 +496,9 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
               const s=await saved(), chapter=currentChapter(s), world=await reader.world(s);
               assert.ok(chapter,'日志里有玩家亲自定下的目标');
               if(chapter.result) {
+                if(lookahead && s.chapters.length<wantedChapters) {
+                  await lookahead.awaitPromotion(s,chapter);lastProgress=Date.now();continue;
+                }
                 log('本章的实际结果',{root:chapter.rootEventId,result:chapter.result});
                 if(run.continuity && chapter.result.state==='completed') {
                   if(s.chapters.length===1) run.continuity.openingCheckpoint=openingProgress(s,world.catalog);
@@ -704,7 +710,11 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
               for(const map of maps) {
                 if(await page.locator('[data-act="news-back"]').count()) await dismiss();
                 const ref=s.activePackages.find(p=>p.regionId===map.id),job=st.recent.find(j=>j.hash===ref.contentHash);
-                const result=await playOne({ref,map,job},played.length+1);
+                if(lookahead && s.player.region!==map.id && map.episode?.site && routeBetween(world.catalog,s.player.region,map.id)) await go(map.id);
+                const here=lookahead ? await saved() : s;
+                if(lookahead) await lookahead.prepare(here,chapter,map,world.catalog);
+                const action=()=>playOne({ref,map,job},played.length+1);
+                const result=lookahead?await lookahead.play(here,chapter,map,action):await action();
                 if(result?.blocked) {blocked.push({name:map.name,reason:result.blocked});continue;}
                 const after=await saved();
                 await captureFixtures();

@@ -194,6 +194,7 @@ export function panelContent(
         '</strong><small>进度自动保存到当前浏览器</small></div></div>' +
         choices(
           btn('resume', '继续游戏', true),
+          ...(s.chapters?.length || s.whitebriar?.destination ? [btn('upcoming-open','下一站')] : []),
           btn('menu-generation','新地图进度'),
           btn('save', '保存游戏'),
           btn('menu-saves', '读取游戏'),
