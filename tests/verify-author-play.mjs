@@ -20,6 +20,8 @@ import {enterGame} from './game-input.mjs';
 import {observeAuthorHandoff} from './author-play-handoff.mjs';
 import {respondToWarden} from './warden-input.mjs';
 import {soundProbe} from './sound-probe.mjs';
+import {openingProgress,verifyJourneyContinuity} from './verify-journey-continuity.mjs';
+import {observePerformance} from './observe-performance.mjs';
 
 export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin,art,temp,mode,buildId,installed,qualityCase}) {
   const initial=await saved(), target={worldId:initial.worldId,branchId:initial.branchId};
@@ -29,6 +31,7 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
   const intent=qualityCase?.intent || preset?.words || process.env.RIVERSIDE_TEST_INTENT || firstStops[0];
   const pace=process.argv.find(x=>x.startsWith('--pace='))?.slice(7);
   const continueAfterGap=process.argv.includes('--continue-after-gap');
+  const playerGroundedFollowup=qualityCase?.id==='M-01' && process.argv.includes('--player-grounded-followup');
   const naturalOnly=qualityCase?.naturalOpportunities || process.argv.includes('--natural-opportunities');
   const intentAfterGate=process.argv.includes('--intent-after-gate');
   const selectedChoices=new Map(process.argv.filter(arg=>arg.startsWith('--episode-choice='))
@@ -38,7 +41,13 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
     reasoning:mode==='codex'?process.env.RIVERSIDE_CODEX_EFFORT:null,operator:'自动操作实际浏览器',testSave:false,
     injectedState:false,startedAt:Date.now(),target,intent,pace,continueAfterGap,naturalOnly,intentAfterGate,
     mockDelayMs:mode==='mock'?Number(process.env.RIVERSIDE_TEST_DELAY_MS ?? 1100):undefined,steps:[]};
+  if(qualityCase?.id==='M-01') run.continuity={
+    revisitState:{status:'not_observed',reason:'第二段尚未完成。'},
+    saveReloadState:{status:'not_observed',reason:'第二段尚未完成。'}
+  };
+  if(playerGroundedFollowup) run.playerGroundedFollowups=[];
   const reader=readPlayWorld(origin), {walk,object,dismiss,interact}=walker(page,saved,whenState,reader.world,true);
+  const performanceCheck=qualityCase?.id==='S-01' ? observePerformance({page,reader,art}) : null;
   const recordStep=step=>{
     if(mode==='codex' || process.argv.includes('--opening-film')) appendFileSync(path.join(art,'现场时序.jsonl'),JSON.stringify(step)+'\n');
   };
@@ -298,6 +307,7 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
     await captureFixtures();
     await page.waitForTimeout(240); // The ordinary crossing flash lasts 180 ms.
     await page.screenshot({path:path.join(art,'首站.png')});
+    await performanceCheck?.entry(first,await saved());
     if(process.argv.includes('--check-concert-arrival')) {
       const region=(await reader.world(await saved())).catalog.get(first.regionId);
       const stage=region.places.find(place=>place.fixture?.kind==='music-stage' && place.fixture.state==='playing');
@@ -369,7 +379,7 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
     if(wantedChapters>0) {
       const roads=[];
       await verifyStream({page,saved,whenState,until,origin,art,temp,mode,errors:[],route:'chapters',selectedChoices,
-        preferAudience:qualityCase?.id==='S-01' || process.argv.includes('--check-concert-arrival'),
+        preferAudience:qualityCase?.id==='S-01' || process.argv.includes('--check-concert-arrival'),observeChoice:performanceCheck,
         ...(checkFixtureActions && {inspectFixture}),
         ...(checkFixtureActions && checkOldPost && {recordRoad:road=>roads.push(road)}),
         btn:label=>page.getByRole('button',{name:label,exact:true}),
@@ -383,7 +393,28 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
           const openGoals=async()=>{
             await dismiss();await page.keyboard.press('j');await reply('book-group:chapters');
           };
-          async function groundedGoal(s,world,chapter,used) {
+          async function firstConcertFollowup(s,world,chapter) {
+            const first=openingProgress(s,world.catalog);
+            assert.ok(first,'已完成的演出首站需要在同一存档中可回访');
+            const region=world.catalog.get(first.region);
+            const last=episodeState(region.episode,first.choices).steps.at(-1);
+            assert.ok(last && /演出|合奏|曲|琴|笛/.test(last.choice.outcome),'首站已亲自完成听曲');
+            const playedAt=last.node.on==='choice' && world.catalog.locate(eventPlace(region,last.node.at))?.place;
+            const seat=playedAt && /长凳|座位/.test(playedAt.name) ? [playedAt] : [];
+            const musicians=region.places.filter(place=>place.kind==='speaker' && /乐手|乐师|琴手|笛手/.test(place.name));
+            const words='刚才在小院听完了一曲，我想跟乐手走一段，去看他们下一处在哪儿演出。';
+            for(const place of [...seat,...musicians]) {
+              const spot=chapterPlace(s,world.catalog,place.id);
+              if(!spot || !routeBetween(world.catalog,s.player.region,spot.region.id)) continue;
+              await visit(place.id);await dismiss();
+              const here=await saved(),local=await reader.world(here),anchor=chapterPlace(here,local.catalog);
+              if(anchor?.place.id!==place.id) continue;
+              return {words,placeId:place.id,placeName:place.name,region:spot.region.id,
+                source:'previous_performance',basis:chapter.result.text,basisEvent:chapter.result.eventId};
+            }
+            throw Error('在已听过的演出首站找不到可当面提出下一打算的长凳或乐手。');
+          }
+          async function groundedGoal(s,world,chapter,used,fromSettledChapter=false) {
             const related=new Set(chapterRegions(s,world.catalog,chapter).map(r=>r.id));
             const records=Object.values(s.edits?.evidence ?? {}).filter(record=>
               related.has(s.activePackages.find(ref=>ref.contentHash===record.hash)?.regionId))
@@ -411,7 +442,7 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
               await dismiss();
               const here=await saved(),local=await reader.world(here),origin=chapterPlace(here,local.catalog);
               if(origin?.place.id!==spot.place.id) continue;
-              if(process.argv.includes('--field-itinerary')) {
+              if(!fromSettledChapter && process.argv.includes('--field-itinerary')) {
                 const place=spot.region.name+'的'+spot.place.name;
                 const candidates=[];
                 if(here.player.bag.herb>0) candidates.push('从'+place+'出发，我想亲手把带着的药送给当地需要的人；由我来选把药交给谁。');
@@ -423,18 +454,24 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
                 const offset=candidates.length?s.chapters.length%candidates.length:0;
                 const rotated=[...candidates.slice(offset),...candidates.slice(0,offset)];
                 const chosen=rotated.find(words=>words.length<=100 && !used.has(normalizeChapterGoal(words)));
-                if(chosen) {log('结合背包和到过的地点选择实地行动',{place:id,inventory:here.player.bag,words:chosen});return chosen;}
+                if(chosen) {
+                  log('结合背包和到过的地点选择实地行动',{place:id,inventory:here.player.bag,words:chosen});
+                  return {words:chosen};
+                }
               }
-              const known=[...records.filter(r=>r.at===id).map(r=>r.text),
-                chapter.result?.state!=='abandoned'?chapter.result?.text:undefined,proof?.summary,witness?.text,publicLine];
-              for(const detail of known) {
-                const line=detail?.trim().replace(/[。！？\n，；]+/gu,' ').trim();
+              const known=[...records.filter(r=>r.at===id).map(r=>({text:r.text,eventId:r.eventId,source:'local_record'})),
+                chapter.result?.state!=='abandoned' && {text:chapter.result?.text,eventId:chapter.result?.eventId,source:'chapter_result'},
+                {text:proof?.summary,eventId:proof?.eventId,source:'resolved_action'},
+                {text:witness?.text,eventId:proof?.eventId,source:'testimony'}, {text:publicLine,source:'local_dialogue'}];
+              for(const detail of known.filter(Boolean)) {
+                const line=detail.text?.trim().replace(/[。！？\n，；]+/gu,' ').trim();
                 if(!line || line.length<4) continue;
                 const words='去'+spot.region.name+'找'+spot.place.name+'，核对这条记录有没有后续：「'+
                   line.slice(0,45)+'」';
                 if(words.length<=100 && !used.has(normalizeChapterGoal(words))) {
                   log('从已经查到的事提出新目标',{place:id,known:line,previousRoot:chapter.rootEventId,words});
-                  return words;
+                  return {words,placeId:id,placeName:spot.place.name,region:spot.region.id,
+                    source:detail.source,basis:detail.text,basisEvent:detail.eventId ?? null};
                 }
               }
             }
@@ -457,6 +494,13 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
               assert.ok(chapter,'日志里有玩家亲自定下的目标');
               if(chapter.result) {
                 log('本章的实际结果',{root:chapter.rootEventId,result:chapter.result});
+                if(run.continuity && chapter.result.state==='completed') {
+                  if(s.chapters.length===1) run.continuity.openingCheckpoint=openingProgress(s,world.catalog);
+                  if(s.chapters.length===2 && run.continuity.revisitState.status==='not_observed') {
+                    await verifyJourneyContinuity({page,saved,reader,go,dismiss,art,log,records:run.continuity,state:s,catalog:world.catalog});
+                    reopened=run.continuity.saveReloadState.status==='passed';
+                  }
+                }
                 if(process.argv.includes('--check-shed')) {
                   const shed=world.catalog.get(s.activePackages[0].regionId);
                   const nodes=episodeState(shed.episode,s.decisions[shed.id]).steps.map(step=>step.node.id);
@@ -591,15 +635,22 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
                   await reply('chapter-decline:'+available[1].index);
                   log('收起一条建议',{words:available[1].words});
                 }
-                if(naturalOnly && !available.length)
+                const canChoose=playerGroundedFollowup && chapter.result.state==='completed' && !offers.length;
+                if(naturalOnly && !available.length && !canChoose)
                   throw Error('世界没有给下一步。当前章节：'+chapter.goal);
                 const returnToGuard=!naturalOnly && process.argv.includes('--return-to-rowan') && s.chapters.length===1;
-                let words;
+                let words,playerChoice;
                 if(returnToGuard) {
                   await visit(white.rowan);await dismiss();
                   words='洛安，我想从断旗关附近找一户需要口粮的人家，去看一看他们缺什么，再决定怎么帮。';
                   log('回到已见过的洛安身边，从断旗关提出新目标',{anchor:white.rowan,words});
-                } else words=available[0]?.words ?? await groundedGoal(s,world,chapter,used);
+                } else if(available.length) words=available[0].words;
+                else if(canChoose) {
+                  playerChoice=s.chapters.length===1 ? await firstConcertFollowup(s,world,chapter) :
+                    await groundedGoal(s,world,chapter,used,true);
+                  words=playerChoice.words;
+                  assert.ok(!used.has(normalizeChapterGoal(words)),'现场提出不同的后续目标');
+                } else words=(await groundedGoal(s,world,chapter,used)).words;
                 if(returnToGuard || !available.length) await openGoals();
                 if(!returnToGuard && available.length && (naturalOnly || s.chapters.length===1))
                   await reply('chapter-accept:'+available[0].index);
@@ -613,6 +664,13 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
                     throw Error('新目标未保存。'+feedback);
                 },'新目标已生成不同的章节编号');
                 if(returnToGuard) assert.equal(next.anchorId,white.rowan,'断旗关的新章实际从洛安处发出');
+                if(playerChoice) {
+                  assert.equal(next.anchorId,playerChoice.placeId,'新章实际从记录的现场发出');
+                  const evidence={...playerChoice,chosenBy:'automated_browser',sourceChapter:chapter.rootEventId,
+                    sourceEvent:chapter.result.eventId,acceptanceEvent:next.intentEventId,newChapter:next.rootEventId};
+                  run.playerGroundedFollowups.push(evidence);
+                  log('玩家从已见过的现场提出下一打算',evidence);
+                }
                 await dismiss();
                 log('玩家定下新的旅程目标',{words,root:next.rootEventId,previousRoot:chapter.rootEventId,anchor:next.anchorId,
                   ...(!returnToGuard && available.length && (naturalOnly || s.chapters.length===1) && {
@@ -703,7 +761,8 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
         }});
     }
     if(checkFixtureActions) await captureFixtureObservation('最后物件观察.json',await saved());
-    run.completed=wantedChapters===0 || (run.chapterCounts?.completed ?? 0)>=wantedChapters;
+    run.completed=(wantedChapters===0 || (run.chapterCounts?.completed ?? 0)>=wantedChapters) &&
+      (!run.continuity || run.continuity.revisitState.status==='passed' && run.continuity.saveReloadState.status==='passed');
   } catch(error) {run.error=String(error.message);throw error;}
   finally {
     run.endedAt=Date.now();

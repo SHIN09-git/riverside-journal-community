@@ -217,7 +217,7 @@ export async function verifyStream(context) {
     const id=n.at.includes('/')?n.at:map.id.slice(0,map.id.lastIndexOf('/')+1)+n.at;
     const catalog=(await reader.world(before)).catalog,landmark=n.on==='reach' && n.at!=='site' && catalog.locate(id);
     const area=landmark?landmark.region.id:n.at==='site'?map.id:n.at;
-    let choices=[],chosen;
+    let choices=[],chosen,observation;
     if(n.on==='choice') {
       const selector='[data-act^="event:'+map.id+':'+n.id+':"]';
       await showChoice({ref,map},n);
@@ -241,6 +241,7 @@ export async function verifyStream(context) {
       }
       chosen=choice.text;
       await page.screenshot({path:path.join(art,'stream-'+route+'-'+stage+'-'+mode+'.png')});
+      observation=await context.observeChoice?.before({ref,map,node:n,choice,save:await saved()});
       await click('[data-act="'+choice.id+'"]');
     } else if(n.on==='work') {
       await workAt(n.at,stage);
@@ -316,6 +317,7 @@ export async function verifyStream(context) {
     }
     await dismiss();
     const next=await whenState(advanced,'亲手触发本段后果 '+map.name+' / '+n.id);
+    if(observation) await context.observeChoice.after(observation,{ref,save:next});
     const resolved=n.choices[next.decisions[map.id][past.length]];
     note('操作作者写入的现场',{name:map.name,node:n.id,trigger:n.on,text:n.text,choices,chosen,
       result:resolved?.outcome,pay:resolved?.pay,gain:resolved?.gain,

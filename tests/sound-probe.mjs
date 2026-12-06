@@ -1,7 +1,8 @@
 // Instrument the browser's real audio output graph. Playback and persistence still run normally.
 export function installSoundProbe(recordMedia=false) {
   const probe=window.riversideSoundProbe={contexts:0,voices:[],themes:[]},Native=window.AudioContext,edges=new WeakMap(),records=new WeakMap();
-  const samples=recordMedia==='samples',metering=samples || recordMedia==='meters',loops=new Map();
+  const samples=recordMedia==='samples',performanceCheck=recordMedia==='performance';
+  const metering=samples || performanceCheck || recordMedia==='meters',loops=new Map();
   let capture,recorder,chunks,meter;
   const record=(stream,mimeType)=>{
     recorder=new MediaRecorder(stream,{mimeType});
@@ -20,11 +21,22 @@ export function installSoundProbe(recordMedia=false) {
     const values=new Float32Array(meter.fftSize);meter.getFloatTimeDomainData(values);
     return Math.sqrt(values.reduce((sum,v)=>sum+v*v,0)/values.length);
   };
-  if(samples) probe.activeLoops=()=>[...loops].map(([source,voice])=>({...voice,gain:edges.get(source)?.gain?.value}));
+  if(samples || performanceCheck) probe.activeLoops=()=>[...loops].map(([source,voice])=>{
+    const gain=edges.get(source)?.gain?.value;
+    if(!performanceCheck) return {...voice,gain};
+    const gains=[];
+    let terminal=source;
+    for(let hop=0;hop<8 && edges.has(terminal);hop++) {
+      terminal=edges.get(terminal);
+      if(terminal.gain) gains.push(terminal.gain.value);
+    }
+    return {...voice,gain,gains,state:source.context.state,
+      connected:terminal===source.context.destination};
+  });
   window.AudioContext=class extends Native {
     constructor(...args){
       super(...args);probe.contexts++;
-      if(recordMedia) capture=this.createMediaStreamDestination();
+      if(recordMedia && !performanceCheck) capture=this.createMediaStreamDestination();
       if(recordMedia==='audio') {
         record(capture.stream,'audio/webm;codecs=opus');probe.audioStartedAt=Date.now();
       }
@@ -49,7 +61,9 @@ export function installSoundProbe(recordMedia=false) {
       const voice={ms:Math.round(this.buffer.duration*1000),at:performance.now(),loop:this.loop,rms:Math.sqrt(energy/Math.ceil(b.length/8)),
         connected:destination===this.context.destination,state:this.context.state,stopped:false};
       probe.voices.push(voice);records.set(this,voice);
-      if(samples && this.loop) loops.set(this,voice);
+      if(performanceCheck && this.loop) voice.buffer={sampleRate:this.buffer.sampleRate,length:b.length,
+        taps:Array.from({length:16},(_,i)=>{const index=Math.floor((i+1)*b.length/17);return [index,b[index]];})};
+      if((samples || performanceCheck) && this.loop) loops.set(this,voice);
     }
     return result;
   };
@@ -60,7 +74,7 @@ export function installSoundProbe(recordMedia=false) {
     loops.delete(this);
     return result;
   };
-  if(recordMedia) {
+  if(recordMedia && !performanceCheck) {
     probe.record=()=>{
       if(samples) return record(capture.stream,'audio/webm;codecs=opus');
       const canvas=document.querySelector('#phaser canvas'),stream=canvas.captureStream(60);

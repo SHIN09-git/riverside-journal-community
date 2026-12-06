@@ -102,8 +102,9 @@ function jobReport(job,events,byId,checkpoint) {
   const arrival=related.find(e=>e.origin==='player' && e.kind==='region_entered' && e.payload.to===region);
   const firstAction=related.find(played);
   const firsthand=related.find(e=>e===arrival || e===firstAction);
-  const fixtureActions=outcomes.filter(e=>e.kind==='choice_committed' && e.payload.fixtureReceipt)
-    .map(e=>({...stamp(e),receipt:e.payload.fixtureReceipt}));
+  const committed=outcomes.filter(e=>e.kind==='choice_committed');
+  const choices=committed.map(e=>({...stamp(e),sequence:e.eventSeq,nodeId:e.payload.nodeId,option:e.payload.option,terminal:e.payload.terminal ?? null}));
+  const fixtureActions=committed.filter(e=>e.payload.fixtureReceipt).map(e=>({...stamp(e),receipt:e.payload.fixtureReceipt}));
   const firstAttemptTime=key=>(job.attempts ?? []).find(a=>Number.isFinite(a[key]))?.[key] ?? t[key] ?? null;
   const times={
     actionCommitted:trigger?.recordedAt ?? null,observationAccepted:trigger?.acceptedAt ?? null,
@@ -137,7 +138,7 @@ function jobReport(job,events,byId,checkpoint) {
     hash:hash ?? null,causes:causeIds.map(id=>stamp(eventFor(id)) ?? {id,at:null,acceptedAt:null}),planEvent:stamp(planEvent),trigger:stamp(trigger),
     times,actionToReadyMs:times.clientReady!==null && times.actionCommitted!==null?Math.max(0,times.clientReady-times.actionCommitted):null,
     regionId:region ?? null,activation:stamp(activated),
-    firsthand:stamp(firsthand),arrival:stamp(arrival),firstAction:stamp(firstAction),outcomes:outcomes.map(stamp),fixtureActions,
+    firsthand:stamp(firsthand),arrival:stamp(arrival),firstAction:stamp(firstAction),outcomes:outcomes.map(stamp),choices,fixtureActions,
     attempts:(job.attempts ?? []).map(a=>({number:a.number,attemptId:a.token ?? null,kind:a.kind ?? null,
       parentAttemptId:a.parentAttemptId ?? null,authorRuntimeRevision:a.authorRuntimeRevision ?? null,runIdentity:a.runIdentity ?? null,
       session:a.sessionId ?? null,turn:a.sessionTurn ?? null,

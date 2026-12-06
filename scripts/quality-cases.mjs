@@ -22,6 +22,8 @@ export async function readQualityCases(file=baselineCasesFile) {
 export async function selectQualityCase(args, env=process.env) {
   const option=name=>args.find(arg=>arg.startsWith(`--${name}=`))?.slice(name.length+3);
   const id=option('case'), variant=option('case-variant');
+  if(args.includes('--player-grounded-followup') && id!=='M-01')
+    throw Error('--player-grounded-followup 仅用于 M-01。');
   if(id===undefined && variant===undefined && !args.includes('--case') && !args.includes('--case-variant')) return null;
   if(!id || !args.includes('--author-play')) throw Error('案例输入使用 --author-play --case=S-01。');
   const manifest=await readQualityCases();

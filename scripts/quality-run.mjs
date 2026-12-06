@@ -63,7 +63,30 @@ function checkAccepted(event,job) {
     event.intentRevision===job.intentRevision;
 }
 
-export function qualityRequests({report,jobEvents,caseId,build,startedAt,startSave,installedStages,externalModelCalls}) {
+function readPerformanceChoice(evidence,job,chapter) {
+  if(evidence?.schemaVersion!=='quality-performance/v1' || !job.hash || !Number.isFinite(job.arrival?.at)) return null;
+  const isLocal=frame=>frame?.status==='sampled' && frame.regionId===job.regionId && frame.contentHash===job.hash &&
+    frame.target?.worldId===job.target.worldId && frame.target?.branchId===job.target.branchId &&
+    Number.isFinite(frame.at) && frame.at>=job.arrival.at && Number.isSafeInteger(frame.eventSeq);
+  for(const action of (evidence.choices ?? []).slice().reverse()) {
+    const {before,after,nodeId,option}=action;
+    if(action.contentHash!==job.hash || action.regionId!==job.regionId || action.intentEventId!==job.intentEventId ||
+        !isLocal(before) || !isLocal(after) || action.actionId!==`event:${job.regionId}:${nodeId}:${option}:${job.hash}`) continue;
+    const choice=job.choices?.find(event=>event.nodeId===nodeId && event.option===option &&
+      event.sequence>before.eventSeq && event.sequence<=after.eventSeq && event.at>=before.at && event.at<=after.at);
+    if(!choice) continue;
+    const basis=after.playingEvidence ? after : before;
+    if(!['matched_audio_output','fixture_readout'].includes(basis.playingEvidence)) continue;
+    const ending=chapter?.state==='completed' && choice.terminal && chapter.causeEventIds.includes(choice.id) &&
+      before.chapterResult===null && after.chapterResult?.eventId===chapter.id && after.chapterResult.state==='completed';
+    return {at:basis.at,source:'quality-performance.json',kind:basis.playingEvidence,
+      observed:before===basis?'before_choice':'after_choice',nodeId,option,choiceEventId:choice.id,
+      chapterTransitionId:ending?chapter.id:null};
+  }
+  return null;
+}
+
+export function qualityRequests({report,jobEvents,caseId,build,startedAt,startSave,installedStages,externalModelCalls,performanceEvidence}) {
   if(!report || report.build!==build.buildId) return [];
   const handoffs=new Map(report.handoffs.map(row=>[row.jobId,row]));
   const intents=new Map(report.journeyIntents.map(event=>[event.id,event]));
@@ -103,7 +126,8 @@ export function qualityRequests({report,jobEvents,caseId,build,startedAt,startSa
     const start=concert && operations.find(event=>afterEntry(event) && event.receipt.operation==='start-performance' &&
       stageChange(event,'resting','playing') && (!finish || event.at<=finish.at && event.receipt.targetId===finish.receipt.targetId));
     // A stage that was already playing also proves the performance when the player ends it.
-    const activity=start || finish || fromInstall('wishFulfilled');
+    const performance=concert ? readPerformanceChoice(performanceEvidence,final,chapter) : null;
+    const activity=start || finish || performance || fromInstall('wishFulfilled');
     const payoff=finish || fromInstall('wishFulfilled');
     const stopped=last.production?.stop ?? null;
     const stopConfirmed=stopped?.providerStopped===true || stopped?.state==='confirmed_stopped' && last.author!=='host';
@@ -123,7 +147,7 @@ export function qualityRequests({report,jobEvents,caseId,build,startedAt,startSa
         entered:milestone(final.arrival?.at,final.arrival,final),
         caseSpecificActivity:milestone(activity?.at,activity || null,final),caseSpecificPayoff:milestone(payoff?.at,payoff || null,final),
         chapterOutcome:milestone(chapter?.at,chapter,final), nextIntent:milestone(null,null)},
-      chapterResult:chapter ?? null,cancellation:stopped && {reason:stopped.reason,
+      chapterResult:chapter ?? null,...(performance && {performance}),cancellation:stopped && {reason:stopped.reason,
         scope:stopped.scope ?? (stopConfirmed?'provider_stop_confirmed':stopped.reason==='cancel' || stopped.state==='local_delivery_revoked'?'local_delivery_revoked':null),
         providerStopped:stopped.providerStopped ?? (stopConfirmed?true:'unknown'),receipt:stopped},
       failures:lineage.filter(job=>job.error || technicalFailures.has(job.stage))
@@ -204,7 +228,11 @@ export async function writeQualityRun({art,root,runtime,qualityCase,health,build
   if(playReportPath) await writeJSON(path.join(art,playReportPath),report);
   const artifactIndexPath='quality-artifact-index.json';
   await writeJSON(path.join(art,artifactIndexPath),{target,artifacts});
-  const requests=qualityRequests({report,jobEvents,caseId:qualityCase.id,build,startedAt,startSave,installedStages,externalModelCalls});
+  const performanceEvidence=qualityCase.id==='S-01' ? await readJSON(path.join(art,'quality-performance.json')).catch(error=>{
+    reasons.performance=error.code==='ENOENT'?'此场次没有采集演出观察。':error.message;
+    return null;
+  }) : null;
+  const requests=qualityRequests({report,jobEvents,caseId:qualityCase.id,build,startedAt,startSave,installedStages,externalModelCalls,performanceEvidence});
   const expressed=(report?.journeyIntents ?? []).find(event=>Number.isFinite(startSave?.eventSeq) && event.sequence>startSave.eventSeq);
   const intent=requests[0]?.intent ?? {verbatim:expressed?.words ?? null,eventId:expressed?.id ?? null,revision:null,acceptedAt:null};
   const ids=new Set(requests.flatMap(request=>request.jobIds));
@@ -225,7 +253,7 @@ export async function writeQualityRun({art,root,runtime,qualityCase,health,build
   if(!modelRequest) reasons.requestedModel='未发现单一的显式模型请求。';
   if(!effortRequest) reasons.requestedEffort='未发现单一的显式档位请求。';
   if(!identities.length) reasons.authorIdentity='运行证据无作者身份回执。';
-  const evidence={playReportPath,artifactIndexPath,
+  const evidence={playReportPath,artifactIndexPath,...(performanceEvidence && {performancePath:'quality-performance.json'}),
     routeReportPath:await readFile(path.join(art,routeReport)).then(()=>routeReport).catch(absent),
     startSavePath:await savePath('quality-start-save.json',startSave),endSavePath:await savePath('quality-end-save.json',endSave),
     screenshots:(await readdir(art)).filter(name=>name.endsWith('.png')).sort(),humanNotesPath:null};

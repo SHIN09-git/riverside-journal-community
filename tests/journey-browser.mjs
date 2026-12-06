@@ -142,6 +142,7 @@ async function profile(slot = 'profile', {oldOpeningAlarm = false} = {}) {
     await page.addInitScript(installSoundProbe,'audio');
   } else if(siteAudio) await page.addInitScript(installSoundProbe,'samples');
   else if(process.argv.includes('--opening-audio-check')) await page.addInitScript(installSoundProbe,'meters');
+  else if(qualityCase?.id==='S-01') await page.addInitScript(installSoundProbe,'performance');
   else if(['--water-day','--hud','--encounters','--observations','--check-market-music','--check-concert-arrival'].some(flag=>process.argv.includes(flag)))
     await page.addInitScript(installSoundProbe);
   if(process.argv.includes('--versions')) await serveLegacyClient(page,await legacyClient(root,temp));

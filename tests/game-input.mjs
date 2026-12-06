@@ -20,19 +20,19 @@ export async function enterGame(page) {
   await page.locator('#opening').waitFor({ state: 'hidden' });
 }
 
-export function readSavedWorld(page) {
-  return page.evaluate(() => new Promise((resolve,reject) => {
+export function readSavedWorld(page,slot='current') {
+  return page.evaluate(slot => new Promise((resolve,reject) => {
     const request = indexedDB.open('riverside-journal');
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains('worlds')) { db.close(); resolve(undefined); return; }
       const tx = db.transaction('worlds','readonly');
-      const current = tx.objectStore('worlds').get('current');
-      tx.oncomplete = () => { db.close(); resolve(current.result); };
+      const entry = tx.objectStore('worlds').get(slot);
+      tx.oncomplete = () => { db.close(); resolve(entry.result); };
       tx.onabort = () => { db.close(); reject(tx.error); };
     };
-  }));
+  }),slot);
 }
 // Follow the same disclosure a player uses when a reply belongs to another topic.
 export async function revealReply(page,label) {
