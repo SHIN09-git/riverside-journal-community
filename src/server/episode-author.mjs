@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { assertChoiceActionBindings, checkEpisode, compileAuthoredChoices, compileFixtureActions, EpisodeCheckError, episodeDraft, paintLand } from '../contracts/episode.ts';
 import { choiceActionContract } from '../contracts/site-fixtures.ts';
+import {workPlace} from '../contracts/field-work.ts';
 import {appearanceFor,localAppearanceId,personRole,resolvePersona} from '../contracts/people.ts';
 import {firstStops,white} from '../contracts/whitebriar.ts';
 import {openingRoutes} from '../world/opening-interview.ts';
@@ -52,7 +53,9 @@ export function episodePrompt(request, feedback) {
     (request.journey?.kind==='opening' || !request.journey && request.story?.origin===white.village) &&
       '伊芙约的首站从断旗关进出。在站内放能亲手作的决定。去公会的人可以接一件具体悬赏、做完并领到说好的结果。',
     request.journey?.kind==='chapter' &&
-      '新章从玩家选定的起点 journey.anchorId 开始。可由起点进入眼下已能往返的地点，也可原地交谈或查看告示。沿用已有道路、物品和未完的约定。',
+      '新章填 episode.anchor=journey.anchorId、episode.route=null。原地发生的事用 site=null，把首个 choice 放在该起点。'+
+      '新地图由起点旁的通道进入，走南口回到原起点旁。如果通道一开始就能走，填 site.open=true。若需先做一件事，填 site.open=false。'+
+      '从原地区可做的动作开始，用其中一个动作的选项 open=true 打开通道并留下 next。让玩家之后亲自从起点的通道进入新地图。沿用已有道路、物品和未完的约定。',
     request.journey &&
       '同章查线索、问人、走路要接着解决同一件事。到确有结果时再结章。留下未决问题或新机会时，让结尾给出可从已知人物或地标开始的不同做法，由玩家决定要不要继续。',
     request.writingScope?.compact && '本轮游玩余量较短。多用已有场景和熟人，先完成一件有独立结果的事。已接下的承诺优先，玩家明确要去新地点就交付可进入的小场景。',
@@ -167,6 +170,27 @@ function reviewEpisode(episode,request,editorial) {
       throw Error('分期承诺 '+due.promiseId+' 已到续写界限。请给出完成、失败或由玩家明确放弃的现场出口。');
 }
 
+function chapterOpensFromSource(episode,world,sourceRegion) {
+  const places=new Set(world.places.filter(place=>place.region===sourceRegion).map(place=>place.id));
+  const nodes=new Map(episode.moments.map(node=>[node.id,node]));
+  const pending=[episode.moments[0].id], seen=new Set();
+  for(const id of pending) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const node=nodes.get(id);
+    if (!node || node.on==='enter' || node.on==='traverse') continue;
+    const here=node.on==='choice' || node.on==='reach' ? places.has(node.at) :
+      node.on==='work' ? places.has(workPlace(node.at)) : node.at===sourceRegion;
+    if (!here) continue;
+    for(const choice of node.choices) {
+      if (!choice.next) continue;
+      if (choice.open) return true;
+      pending.push(choice.next);
+    }
+  }
+  return false;
+}
+
 export async function writeEpisode(dir, raw, request, packageId, mechanism) {
   const {authorBasis: _basis,...content} = raw;
   assertChoiceActionBindings(content.episode ?? {});
@@ -189,8 +213,11 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
     if(request.story?.origin!==request.journey.sourceRegion)
       throw Error('story.origin 必须与 journey.sourceRegion 一致，并指向章起点所在的地区。');
     const anchor=request.activity.world.places.find(p=>p.id===request.journey.anchorId && p.region===request.journey.sourceRegion);
-    if(!anchor || e.anchor!==anchor.id || site && !site.open)
-      throw Error('这段旅程从玩家已知的地点开始。请用 '+request.journey.anchorId+' 作入口，并给出可马上走通的往返路。');
+    if(!anchor || e.anchor!==anchor.id)
+      throw Error('这段旅程从玩家已知的地点开始。请用 '+request.journey.anchorId+' 作入口。');
+    if(site && !site.open && !chapterOpensFromSource(e,request.activity.world,request.journey.sourceRegion))
+      throw new EpisodeCheckError('新章通道关闭。请从原地区「'+request.journey.sourceRegion+'」可做的行动开始，给可到达的后续选项填写 open=true，并接上 next。'+
+        '玩家完成前置行动后才能在「'+anchor.id+'」使用通道。','chapter_passage_unreachable',['episode','site','open']);
     if(!site && (e.moments[0].on!=='choice' || e.moments[0].at!==anchor.id))
       throw Error('没有新地图时，请把第一项现场选择放到 '+anchor.id+'。');
   }
