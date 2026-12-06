@@ -116,6 +116,7 @@ export async function generateDestination(dir,request,signal,feedback,progress =
     '只有修复分支实际引用的新人物才能加入场景。玩家实际做完才发生变化。不要输出宿主权限或控制字段。\n'+
     JSON.stringify(recovery.designReplan);
   else if (recovery.fullRevision) prompt += '\n\n上一稿的实际校验结果及原稿如下。保留仍有效的地点、角色、事实和玩家目标，只补齐缺失部分或改正列出的错误。\n'+
+    (recovery.fullRevision.reviewedCopyPaths ? '只改 reviewedCopyPaths 列出的已有文字，按审读意见同步各处陈述。其他字段和数组顺序均保留原样。\n' : '')+
     JSON.stringify(recovery.fullRevision);
   else if (recovery.partial) prompt += '\n\n这是上次中断前的公开草稿。可以沿用其中已有的有效内容，按本轮事实补成完整候选。\n'+
     JSON.stringify(recovery.partial);

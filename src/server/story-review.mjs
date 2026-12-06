@@ -74,3 +74,55 @@ export function assertTextRevision(original,revised,paths) {
   if(originalStructure!==canonical(restored))
     throw Error('这次修订只能改列出的文案。请保留选项顺序、物品变化、后续节点和证据。');
 }
+
+const sceneCopy=/^episode\.moments\[\d+\]\.(?:text|reading\.(?:title|paragraphs\[\d+\])|choices\[\d+\]\.(?:label|outcome|flavor|witness\.text))$/u;
+const placeCopy=/^episode\.site\.people\[(\d+)\]\.text$/u;
+const evidenceCopy=/^episode\.changes\[(\d+)\]\.text$/u;
+
+// These fields can repeat the same claim across observations, testimony and
+// design notes. They belong to this draft, before any world evidence exists.
+export function reviewedStoryCopyPaths(raw,issues) {
+  const draft=raw?.proposal?.content ?? raw;
+  if(raw?.proposal && raw.proposal.kind!=='episode' || draft?.episode?.choiceContract!==choiceActionContract ||
+      !issues?.length || !review.safeParse({issues}).success || issues.some(issue=>!['consequence','intent'].includes(issue.kind))) return;
+  const fields=collectPlayerText(draft);
+  const paths=fields.flatMap(({path})=>{
+    const person=placeCopy.exec(path), evidence=evidenceCopy.exec(path);
+    if(path==='arrival' || sceneCopy.test(path) || person && !draft.episode.site.people[person[1]].fixture ||
+      evidence && draft.episode.changes[evidence[1]].kind==='evidence') return [path];
+    return [];
+  });
+  if(issues.some(issue=>{
+    const matches=fields.filter(field=>(issue.path ? field.path===issue.path : field.nodeId===issue.nodeId) &&
+      field.text.includes(issue.quote));
+    return matches.length!==1 || !paths.includes(matches[0].path);
+  })) return;
+  const plan=draft.experiencePlan;
+  if(draft.editorial) for(const field of ['question','decision','consequence','distinction']) paths.push('editorial.'+field);
+  if(plan?.scope==='complete_scene') {
+    paths.push('experiencePlan.connection');
+    plan.routes.forEach((route,r)=>route.segments.forEach((_,s)=>{
+      for(const field of ['action','information','response']) paths.push(`experiencePlan.routes[${r}].segments[${s}].${field}`);
+    }));
+    plan.optionalExits.forEach((_,index)=>paths.push(`experiencePlan.optionalExits[${index}].reason`));
+  }
+  return paths;
+}
+
+export function assertReviewedStoryRevision(original,revised,issues) {
+  const paths=reviewedStoryCopyPaths(original,issues);
+  if(!paths) return;
+  const restored=structuredClone(revised), changed=[];
+  const root=original.proposal ? ['proposal','content'] : [];
+  for(const path of paths) {
+    const keys=[...root,...path.split(/[.\[\]]+/).filter(Boolean)], key=keys.pop();
+    const readParent=object=>keys.reduce((part,field)=>part?.[field],object);
+    const before=readParent(original)?.[key], parent=readParent(restored);
+    if(typeof before!=='string' || typeof parent?.[key]!=='string' || parent[key]===before) continue;
+    parent[key]=before;
+    changed.push(path);
+  }
+  if(canonical(original)!==canonical(restored))
+    throw Error('审读修订只能同步本稿的正文与说明。请保留人物、场景、事实引用、操作及其效果。');
+  return changed;
+}

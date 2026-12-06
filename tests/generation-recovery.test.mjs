@@ -937,6 +937,75 @@ test('本地制作流程故障回放',async t=>{
       assert.throws(()=>applyDraftPatch(base,{}, {baseDraftHash:base.sha256,operations:[{op:'add',path:'/__proto__/poison',value:true}]},['/__proto__/poison']),/路径无效/);
     });
 
+    await t.test('同一已审读候选可同步更正现场、证言和证据的文字，再审后才发布',async ()=>{
+      for(const mode of ['accepted','link-change','review-rejected']) {
+        const w=worldFixture(api);
+        const quote='路牌右边的界石清楚可见。';
+        const changes=['episode.site.people[0].text','episode.changes[0].text',
+          'episode.moments[0].text','episode.moments[0].choices[0].witness.text'];
+        let original, revised, reads=0;
+        const findings=[{nodeId:'check',kind:'consequence',quote,fix:'地图只有路牌。核对牌面文字，同时改正现场说明和现场结果。'}];
+        const scenario=setScenario(w.target,({request,recovery})=>{
+          if(!original) {
+            const eventId=request.triggerEventId;
+            original={proposal:{kind:'episode',causes:[eventId],reads:[],content:{
+              name:'关外的路牌',english:'The Crossroads Sign',arrival:'出关后可以查路牌。',basisIndex:0,
+              possibility:'找路牌核对西岔的方向。',episode:{anchor:white.gate,route:null,choiceContract:'choice-actions/v1',
+                site:{width:16,height:12,ground:'g',open:true,passage:'去关外看路牌',patches:[],props:[],people:[
+                  {id:'sign',name:'路牌',role:'sign',text:'界石就在牌子右边。',x:8,y:7}]},
+                changes:[{kind:'evidence',key:'marker-read',at:'local/sign',node:'check',option:0,text:'亲自核对了界石的位置。'}],
+                moments:[{id:'check',at:'local/sign',on:'choice',tile:null,text:quote,choices:[{
+                  label:'核对路标',outcome:'你记下了西岔的方向。',next:null,action:{kind:'observe'},visitor:null,
+                  witness:{at:'local/sign',text:'你在路牌旁查到了界石。'},open:false,pay:null,gain:null,land:null
+                }]}],playContract:{purpose:'discovery',localGoal:'查看路牌。',factsUsed:[],intentEventRefs:[eventId],promises:[],
+                  chapterEnds:[{nodeId:'check',choiceIndex:0,state:'completed',nextGoals:[]}]}}
+            }}};
+            return original;
+          }
+          const repair=recovery.fullRevision;
+          assert.equal(repair.baseDraftHash,digest(JSON.stringify(original)));
+          assert.ok(changes.every(field=>repair.reviewedCopyPaths.includes(field)));
+          revised=structuredClone(original);
+          const episode=revised.proposal.content.episode;
+          episode.site.people[0].text='牌上写着西岔通向渡口。';
+          episode.moments[0].text='你看见牌上的西箭头。';
+          episode.moments[0].choices[0].witness.text='你抄下了西箭头旁的地名。';
+          episode.changes[0].text='路牌的西箭头旁写着渡口。';
+          if(mode==='link-change') episode.moments[0].choices[0].next='check';
+          return revised;
+        },{proposalEnvelope:true,structuredChoices:true,review:()=>{
+          reads++;
+          if(reads===1) return {issues:findings};
+          if(mode==='review-rejected') return {issues:[{nodeId:'check',kind:'meaning',
+            quote:'你看见牌上的西箭头。',fix:'指出箭头旁写了什么。'}]};
+          return {issues:[]};
+        }});
+        await w.ask();
+        const done=await settled(w.latest);
+        assert.equal(scenario.turns,2);
+        const saved=await state(done.id);
+        const [first,second]=saved.attempts;
+        assert.deepEqual(await artifact(done,first.artifact),original);
+        assert.deepEqual(first.storyReview.issues,findings);
+        assert.deepEqual(await artifact(done,second.artifact),revised);
+        assert.equal(reads,mode==='link-change'?1:2);
+        const accepted=(await events(done.id)).find(({event})=>event.kind==='revision_accepted');
+        assert.deepEqual(accepted?.event.reviewedCopyFields,mode==='link-change'?undefined:changes);
+        if(mode==='accepted') {
+          assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+          assert.deepEqual(second.storyReview.issues,[]);
+          assert.deepEqual((await offersFor(w.target,true)).map(offer=>offer.contentHash),[done.hash]);
+        } else {
+          assert.equal(done.stage,'failed',JSON.stringify(done.attempts));
+          assert.deepEqual(await offersFor(w.target,true),[]);
+          if(mode==='link-change') {
+            assert.match(second.error,/只能同步本稿的正文/);
+            assert.equal(saved.production.checkpoint.artifact.sha256,first.artifact.sha256);
+          }
+        }
+      }
+    });
+
     await t.test('N04/N09 两种规模软提醒不停，硬截止和取消确认拒绝迟到稿',async t=>{
       const advance=virtualClock(t);
       const evidenceCases=[];

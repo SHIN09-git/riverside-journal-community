@@ -17,8 +17,10 @@ export const authors = {
 };
 
 export function destinationSchema(request) {
-  const content = request.activity?.world ? episodeShapeFor(request.activity.world) : request.activity ? proactiveDraft : draftSchema;
-  if (!scenarios.get(request.target.worldId)?.proposalEnvelope) return content;
+  const scenario=scenarios.get(request.target.worldId);
+  const content = request.activity?.world ? episodeShapeFor(request.activity.world,false,false,undefined,scenario?.structuredChoices) :
+    request.activity ? proactiveDraft : draftSchema;
+  if (!scenario?.proposalEnvelope) return content;
   return z.strictObject({proposal:z.strictObject({kind:z.literal('episode'),causes:z.array(z.string()),reads:z.array(z.never()),content})});
 }
 

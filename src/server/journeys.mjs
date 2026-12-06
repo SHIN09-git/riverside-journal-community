@@ -12,7 +12,8 @@ import { writeEpisode,knownEpisodeFacts,legacyOpeningPassageFailure,normalizeOpe
 import {assertPlayerText,collectPlayerText,playerTextIssues} from './player-text.mjs';
 import {generationFailure} from '../contracts/generation-feedback.ts';
 import {changedPremise} from '../contracts/candidate.ts';
-import {languageRepairPaths,assertTextRevision,openingGateReviewConflict,openingGateReviewVersion,readStoryCandidate} from './story-review.mjs';
+import {languageRepairPaths,assertTextRevision,assertReviewedStoryRevision,reviewedStoryCopyPaths,
+  openingGateReviewConflict,openingGateReviewVersion,readStoryCandidate} from './story-review.mjs';
 import { requestsSluice, writeMechanic } from './mechanic-author.mjs';
 import { worldContext } from '../contracts/episode.ts';
 import {sceneAuthoringContract} from '../contracts/scene-authoring.ts';
@@ -1756,6 +1757,21 @@ async function validateReplanDraft(j, pending, base, revised, signal) {
   return draft;
 }
 
+function storedReviewIssues(j,pending,base) {
+  if(j.source==='mock' || pending.baseDraftHash!==base.sha256 || !pending.errors?.length) return;
+  for(const job of productionLineage(j)) {
+    const attempt=job.attempts.findLast(attempt=>{
+      const checked=attempt.storyReview, issues=checked?.issues;
+      return attempt.artifact?.sha256===base.sha256 && checked?.ended && issues?.length===pending.errors.length &&
+        issues.every(({kind,path,fix},i)=>{
+          const error=pending.errors[i];
+          return kind===error.code && (path ?? '')===error.pointer && fix===error.message;
+        });
+    });
+    if(attempt) return attempt.storyReview.issues;
+  }
+}
+
 async function validateDraftShape(j, measurement, signal, artifact, shape, parsed) {
   const raw = artifact.internal && parsed || JSON.parse(await loadArtifact(j,artifact));
   const errors = await timedJourneyStage(j,'validate_draft_shape',{draftHash:artifact.sha256},signal,()=>
@@ -1887,7 +1903,13 @@ async function acquireDraft(j, dir, measurement, signal, valid, shape, useSaved)
     dependencies:checkpoint.dependencies,
     remainingProductionMs:productionLeft(j.production.budget),outputMode:'patch'};
   if (pending?.kind === 'patch' && repair) inputs.repair = repair;
-  if (pending?.kind === 'full' && repair) inputs.fullRevision = {...repair,outputMode:'bounded_full_revision',scopeReason:pending.report};
+  let reviewIssues;
+  if (pending?.kind === 'full' && repair) {
+    reviewIssues=storedReviewIssues(j,pending,base);
+    const copyPaths=reviewedStoryCopyPaths(raw,reviewIssues);
+    inputs.fullRevision = {...repair,outputMode:'bounded_full_revision',scopeReason:pending.report,
+      ...(copyPaths && {reviewedCopyPaths:copyPaths})};
+  }
   if (pending?.kind === 'design_replan') {
     checkReplanGrant(j,pending,base);
     const grant = {...pending.grant,budgetRemainingMs:productionLeft(j.production.budget)};
@@ -1966,7 +1988,8 @@ async function acquireDraft(j, dir, measurement, signal, valid, shape, useSaved)
   }
   if (inputs.fullRevision) {
     const accepted = measurement.artifact ? JSON.parse(await loadArtifact(j,measurement.artifact)) : result;
-    const local=chapterEndPatchFromRevision(base,raw,accepted);
+    const updatedCopy=assertReviewedStoryRevision(raw,accepted,reviewIssues);
+    const local=!updatedCopy && chapterEndPatchFromRevision(base,raw,accepted);
     if (local && checkpoint.artifact===base) {
       const revised=applyDraftPatch(base,raw,local.patch,local.paths,local.errors);
       if (!draftDiagnostics(shape,revised,j.request.activity?.world).length) {
@@ -1976,11 +1999,12 @@ async function acquireDraft(j, dir, measurement, signal, valid, shape, useSaved)
         return mergedDraft(j,measurement,signal,base,revised,true);
       }
     }
-    assertBoundedRevision(raw,accepted);
+    if(!updatedCopy) assertBoundedRevision(raw,accepted);
     signal.throwIfAborted();
     if (checkpoint.artifact !== base) throw Error('修稿对应的原稿已更新。');
     if (measurement.artifact) checkpoint.artifact = measurement.artifact;
-    await productionEvent(j,'revision_accepted',{baseArtifactHash:base.sha256,artifactHash:measurement.artifact?.sha256});
+    await productionEvent(j,'revision_accepted',{baseArtifactHash:base.sha256,artifactHash:measurement.artifact?.sha256,
+      ...(updatedCopy && {reviewedCopyFields:updatedCopy})});
   }
   if (!measurement.artifact) {
     await captureArtifact(j,measurement,signal,{kind:'draft',text:JSON.stringify(result,null,2),complete:true,internal:true});

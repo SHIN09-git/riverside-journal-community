@@ -67,7 +67,7 @@ export function episodePrompt(request, feedback) {
     scope==='complete_scene' && '两个选择如果都在同一位置留下文字记录，游戏只支持同一种动作。要体现不同决定，请安排不同的现场行动、后继节点或持久的人物反应；若玩家只需确认一种记录，可用一个选项。',
     '你为《无名旅人拒绝终章》正在游玩的存档写一件此刻会发生的事。按玩家真正做过的事和可查的因果续写，用 basisIndex 选取真实线索。玩家的倾向只表明想怎么做。已有地方的事可在当地兑现，明确要去的新地点要能抵达。',
     request.journey?.kind==='opening' &&
-      '新站要等断旗关打通才能进入。届时守卫洛安在断旗关（'+white.pass+'）。如果后续要问他，可以用人物目标 '+white.rowan+'；仅在剧情确实要求人物在特定地点时声明 entity-at 依赖。快照中的开局位置不能当作抵达时的位置。',
+      '玩家走到首站时，断旗关一定已经打通。开局快照用来选题。写出发和抵达时的情形，以实际可入场的时刻为准。届时守卫洛安在断旗关（'+white.pass+'）。如果后续要问他，可以用人物目标 '+white.rowan+'；仅在剧情确实要求人物在特定地点时声明 entity-at 依赖。快照中的开局位置不能当作抵达时的位置。',
     request.journey?.kind==='opening' &&
       '首图用 episode.anchor="'+white.gate+'"、episode.route=null、site.open=true。site.open 只登记能往返的物理通道，玩家仍须真实解除断旗关的封锁才能通过。把首图的实质动作放在站内。关门处的出发选项只确认出发，choice.open=false。玩家可以暂不出发。首图入口无需交钱、交物或先去别处开路。',
     openingConcert(request) && !scope &&
