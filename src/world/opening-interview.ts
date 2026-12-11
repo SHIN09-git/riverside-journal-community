@@ -1,5 +1,5 @@
 import {openingAnswerLimit,openingInterest,openingWords,type OpeningDraft,type OpeningInterest} from '../contracts/opening-interview';
-import {firstStops,white,type WhiteOpening} from '../contracts/whitebriar';
+import {firstStops,white,type OpeningActivityId,type WhiteOpening} from '../contracts/whitebriar';
 import {villageClear} from './whitebriar';
 import type {RegionCatalog} from '../../content/seed/regions';
 import type {World} from './store';
@@ -33,6 +33,12 @@ export function firstStopSite(s:World,catalog:RegionCatalog) {
     if(region?.episode?.site && region.causeEventIds?.includes(event) && edge?.open && edge.ends[0].id===white.gate)
       return region;
   }
+}
+
+export function canGuideOpeningActivity(s:World,catalog:RegionCatalog|undefined,id:OpeningActivityId) {
+  const w=s.whitebriar;
+  if(!w || w.victory && catalog && firstStopSite(s,catalog)) return false;
+  return id===white.saddle ? villageClear(w) && !w.packSaddle?.completedEvent : !!w.victory && !w.watchSignals?.deliveryEvent;
 }
 
 export function nextOpeningDraft(draft:OpeningDraft|undefined,command:string,raw:string):OpeningDraft|undefined {

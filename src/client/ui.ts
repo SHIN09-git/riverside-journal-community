@@ -53,10 +53,10 @@ import { drawMinimap } from './minimap';
 import { expectedOrigin, storyDialog, type FerryRoute } from './story-dialog';
 import type { WorldScene } from './scene';
 import shell from './shell.html?raw';
-import {wardenRule,wardenSecondPhase,white,type WhiteAction} from '../contracts/whitebriar';
+import {openingActivityId,wardenRule,wardenSecondPhase,white,type WhiteAction} from '../contracts/whitebriar';
 import {isPackSaddleAction} from '../contracts/pack-saddle';
 import {isWatchSignalsAction} from '../contracts/watch-signals';
-import {firstStopSite,hasOpeningInterview,ivyGreeting} from '../world/opening-interview';
+import {canGuideOpeningActivity,firstStopSite,hasOpeningInterview,ivyGreeting} from '../world/opening-interview';
 import {abilities} from '../contracts/abilities';
 import {availableAbility} from '../world/abilities';
 import {whiteDialogue} from './white-dialogue';
@@ -299,7 +299,10 @@ export class GameUI {
       .querySelectorAll<HTMLElement>('[data-panel],[data-combat-panel]')
       .forEach((b) => (b.onclick = () => this.open((b.dataset.panel ?? b.dataset.combatPanel) as Panel)));
     el('quest').onclick=()=>{this.book.showGoal(this.world.state,this.world.catalog);this.open('journal');};
-    el('quest-locate').onclick=()=>{if(this.tracked) void this.trackAndLocate(this.tracked.id).catch(this.actionError);};
+    el('quest-locate').onclick=()=>{
+      const id=this.tracked?.id;
+      if(id) void this.trackAndLocate(id,!openingActivityId.safeParse(id).success).catch(this.actionError);
+    };
     el('navigation-open-log').onclick=()=>{
       this.book.selectGoal(carriageGoal,this.world.state,this.world.catalog);
       this.open('journal');
@@ -717,14 +720,16 @@ export class GameUI {
       el('dialog-feedback').textContent = text;
     } else this.toast(text);
   };
-  private async trackAndLocate(id:string) {
+  private async trackAndLocate(id:string,pin=true) {
     const g=goals(this.world.state,this.world.catalog).find(item=>item.id===id);
     if(!g)return;
     const detail=describeGoal(this.world.state,this.world.catalog,g);
     if(detail.ended || detail.waiting || !detail.area){this.book.selectGoal(id,this.world.state,this.world.catalog);this.open('journal');return;}
-    const branch=this.world.state.branchId;
-    await this.track(id);
-    if(this.world.state.branchId!==branch || this.world.state.pinnedGoal!==id)return;
+    if(pin) {
+      const branch=this.world.state.branchId;
+      await this.track(id);
+      if(this.world.state.branchId!==branch || this.world.state.pinnedGoal!==id)return;
+    }
     this.open('map');this.atlas.locateGoal(id);
   }
   private async track(id:string|null|undefined) {
@@ -1251,7 +1256,10 @@ export class GameUI {
         if(this.director.canRetry(failed)) talk.replies.push(btn('generation-retry','重试当前路引'));
         else talk.replies.push(btn('menu-generation','看看眼下能做什么'));
       }
-      const activities=availableActivities(state,this.world.catalog,inquiry.personId);
+      const activities=availableActivities(state,this.world.catalog,inquiry.personId).filter(item=>{
+        const id=openingActivityId.safeParse(item.id);
+        return !id.success || canGuideOpeningActivity(state,this.world.catalog,id.data);
+      });
       const nearby=inquiry.personId===white.gate?white.watchSignals:inquiry.personId===white.ivy?white.saddle:undefined;
       const activity=activities.find(a=>a.id===nearby) ?? activities[0];
       if(activity) {
@@ -1616,7 +1624,10 @@ export class GameUI {
       if(!g || g.done || g.declined) return;
       const view=describeGoal(s,this.world.catalog,g);
       if(!view.reachable || view.waiting || view.ended) return;
-      await this.world.perform(draft=>draft.trackGoal(id));await this.close();this.toast(view.action);return;
+      const activity=openingActivityId.safeParse(id);
+      const result=await this.world.perform(draft=>activity.success?draft.guideOpeningActivity(activity.data):draft.trackGoal(id));
+      if(!result.ok) {el('dialog-feedback').textContent=result.text;return;}
+      await this.close();this.toast(view.action);return;
     }
     if(this.inquiry && command.startsWith('news-')) {
       const inquiry=this.inquiry;
@@ -2230,10 +2241,10 @@ export class GameUI {
   private firstStopStatus() {
     const {state,catalog}=this.world,w=state.whitebriar,event=w?.destination?.eventId;
     if(!w || !event) return;
-    const job=this.jobForIntent(event),delivery=job?.hash && this.packages?.entries.get(job.hash)?.stage;
+    const status=this.director.status,job=this.jobForIntent(event),delivery=job?.hash && this.packages?.entries.get(job.hash)?.stage;
     return firstStopProgress({job,delivery,place:firstStopSite(state,catalog)?.name,
-      waitingForAuthorSlot:this.director.status?.waitingForAuthorEventId===event,
-      connected:navigator.onLine && this.director.isConnected,enabled:this.director.status?.enabled,gateOpen:!!w.victory,paused:!!state.directorPaused});
+      waitingForAuthorSlot:status?.waitingForAuthorEventId===event,budgetExhausted:status?.budget?.exhausted,
+      connected:navigator.onLine && this.director.isConnected,enabled:status?.enabled,gateOpen:!!w.victory,paused:!!state.directorPaused});
   }
   private updateGeneration() {
     const upcomingHeading=document.getElementById('upcoming-progress');
@@ -2305,7 +2316,9 @@ export class GameUI {
       ['extend',job?.canResume && job.budget?.remainingProductionMs===0]] as const) {
       const button=el('dialog-body').querySelector<HTMLButtonElement>('[data-act="generation-'+action+'"]')!;
       button.hidden=!available || !!old || !!delayed;button.disabled=this.changingGeneration || !this.director.isConnected;
-      if(action==='extend' && available && job?.budget) button.textContent='追加 '+Math.min(120,job.budget.initialLimitMs/1000)+' 秒制作时间并续稿';
+      if(action==='resume') button.textContent=job?.hostHandedOff?'由当前作者接手续稿':'从这份草稿继续';
+      if(action==='extend' && available && job?.budget) button.textContent='追加 '+Math.min(120,job.budget.initialLimitMs/1000)+
+        (job.hostHandedOff?' 秒，由当前作者接手续稿':' 秒制作时间并续稿');
     }
     for (const [action,available] of [['query',job?.canReconcile],['retry-stop',job?.canRetryStop]] as const) {
       const button=el('dialog-body').querySelector<HTMLButtonElement>('[data-act="generation-'+action+'"]')!;

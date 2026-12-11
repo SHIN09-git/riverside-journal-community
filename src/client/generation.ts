@@ -104,14 +104,16 @@ export function generationProgress(job:Project|undefined|null, timing:Timing|und
   return result('等待作者状态','已接入的地点仍可游玩。');
 }
 
-export function firstStopProgress({job,delivery,place,connected,enabled,gateOpen,paused,waitingForAuthorSlot}: {
+export function firstStopProgress({job,delivery,place,connected,enabled,gateOpen,paused,waitingForAuthorSlot,budgetExhausted}: {
   job?:Project;delivery?:string;place?:string;connected:boolean;enabled?:boolean;gateOpen:boolean;paused:boolean;waitingForAuthorSlot?:boolean;
+  budgetExhausted?:boolean;
 }) {
   if(place) return gateOpen?{title:'第一站可以出发',detail:'从关门出发，前往「'+place+'」。'}:
     {title:'第一站已备好',detail:'先打开断旗关，再去「'+place+'」。'};
   if(paused) return {title:'这份路引已暂停',detail:'去处还在。可以继续村里的故事，也可以在进度里改写路引。'};
   if(!connected) return {title:'第一站已保存',detail:'暂时连不上作者。连接恢复后会再查询这份路引。'};
   if(enabled===false) return {title:'地图制作未开启',detail:'第一站已保存。你可以先玩村里的故事，在进度里查看作者设置。'};
+  if(!job && budgetExhausted) return {title:'创作额度已用完',detail:'第一站的路引已保存。你可以继续村里的故事。'};
   if(!job && waitingForAuthorSlot) return {title:'第一站正在排队',detail:'作者正在处理这份安装里另一局的路引。轮到这局后会开始写作。'};
   if(!job) return {title:'第一站已保存',detail:'路引已记下，等作者接手。'};
   const view=generationProgress(job,undefined,delivery,false,true,!gateOpen);

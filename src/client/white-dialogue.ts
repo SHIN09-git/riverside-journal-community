@@ -8,7 +8,7 @@ import {inscriptionBody,inscriptionRecordId} from '../world/readings';
 import {breadPlacement,canDiscussBread,canPreparePass,canPullWardenBell,gateOrder,gateRelease,ivyRecount,returnedBaker,villageClear,wardenBellAvailable} from '../world/whitebriar';
 import {composeReply,dialogue,type Dialogue} from './dialogue';
 import {btn} from './panels';
-import {firstStopSite,hasOpeningInterview,openingRoutes} from '../world/opening-interview';
+import {canGuideOpeningActivity,firstStopSite,hasOpeningInterview,openingRoutes} from '../world/opening-interview';
 import {packSaddleDialogue} from './pack-saddle';
 import {watchSignalsDialogue} from './watch-signals';
 
@@ -157,7 +157,7 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
             w.victory?'等关外有了消息，可以在关门处看路引。':'我记着你的打算。路引上写着「'+w.destination.words+'」。');
         if(gate && site) talk.notes.push('路引上写着「'+w.destination.words+'」。');
         if(!site) talk.replies.push(btn('opening-progress','查看新地图进度'));
-        if(gate && !site && !w.watchSignals?.deliveryEvent)
+        if(gate && !site && canGuideOpeningActivity(s,catalog,white.watchSignals))
           talk.replies.push(btn('news-activity:'+white.watchSignals,'看看南边号台的来信'));
       } else if(gate) talk.lines.push(gateRelease);
       if(gate && !s.abilities?.learned) talk.notes.push('想在出关前学一项招式，可以去关门西北边找洛安。');
@@ -276,7 +276,8 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
         talk.lines.push('两串靴印都朝着车上的印记。车轮下面还卡着件东西。');
         talk.replies.push(btn('white:pass-stamp','查看车印和车轮下的东西'));
       } else talk.notes.push('你拿走了验车铜签。');
-      if(!w.packSaddle?.completedEvent) talk.moreReplies.push(btn('news-activity:'+white.saddle,'问问村南粮仓缺什么人手'));
+      if(canGuideOpeningActivity(s,catalog,white.saddle))
+        talk.moreReplies.push(btn('news-activity:'+white.saddle,'问问村南粮仓缺什么人手'));
     }
     if(breadPlacement(w)==='on-wagon') {
       talk.lines.unshift('车板上扎着一只木匣。车夫把写着“老驿站”的货签朝外系好。');

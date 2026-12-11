@@ -2871,17 +2871,19 @@ export async function resumeJourney(raw) {
     await productionEvent(j,'superseded',{reason:'changed_intent'});
     return summary(j);
   }
+  const savedConfig = j.request.authorConfig;
+  const preference = control.authorPreference ?? j.request.authorPreference;
+  // A stopped host draft belongs to the game. Its next turn must be claimable by the current chat.
+  const selected = savedConfig?.route === 'host' || control.useCurrentAuthor || control.authorPreference
+    ? authorSettings({...j.request,authorPreference:preference}) : undefined;
   if (control.extensionMs) extendProduction(p.budget,control.extensionMs);
   if (productionLeft(p.budget)<=0) throw Error('制作时间已经用完。需要追加预算才能继续。');
-  if (control.useCurrentAuthor || control.authorPreference) {
-    j.request.authorPreference = control.authorPreference ?? j.request.authorPreference;
-    const selected = authorSettings(j.request);
-    if (selected?.fingerprint !== j.request.authorConfig?.fingerprint) {
-      j.request.authorConfig = selected;
-      j.source = selected?.route ?? agentKind;
-      p.runIdentity = null;
-      delete p.checkpoint.providerSessionId;
-    }
+  if (control.authorPreference) j.request.authorPreference = preference;
+  if (selected && selected.fingerprint !== savedConfig?.fingerprint) {
+    j.request.authorConfig = selected;
+    j.source = selected.route;
+    p.runIdentity = null;
+    delete p.checkpoint.providerSessionId;
   }
   if (p.stop?.providerSessionResumable !== true) delete p.checkpoint.providerSessionId;
   if (['confirmed_stopped','local_delivery_revoked'].includes(p.stop?.state) && p.stop.reason==='pause') p.pausedMs = (p.pausedMs ?? 0) + clock.now()-p.stop.settledAt;

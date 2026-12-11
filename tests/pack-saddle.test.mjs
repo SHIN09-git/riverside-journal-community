@@ -4,6 +4,7 @@ import {dirs,distance,same} from '../content/seed/regions.ts';
 import {white} from '../src/contracts/whitebriar.ts';
 import {whiteDialogue} from '../src/client/white-dialogue.ts';
 import {restoreWorld} from '../src/runtime/packages.ts';
+import {resolveActiveGoal} from '../src/world/goals.ts';
 import {newAdventure,WorldStore} from '../src/world/store.ts';
 
 const build='riverside-m3-pack-saddle-test';
@@ -83,6 +84,12 @@ test('试走要求装齐与两侧等重，两种配法都只记一次完工和�
   for(const layout of layouts) {
     const events=[];
     let world=openWorld(events);
+    world.state.whitebriar.sword=true;
+    const main='seed/white/chapter';
+    assert.ok((await world.perform(draft=>draft.trackGoal(main))).ok);
+    assert.ok((await world.perform(draft=>draft.guideOpeningActivity(white.saddle))).ok);
+    assert.equal(resolveActiveGoal(world.state,world.catalog).detail.goal.id,white.saddle);
+    assert.equal(world.state.pinnedGoal,main);
     await near(world);
     const grain=world.state.player.bag.grain;
     assert.ok((await act(world,'saddle-left-oil')).ok);
@@ -107,6 +114,8 @@ test('试走要求装齐与两侧等重，两种配法都只记一次完工和�
     assert.equal(work[0].eventId,completed.completedEvent);
     assert.deepEqual(work[0].targetIds,[white.saddle]);
     assert.equal(world.state.player.bag.grain,grain+1);
+    assert.equal(world.state.openingActivity,undefined);
+    assert.equal(resolveActiveGoal(world.state,world.catalog).detail.goal.id,main);
 
     world=await restored(world);
     assert.deepEqual(packing(world),completed);

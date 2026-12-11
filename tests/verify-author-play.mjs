@@ -24,7 +24,7 @@ import {openingProgress,verifyJourneyContinuity} from './verify-journey-continui
 import {observePerformance} from './observe-performance.mjs';
 import {lookaheadRoute} from './verify-lookahead.mjs';
 
-export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin,art,temp,mode,buildId,installed,qualityCase}) {
+export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin,art,temp,mode,buildId,installed,qualityCase,safeDelivery=false}) {
   const initial=await saved(), target={worldId:initial.worldId,branchId:initial.branchId};
   const suggested=installed?.openingRoute ?? process.argv.find(arg=>arg.startsWith('--opening-route='))?.split('=')[1]?.split(':');
   const preset=suggested && openingRoutes[suggested[0]]?.answers[Number(suggested[1])];
@@ -55,11 +55,10 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
   const log=(name,data={})=>{
     const step={name,at:Date.now(),...data};run.steps.push(step);recordStep(step);
   };
-  const controlled=process.argv.includes('--check-safe-delivery');
   const checkFixtureActions=process.argv.includes('--check-fixture-actions');
   const checkOldPost=process.argv.includes('--check-old-post');
   const observations=path.join(temp,'runtime','observations',target.worldId,target.branchId);
-  run.sampleMode=controlled?'controlled':'natural';
+  run.sampleMode=safeDelivery?'controlled':'natural';
   if(mode==='codex') await page.exposeFunction('recordReviewInput',recordStep);
   await page.evaluate(()=>{
     const probe=window.playTiming={inputs:{},times:[],deltas:[],pageStates:[],explicitWaitInputs:[]};
@@ -170,6 +169,7 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
     log('保留旧存档，在游戏中重试路引',{job:job.id,stage:job.stage});
     return true;
   }
+  let crossing;
   async function opening() {
     if(process.argv.includes('--large-scope')) {
       await page.keyboard.press('Escape');
@@ -188,8 +188,7 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
       await choose(white.breadSack,'white:bread-find');await choose(white.mara,'white:bread-village');
       log('在废军令响起前，决定把面包分给村里');
     }
-    const crossing=!intentAfterGate && process.argv.includes('--check-safe-delivery') ?
-      await observeAuthorHandoff({page,saved,status,until,whenState,art,log}) : undefined;
+    if(safeDelivery) crossing=await observeAuthorHandoff({page,saved,status,until,whenState,art,log});
     async function writeWish(place) {
       await object(place);
       if(suggested) {
@@ -200,12 +199,6 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
       log(place===white.gate?'在断旗关战后写下自由愿望':'在伊芙面前写下目的地',
         {event:updated.whitebriar.destination.eventId,victory:updated.whitebriar.victory});
       await installed?.intent(updated);
-      if(place===white.ivy && controlled) {
-        const matched=await until(async()=>(await status()).recent.find(j=>j.triggerEventId===updated.whitebriar.destination.eventId),
-          '伊芙收尾时后台已接收第一站',10000);
-        assert.equal((await saved()).whitebriar.sword,false);
-        log('伊芙收尾时后台已接收第一站',{job:matched.id,requestId:matched.requestId,acceptedAt:matched.times.submitted});
-      }
       await crossing?.duringReading(updated.whitebriar.destination.eventId);
       await (await revealReply(page,'收好路引')).click();
       await page.locator('dialog[open]').waitFor({state:'hidden'});
@@ -306,7 +299,7 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
     await passage.click();await dismiss();
     await whenState(s=>s.player.region===first.regionId,'进入首站');
     await installed?.entered(first);
-    await crossing?.afterArrival();
+    await crossing?.afterArrival(first);
     log('实际进入首站',{hash:first.contentHash,region:first.regionId});
     await captureFixtures();
     await page.waitForTimeout(240); // The ordinary crossing flash lasts 180 ms.
@@ -398,6 +391,10 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
       log('同一原存档重开',{region:initial.player.region,chapters:initial.chapters.length,ancestry:initial.ancestry,
         bag:initial.player.bag,gold:initial.player.gold});
     } else await opening();
+    if(safeDelivery) {
+      assert.ok(crossing,'安全交稿专项未启动：缺少首站开场');
+      crossing.assertComplete();
+    }
     assert.equal((await status()).mode,mode);
     const wantedChapters=qualityCase?.chapters ?? Number(process.argv.find(x=>x.startsWith('--chapters='))?.slice(11) ?? 0);
     const minPlayMinutes=Number(process.argv.find(x=>x.startsWith('--min-play-minutes='))?.split('=')[1] ?? 0);
@@ -801,6 +798,7 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
       (!run.continuity || run.continuity.revisitState.status==='passed' && run.continuity.saveReloadState.status==='passed');
   } catch(error) {run.error=String(error.message);throw error;}
   finally {
+    await crossing?.close();
     run.endedAt=Date.now();
     if(mode==='codex') {
       const settings=await fetch(origin+'/api/author/settings').then(r=>r.json()).catch(()=>null);

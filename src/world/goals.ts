@@ -13,7 +13,7 @@ import {canDiscussBread,canPreparePass,canPullWardenBell,villageClear,wardenBell
 import {localEncounters} from './encounters';
 import {resolveRoad} from '../contracts/connections';
 import {whitePlaceNames} from './white-place-names';
-import {firstStopSite} from './opening-interview';
+import {canGuideOpeningActivity,firstStopSite} from './opening-interview';
 
 export type Goal = {id:string;title:string;area:string;target?:string;text:string;hint?:string;done:boolean;declined?:boolean};
 export function availableActivities(s:World,catalog:RegionCatalog,excludePerson?:string) {
@@ -511,10 +511,12 @@ export function deriveQuestMarkers(s:World,catalog:RegionCatalog,entries=goals(s
   return markers;
 }
 export function resolveActiveGoal(s:World,catalog:RegionCatalog,entries=goals(s,catalog)) {
-  const mode=s.pinnedGoal===null?'none':s.pinnedGoal===undefined?'auto':'pinned';
+  const local=s.openingActivity && canGuideOpeningActivity(s,catalog,s.openingActivity)
+    ? entries.find(g=>g.id===s.openingActivity) : undefined;
+  const mode=local?'temporary':s.pinnedGoal===null?'none':s.pinnedGoal===undefined?'auto':'pinned';
   const combat=wardenEngaged(s);
   const goal=combat?entries.find(g=>g.id==='seed/white/chapter'):
-    mode==='auto'?automatic(s,catalog,entries):entries.find(g=>g.id===s.pinnedGoal);
+    local ?? (mode==='auto'?automatic(s,catalog,entries):entries.find(g=>g.id===s.pinnedGoal));
   const detail=goal && describeGoal(s,catalog,goal);
   const resolved=detail && !(mode==='pinned' && detail.ended)?detail:undefined;
   return {mode,combat,detail:resolved,finished:mode==='pinned' && detail?.ended?goal:undefined,

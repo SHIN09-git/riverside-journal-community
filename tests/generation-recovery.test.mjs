@@ -16,27 +16,12 @@ import {whiteBattle} from '../src/world/whitebriar.ts';
 import {sampleFrontier} from '../content/authoring/sample-frontier.mjs';
 import {productionReadout} from '../src/client/generation.ts';
 import {scenarios,destinationSchema,launchAuthor} from './fixtures/generation-production-author.mjs';
-import {generationClock,newProductionBudget,nextUnitBudget,productionLeft,productionUsed,stageUnit,startProduction} from '../src/server/generation-budget.mjs';
+import {newProductionBudget,nextUnitBudget,productionLeft,productionUsed,stageUnit,startProduction} from '../src/server/generation-budget.mjs';
+import {virtualClock} from './fixtures/generation-clock.mjs';
 
 const json=async file=>JSON.parse(await readFile(file,'utf8'));
 const ferry=new URL('../content/authoring/ferry-sample.json',import.meta.url);
 const terminal=new Set(['published','failed','timed_out','interrupted','asset_gap','capability_gap','cancelled','suspended']);
-
-function virtualClock(t) {
-  const began=Date.now();
-  let now=0,id=0;
-  const timers=new Map();
-  t.mock.method(generationClock,'now',()=>began+now);
-  t.mock.method(generationClock,'monotonic',()=>now);
-  t.mock.method(generationClock,'schedule',(callback,ms)=>{timers.set(++id,{at:now+ms,callback});return id;});
-  t.mock.method(generationClock,'clear',timer=>timers.delete(timer));
-  t.mock.method(Date,'now',()=>generationClock.now());
-  return ms=>{
-    now+=ms;
-    for(const [timer,{callback}] of [...timers].filter(([,value])=>value.at<=now).sort((a,b)=>a[1].at-b[1].at))
-      if(timers.delete(timer)) callback();
-  };
-}
 
 async function waitFor(read,predicate) {
   let last;

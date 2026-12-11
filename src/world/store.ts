@@ -32,7 +32,7 @@ import { journalKind, type EventDetail, type PlayerEventV2, type WaitEnd } from 
 import { appendEvent, eventIdAt } from './events';
 import { river, waterCatalog } from '../../content/seed/water-day';
 import {whiteCatalog,openBannerPass,syncWhitePlaces,villageObstacle,whiteNewFooting,whiteStart} from '../../content/seed/white-maps';
-import {freshWhite,white,whiteOpening,type WhiteAction} from '../contracts/whitebriar';
+import {freshWhite,openingActivityId,white,whiteOpening,type OpeningActivityId,type WhiteAction} from '../contracts/whitebriar';
 import {openingAnswerLimit,openingWords} from '../contracts/opening-interview';
 import {abilities,abilityState} from '../contracts/abilities';
 import {rememberReading,rememberWhiteReading,restoreReadings,rememberOpeningLesson,type OpeningLesson,type ReadingRecord} from './readings';
@@ -40,7 +40,7 @@ import {chapterGoal,chapterIntentActor,journeyChapter,upcomingIdentity,upcomingI
   type JourneyChapter,type UpcomingPlan} from '../contracts/chapter';
 import {chapterEarlyLead,chapterRegions,chapterStartPlace,currentChapter,normalizeChapterGoal,openUpcomingBinding,settleChapter} from './chapters';
 import {openingAction,soundAlarm,villageClear,whiteBattle,whiteStrike,whiteTurn,type WhiteResult} from './whitebriar';
-import {hasOpeningInterview,nextOpeningDraft} from './opening-interview';
+import {canGuideOpeningActivity,hasOpeningInterview,nextOpeningDraft} from './opening-interview';
 import {abilityPracticeAt,abilityTurn,applyPlayerDamage,availableAbility,clearBrace,damageText} from './abilities';
 import { cargoKind, newWaterDay, waterActions, waterDay, preparations, preparedFood } from '../contracts/water-day';
 import { freightCauses, receiveShipments, settleStall, waterAction } from './water-day';
@@ -135,6 +135,7 @@ export const worldV1Schema = z.object({
   chapters:z.array(journeyChapter).optional(),
   upcomingPlan:upcomingPlan.optional(),
   pinnedGoal:z.string().min(1).max(160).nullable().optional(),
+  openingActivity:openingActivityId.optional(),
   productionProfile:z.enum(['standard','large']).optional(),
   edits:worldEdits.optional(),
   errands: z.record(regionId, z.enum(['active', 'found', 'done'])).optional(),
@@ -331,12 +332,18 @@ export class WorldStore {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
+  private expireOpeningActivity(next:World,catalog:RegionCatalog) {
+    const id=next.openingActivity,from=this.state.player.region;
+    if(id && (!canGuideOpeningActivity(next,catalog,id) ||
+      from!==next.player.region && this.catalog.locate(id)?.region.id===from)) delete next.openingActivity;
+  }
   private commit(next: World, change: Change, kind?: EventKind, message?: string, detail?: EventDetail,
     catalog = this.catalog, presentation:readonly CombatPresentation[] = [], mapWalk?:'preview'|'move') {
     if (this.persist && mapWalk!=='preview') throw Error('世界动作需要经过存档事务。');
     if (this.activating) return false;
     // Stage reactions separately until we know this map step only moves the player.
     const events=mapWalk ? undefined : this.events;
+    this.expireOpeningActivity(next,catalog);
     next.stateRevision++;
     const cause = kind && message && detail
       ? appendEvent(this.state, next, kind, message, detail, change === 'ambient' ? 'world' : 'player', events) : undefined;
@@ -469,13 +476,20 @@ export class WorldStore {
     return this.commit(next, 'action', kind, result.text, result.event, catalog) ? ok(result.text) : fail('正在接入地图。');
   }
   trackGoal(id:string|null|undefined):Result {
-    if(this.state.pinnedGoal===id) return ok('已记在行纪中。');
+    if(this.state.pinnedGoal===id && !this.state.openingActivity) return ok('已记在行纪中。');
     const goal=id?goals(this.state,this.catalog).find(g=>g.id===id):undefined;
     if(id && !goal) return fail('这份行纪里还没有这条线索。');
     const next=structuredClone(this.state);
+    delete next.openingActivity;
     next.pinnedGoal=id;
     return this.record(next,'find',goal?'你在行纪里钉住了「'+goal.title+'」。':id===undefined?'行纪恢复自动追踪。':'你收起追踪的线索，继续自由探索。',
       {kind:'goal_tracked',targetIds:goal?.target?[goal.target]:['player'],payload:{goalId:id ?? null}});
+  }
+  guideOpeningActivity(id:OpeningActivityId):Result {
+    if(!canGuideOpeningActivity(this.state,this.catalog,id)) return fail('这条临时指引已经结束。');
+    const text='已在地图上标出。';
+    return this.state.openingActivity===id || this.commit({...this.state,openingActivity:id},'action')
+      ? ok(text) : fail('正在接入地图。');
   }
   refreshObservation() {
     this.commit(structuredClone(this.state), 'setting');
@@ -1596,6 +1610,7 @@ export class WorldStore {
       (next.entities.merchants ??= {})[r.merchantId] = { gold: 0, grain: r.initialGrain, revision: 0 };
     }
     next.activePackages.push(ref);
+    this.expireOpeningActivity(next,catalog);
     if (offer?.offerId === contentHash)
       (next.offerDecisions ??= {})[contentHash] = { target:m.target, offerId:contentHash,
         offerRevision:offer.offerRevision ?? 1, decision:'activated', activationId:ref.activationId };

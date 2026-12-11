@@ -79,3 +79,18 @@ test('进度区别保存、未启用、排队、写作、接入失败和关门',
   assert.match(show({place:'演出场地'}).detail,/先打开断旗关/);
   assert.match(show({place:'演出场地',gateOpen:true,connected:false}).detail,/从关门出发/);
 });
+
+test('创作额度用完时，只有尚未受理的联网路引显示额度提示',()=>{
+  const show=extra=>firstStopProgress({connected:true,enabled:true,gateOpen:false,paused:false,budgetExhausted:true,...extra});
+  const job={id:'fixture',number:1,source:'mock'};
+  assert.equal(show({}).title,'创作额度已用完');
+  assert.equal(show({waitingForAuthorSlot:true}).title,'创作额度已用完');
+  assert.match(show({connected:false}).detail,/暂时连不上/);
+  assert.equal(show({paused:true}).title,'这份路引已暂停');
+  assert.equal(show({enabled:false}).title,'地图制作未开启');
+  assert.equal(show({job:{...job,stage:'queued'}}).title,'已排队');
+  assert.equal(show({job:{...job,stage:'running',productionStatus:'authoring'}}).title,'正在准备第一站');
+  assert.equal(show({job:{...job,stage:'published'},delivery:'staged'}).title,'第一站已备好');
+  assert.equal(show({job:{...job,stage:'failed'}}).title,'生成失败');
+  assert.equal(show({place:'演出场地',gateOpen:true}).title,'第一站可以出发');
+});

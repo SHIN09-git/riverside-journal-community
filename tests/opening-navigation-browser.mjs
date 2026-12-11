@@ -15,7 +15,8 @@ import {white} from '../src/contracts/whitebriar.ts';
 import {dirs,same} from '../content/seed/regions.ts';
 
 const pastimesOnly=process.argv.includes('--pastimes');
-const out=path.resolve(process.env.RIVERSIDE_TEST_ART ?? 'output/playwright/'+(pastimesOnly?'opening-pastimes':'opening-navigation'));
+const budgetOnly=process.argv.includes('--budget-only');
+const out=path.resolve(process.env.RIVERSIDE_TEST_ART ?? 'output/playwright/'+(pastimesOnly?'opening-pastimes':budgetOnly?'opening-budget':'opening-navigation'));
 const tmp=await mkdtemp(path.join(tmpdir(),'riverside-opening-navigation-'));
 const menu=page=>page.locator('dialog[open]');
 const act=(page,name)=>page.locator('[data-act="'+name+'"]');
@@ -42,9 +43,11 @@ async function startHost(root,dir,delayMs,enabled=true) {
   const socket=createServer().listen(0,'127.0.0.1');await once(socket,'listening');
   const port=socket.address().port,closed=once(socket,'close');socket.close();await closed;
   const runtime=path.join(tmp,dir),origin='http://127.0.0.1:'+port;
-  const child=spawn(process.execPath,['src/server/start.mjs'],{cwd:root,windowsHide:true,stdio:'inherit',env:{
+  const args=budgetOnly?['--import','tsx','tests/fixtures/author-budget-host.mjs']:['src/server/start.mjs'];
+  const child=spawn(process.execPath,args,{cwd:root,windowsHide:true,stdio:budgetOnly?['inherit','inherit','inherit','ipc']:'inherit',env:{
     ...process.env,RIVERSIDE_PORT:String(port),RIVERSIDE_AGENT:'mock',RIVERSIDE_RUNTIME_DIR:runtime,
-    RIVERSIDE_AUTONOMY:enabled?'on':'off',RIVERSIDE_MOCK_MS:String(delayMs)
+    RIVERSIDE_AUTONOMY:enabled?'on':'off',RIVERSIDE_MOCK_MS:String(delayMs),
+    ...(budgetOnly && {RIVERSIDE_AUTHOR_MAX_CALLS:'1',RIVERSIDE_AUTHOR_MAX_INPUT_TOKENS:'',RIVERSIDE_AUTHOR_MAX_OUTPUT_TOKENS:''})
   }});
   modes.push(child);
   const health=await until(async()=>{
@@ -54,7 +57,7 @@ async function startHost(root,dir,delayMs,enabled=true) {
   },'本地后台');
   assert.equal(health.agent,'mock');
   assert.equal(health.autonomy,enabled);
-  return {origin,health,runtime};
+  return {origin,health,runtime,child};
 }
 async function saved(page) {
   return page.evaluate(()=>new Promise((resolve,reject)=>{
@@ -198,6 +201,13 @@ async function openingPastimes(host) {
     await run.soldiers();
     const cleared=await when(page,s=>s.whitebriar.sword && s.whitebriar.soldiers.every(foe=>foe.hp===0),'村口残甲已击退');
 
+    await object(white.wagon);
+    await (await revealReply(page,act(page,'news-activity:'+white.saddle))).click();
+    await dialog.waitFor({state:'hidden'});
+    const directed=await when(page,s=>s.openingActivity===white.saddle,'马车提示临时指向驮架');
+    assert.equal(directed.pinnedGoal,undefined);
+    await page.locator('#quest h2').filter({hasText:'替粮仓配平驮架'}).waitFor();
+
     await object(white.saddle);
     await page.getByRole('button',{name:'把麦袋挂左',exact:true}).click();
     await when(page,s=>s.whitebriar.packSaddle?.positions.wheat==='left','麦袋已挂到左侧');
@@ -216,6 +226,7 @@ async function openingPastimes(host) {
     await press('saddle-test');
     const loaded=await when(page,s=>s.whitebriar.packSaddle?.completedEvent,'驮架试走完成');
     assert.equal(loaded.player.bag.grain,cleared.player.bag.grain+1);
+    assert.equal(loaded.openingActivity,undefined);
     await page.locator('.saddle-board[data-complete]').waitFor();
     await shot(page,'02-驮架试走完成');
     await dismiss();
@@ -224,6 +235,7 @@ async function openingPastimes(host) {
     assert.equal((await saved(page)).player.bag.grain,loaded.player.bag.grain);
     evidence.saddle={grainBefore:cleared.player.bag.grain,grainAfter:loaded.player.bag.grain,keptLoadAfterLeaving:true};
     await dismiss();
+    await page.locator('#quest h2').filter({hasText:'残甲在追什么？'}).waitFor();
 
     await choose(white.rowan,'white:give');
     await run.pass();
@@ -240,7 +252,17 @@ async function openingPastimes(host) {
 
     await page.locator('#quest').filter({hasText:'关墙上的回号'}).waitFor();
     await object(white.gate);
-    await revealReply(page,act(page,'news-activity:'+white.watchSignals));
+    await (await revealReply(page,act(page,'news-activity:'+white.watchSignals))).click();
+    await dialog.waitFor({state:'hidden'});
+    const guided=await when(page,s=>s.openingActivity===white.watchSignals,'关门提示临时指向旧号台');
+    assert.equal(guided.pinnedGoal,undefined);
+    delivery.hudBefore=await page.locator('#quest h2').innerText();
+    await page.locator('#quest-locate').click();
+    const watchPin=page.locator('.atlas-pin.local-goal[data-pin="'+white.watchSignals+'"]');
+    await watchPin.waitFor();
+    assert.equal((await saved(page)).pinnedGoal,undefined,'地图定位不应把临时指引改成手动钉选');
+    delivery.mapBefore=await watchPin.getAttribute('aria-label');
+    await shot(page,'04a-首站接入前地图指向旧号台');
     await dismiss();
     await object(white.watchSignals);
     await press('watch-lamp');
@@ -277,9 +299,22 @@ async function openingPastimes(host) {
     const ready=await when(page,s=>s.activePackages.some(pack=>pack.contentHash===delivery.hash),'合上旧号台面板后接入首站');
     delivery.activatedAt=Date.now();
     const entry=ready.activePackages.find(pack=>pack.contentHash===delivery.hash);
+    const {catalog:readyCatalog}=await reader.world(ready),firstStop=readyCatalog.get(entry.regionId);
+    assert.equal(ready.openingActivity,undefined,'首站可以出发后结束旧号台的临时指引');
+    assert.equal(ready.pinnedGoal,undefined);
+    assert.deepEqual(ready.whitebriar.watchSignals,pending.whitebriar.watchSignals);
     assert.equal(ready.player.bag.herb,won.player.bag.herb,'第二封回号尚未完成');
     await page.locator('#opening-generation').filter({hasText:'第一站可以出发'}).waitFor();
+    await page.locator('#quest').filter({hasText:firstStop.name}).waitFor();
     assert.doesNotMatch(await page.locator('#quest').innerText(),/关墙上的回号/);
+    delivery.hudAfter=await page.locator('#quest').innerText();
+    await page.keyboard.press('m');
+    await atlas(page,'world').click();
+    const stopPin=page.locator('.valley-node.goal-node[data-act="map-node:'+entry.regionId+'"]');
+    await stopPin.waitFor();
+    delivery.mapAfter=await stopPin.getAttribute('title');
+    await shot(page,'05a-首站接入后地图指向首站');
+    await dismiss();
     await object(white.gate);
     const passage=act(page,'passage:'+entry.regionId);
     if(!await passage.count()) await (await revealReply(page,act(page,'news-ask:'+intent.eventId))).click();
@@ -612,6 +647,36 @@ async function legacy(host,oldRoot) {
   console.log('四类真实 0.8.0 存档已在新版载入并对应原进度。');
 }
 
+async function openingBudget() {
+  const host=await startHost(process.cwd(),'author-budget',30),run=await play(host);
+  const {page,context,accepted}=run;
+  try {
+    const initial=await until(()=>saved(page),'新档已保存');
+    host.child.send({worldId:initial.worldId,branchId:initial.branchId});
+    await until(async()=>(await jobs(host,initial)).budget?.exhausted,'后台已核对额度');
+    const {confirmed}=await startMusic(run,{confirmTwice:false});
+    await until(()=>accepted.get(confirmed.whitebriar.destination.eventId),'后台收到已经保存的路引');
+    const exhausted='创作额度已用完';
+    const waybill=page.locator('#waybill-progress'),heading=page.locator('#generation-status');
+    await waybill.filter({hasText:exhausted}).waitFor();
+    const waybillText=await waybill.innerText();
+    await (await revealReply(page,act(page,'opening-progress'))).click();
+    await heading.filter({hasText:exhausted}).waitFor();
+    const headingText=await heading.innerText();
+    assert.match(await page.locator('#generation-time').innerText(),/路引已保存/);
+    await context.setOffline(true);
+    await page.locator('#generation-time').filter({hasText:'暂时连不上作者'}).waitFor();
+    await context.setOffline(false);
+    await heading.filter({hasText:exhausted}).waitFor();
+    const {budget,latest,total}=await jobs(host,confirmed);
+    assert.equal(budget.calls,1);
+    assert.equal(budget.exhausted,true);
+    assert.equal(latest,null);
+    assert.equal(total,0);
+    evidence.budget={waybill:waybillText,progress:headingText,budget,total};
+  } finally {await context.close();}
+}
+
 async function exceptions() {
   const off=await startHost(process.cwd(),'author-off',1500,false),bypass=await play(off);
   evidence.build=off.health;
@@ -708,6 +773,8 @@ try {
     const host=await startHost(process.cwd(),'pastimes',800);
     evidence.build=host.health;
     await openingPastimes(host);
+  } else if(budgetOnly) {
+    await openingBudget();
   } else if(rowanTrainingOnly) {
     const host=await startHost(process.cwd(),'rowan-training',0,false);
     evidence.build=host.health;

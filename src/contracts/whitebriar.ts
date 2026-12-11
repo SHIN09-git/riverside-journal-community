@@ -29,6 +29,8 @@ export const white = {
   watchFirstArrival:'seed/white/watch-first-arrival', watchSecondArrival:'seed/white/watch-second-arrival',
   soldiers:['seed/white/soldier-1','seed/white/soldier-2']
 } as const;
+export const openingActivityId=z.enum([white.saddle,white.watchSignals]);
+export type OpeningActivityId=z.infer<typeof openingActivityId>;
 export const firstStops = [
   '去边境城的冒险者公会，接一次真正的悬赏。',
   '到荒废的王家驿道，查清失踪商队留下的记号。',

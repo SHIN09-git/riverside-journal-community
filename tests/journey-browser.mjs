@@ -29,8 +29,10 @@ import { legacyClient, serveLegacyClient } from './legacy-client.mjs';
 import { seedRiverside } from './riverside-profile.mjs';
 import {authorRuntimeRevision} from '../scripts/build.mjs';
 import {selectQualityCase} from '../scripts/quality-cases.mjs';
+import {safeDeliveryRequested} from './author-play-handoff.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+const safeDelivery=safeDeliveryRequested(process.argv.slice(2));
 const qualityCase=await selectQualityCase(process.argv.slice(2));
 const installedPath=process.argv.find(arg=>arg.startsWith('--installed-game='))?.slice('--installed-game='.length);
 const playerZip=process.argv.find(arg=>arg.startsWith('--player-zip='))?.slice('--player-zip='.length);
@@ -45,7 +47,6 @@ const resumePort=Number(process.env.RIVERSIDE_TEST_SAVED_PORT);
 if(resuming && (!resumeDir || !process.argv.includes('--author-play') ||
     !Number.isInteger(resumePort) || resumePort<1 || resumePort>65535))
   throw Error('续走实机需指定上一局的浏览器目录、运行目录及原端口。');
-const temp=resumeDir?path.resolve(resumeDir):await mkdtemp(path.join(tmpdir(),'riverside-letter-'));
 const providerArg=process.argv.find(arg=>arg.startsWith('--provider='))?.slice('--provider='.length);
 const mode = providerArg ?? (process.argv.includes('--real') ? process.env.RIVERSIDE_AGENT || 'codex' : 'mock');
 if(!['mock','codex','deepseek'].includes(mode) || process.argv.includes('--real') && mode==='mock')
@@ -53,6 +54,9 @@ if(!['mock','codex','deepseek'].includes(mode) || process.argv.includes('--real'
 const siteAudio=process.argv.includes('--site-audio-check');
 const sceneKitCheck=process.argv.includes('--scene-kit-check');
 const stationInquiryCheck=process.argv.includes('--station-inquiry-check');
+const openingAudio=process.argv.includes('--opening-audio-check');
+const legacyVersion=process.argv.includes('--versions');
+const offlineJourney=process.argv.includes('--water-day') || process.argv.includes('--revisit');
 if((siteAudio || sceneKitCheck || stationInquiryCheck) && mode!=='mock') throw Error('场景与声景检查只用本地固定稿。');
 const recovery=process.argv.find(arg=>arg.startsWith('--recovery='))?.slice(11);
 if(recovery && (mode!=='mock' || !['timeout','network','capability','asset'].includes(recovery))) throw Error('未知的本地故障场景');
@@ -72,10 +76,13 @@ const authorPlay=process.argv.includes('--author-play'),
   roam = process.argv.includes('--roam'),
   earlyErrand = process.argv.includes('--early-errand'),
   errand = earlyErrand || process.argv.includes('--errand');
+if(safeDelivery && (siteAudio || sceneKitCheck || stationInquiryCheck || openingAudio || generationSettings || legacyVersion || offlineJourney))
+  throw Error('--check-safe-delivery 需要当前版本的完整作者路线，请单独运行替代开场、故障和离线检查。');
 const openingFilm=authorPlay && process.argv.includes('--opening-film');
 const replayConcert=authorPlay && process.argv.includes('--replay-concert-archive');
 if(replayConcert && (mode!=='deepseek' || !process.argv.includes('--check-concert-arrival')))
   throw Error('归档回放需使用离线传输和演出入场检查');
+const temp=resumeDir?path.resolve(resumeDir):await mkdtemp(path.join(tmpdir(),'riverside-letter-'));
 const port = await new Promise((resolve,reject) => {
   const s = createServer();
   s.once('error',reject);
@@ -108,7 +115,7 @@ const host = spawn(process.execPath, [replayConcert?'tests/fixtures/archived-con
     RIVERSIDE_MOCK_MS: process.env.RIVERSIDE_TEST_DELAY_MS ?? (recovery==='timeout' ? '1100' : observations ? '30000' : generationSettings || process.argv.includes('--slow-author') || process.argv.includes('--writing') ? '7200' : process.argv.includes('--cascade') ? '3500' : episodes ? '1100' : dialogue ? '3500' : continuous ? '1600' : autonomous ? '22000' : fast ? '14000' : '2500')
   }
 });
-let ctx, page, target, latest, archive, buildId, connectedHealth, qualityBuild, qualityStartSave, qualityFailure;
+let ctx, page, target, latest, archive, buildId, connectedHealth, qualityBuild, qualityStartSave, qualityFailure, safeDeliveryChecked;
 const errors = [],
   workers = [],
   requested = [];
@@ -162,19 +169,19 @@ async function profile(slot = 'profile', {oldOpeningAlarm = false} = {}) {
     const {stationWish}=await import('../content/authoring/sample-station-courtyard.mjs');
     await seedRiverside(page,origin,buildId,{openedPass:true,openingGoal:stationWish});
   } else if(generationSettings || siteAudio || sceneKitCheck) await seedRiverside(page,origin,buildId,{openedPass:true});
-  else if(!whitebriar && !process.argv.includes('--versions') && (!autonomous || episodes || observations))
+  else if(!whitebriar && !legacyVersion && (!autonomous || episodes || observations))
     await seedRiverside(page,origin,buildId);
   if(openingFilm) {
     // The shareable recording uses the shipped score even on a machine with a private playlist.
     await page.route('**/api/music/village',route=>route.fulfill({status:204}));
     await page.addInitScript(installSoundProbe,'audio');
   } else if(siteAudio || sceneKitCheck || stationInquiryCheck) await page.addInitScript(installSoundProbe,'samples');
-  else if(process.argv.includes('--opening-audio-check')) await page.addInitScript(installSoundProbe,'meters');
+  else if(openingAudio) await page.addInitScript(installSoundProbe,'meters');
   else if(qualityCase?.id==='S-01') await page.addInitScript(installSoundProbe,'performance');
   else if(['--water-day','--hud','--encounters','--observations','--check-market-music','--check-concert-arrival'].some(flag=>process.argv.includes(flag)))
     await page.addInitScript(installSoundProbe);
-  if(process.argv.includes('--versions')) await serveLegacyClient(page,await legacyClient(root,temp));
-  if (process.argv.includes('--water-day') || process.argv.includes('--revisit')) await page.route('**/api/journey/**',r=>r.abort('connectionrefused'));
+  if(legacyVersion) await serveLegacyClient(page,await legacyClient(root,temp));
+  if (offlineJourney) await page.route('**/api/journey/**',r=>r.abort('connectionrefused'));
   // Exercise the shipping pre-event client protocol in the original ferry and late-news regression suites.
   if (autonomous && !episodes && !observations) {
     archive ??= await legacyClient(root,temp);
@@ -283,7 +290,7 @@ try {
   } else if(siteAudio) {
     const {verifySiteAudio}=await import('./verify-site-audio.mjs');
     await verifySiteAudio({page,btn,saved,whenState,origin,art,temp,buildId,health:connectedHealth,errors});
-  } else if(process.argv.includes('--opening-audio-check')) {
+  } else if(openingAudio) {
     const {verifyOpeningAudio}=await import('./verify-opening-audio.mjs');
     await verifyOpeningAudio({page,btn,until,origin,art,buildId});
   } else if(recovery) {
@@ -302,7 +309,8 @@ try {
       await enterGame(page);
     }
     if(qualityCase) qualityStartSave=await saved();
-    await verifyAuthorPlay({page,saved,whenState,until,travel,origin,art,temp,mode,buildId,qualityCase});
+    await verifyAuthorPlay({page,saved,whenState,until,travel,origin,art,temp,mode,buildId,qualityCase,safeDelivery});
+    safeDeliveryChecked=safeDelivery;
   } else if(process.argv.includes('--revision-opening')) {
     const {verifyRevisionOpening}=await import('./verify-revision-opening.mjs');
     await verifyRevisionOpening({page,saved,whenState,until,origin,art,temp,mode,buildId,errors,profile});
@@ -318,7 +326,7 @@ try {
     await verifyRevisit({page,btn,saved,whenState,travel,origin,art,errors,replayDir});
   } else if(process.argv.includes('--encounters')) {
     await verifyEncounters({page,saved,whenState,until,travel,art,errors});
-  } else if(process.argv.includes('--versions')) {
+  } else if(legacyVersion) {
     await verifyVersions({page,btn,saved,until,whenState,art,errors});
   } else if (process.argv.includes('--mechanic')) {
     await verifyMechanicPlay({page,btn,saved,tile,until,whenState,origin,art,mode,temp,errors});
@@ -406,6 +414,7 @@ try {
       profile
     });
   } else await letterFlow();
+  if(safeDelivery) assert.ok(safeDeliveryChecked,'安全交稿专项未运行作者路线');
 } catch (error) {
   qualityFailure=error;
   const name = (generationSettings?'generation-settings-':whitebriar?'whitebriar-':process.argv.includes('--mechanic')?'mechanic-':episodes ? process.argv.includes('--ecology') ? 'ecology-' : 'world-events-' : process.argv.includes('--hud') ? 'hud-' : story ? 'story-' : autonomous ? 'director-' : 'journey-') + mode;
@@ -446,7 +455,7 @@ try {
       error:qualityFailure,
       routeSource:providerArg?'--provider':process.argv.includes('--real') && process.env.RIVERSIDE_AGENT?'RIVERSIDE_AGENT':'runner_default',
       requestedModel:authorPrefix?process.env[authorPrefix+'MODEL']:null,requestedEffort:authorPrefix?process.env[authorPrefix+'EFFORT']:null,
-      sampleMode:process.argv.some(arg=>arg==='--check-safe-delivery' || arg.startsWith('--episode-choice='))?'controlled':'natural',
+      sampleMode:safeDelivery || process.argv.some(arg=>arg.startsWith('--episode-choice='))?'controlled':'natural',
       pace:process.argv.find(arg=>arg.startsWith('--pace='))?.slice(7),continueAfterGap:process.argv.includes('--continue-after-gap')});
     console.log('质量基线记录 '+file);
   } catch(error) {qualityArchiveError=error;console.error('质量基线归档失败。',error.message);}

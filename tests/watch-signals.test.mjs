@@ -41,20 +41,51 @@ function reload(w) {
   return new WorldStore(parseSave(JSON.parse(JSON.stringify(w.state)),build));
 }
 
-test('关门等首站时提示附近的旧号台，并尊重玩家关闭追踪的选择',()=>{
+function waitingWorld() {
   const w=passWorld(),s=w.state;
   s.whitebriar.alarm=true;
   s.whitebriar.soldiers.forEach(soldier=>soldier.hp=0);
   s.whitebriar.sword=true;
   s.whitebriar.destination={eventId:s.branchId+':1',words:'去关外听一场演出'};
   s.facts.visited.push(white.pass);
-  const restored=reload(w),here=restored.state;
+  return reload(w);
+}
+
+test('关门等首站时提示附近的旧号台，并尊重玩家关闭追踪的选择',()=>{
+  const restored=waitingWorld(),here=restored.state;
   assert.equal(resolveActiveGoal(here,restored.catalog).detail.goal.id,white.watchSignals);
   assert.ok(availableActivities(here,restored.catalog,white.gate).some(g=>g.id===white.watchSignals));
   const gate=whiteDialogue(here,white.gate,restored.catalog);
   assert.ok(gate.replies.some(reply=>reply.includes('news-activity:'+white.watchSignals)));
   assert.equal(resolveActiveGoal({...here,pinnedGoal:null},restored.catalog).detail,undefined);
   assert.equal(resolveActiveGoal({...here,player:{...here.player,region:white.village}},restored.catalog).detail.goal.id,white.saddle);
+});
+
+test('首站可出发时结束临时指引，读档保留旧钉选和玩家在手记里新增的钉选',()=>{
+  let world=waitingWorld();
+  assert.ok(world.guideOpeningActivity(white.watchSignals).ok);
+  world=reload(world);
+  assert.equal(resolveActiveGoal(world.state,world.catalog).mode,'temporary');
+  assert.equal(world.state.pinnedGoal,undefined);
+  const temporary=world.state;
+
+  const pass=world.catalog.get(white.pass),regionId='river/event-test/scene';
+  const region={...pass,id:regionId,name:'首站',contentHash:'first-stop',places:[],
+    episode:{anchor:white.gate,site:{open:true},moments:[]},causeEventIds:[temporary.whitebriar.destination.eventId]};
+  const catalog=world.catalog.attach(region,{x:3,y:12});
+  const activePackages=[{regionId,anchorId:white.gate,contentHash:region.contentHash}];
+  const ready=state=>resolveActiveGoal({...state,activePackages},catalog);
+  assert.equal(ready(temporary).detail.goal.id,'seed/white/wish');
+  assert.equal(ready(temporary).marker.name,'出关');
+  assert.ok(!whiteDialogue({...temporary,activePackages},white.gate,catalog).replies.some(reply=>reply.includes('news-activity:'+white.watchSignals)));
+
+  const legacy=reload(new WorldStore({...temporary,openingActivity:undefined,pinnedGoal:white.watchSignals})).state;
+  assert.equal(ready(legacy).detail.goal.id,white.watchSignals);
+  assert.ok(world.trackGoal(white.watchSignals).ok);
+  assert.equal(world.state.openingActivity,undefined);
+  const manual=reload(world).state;
+  assert.equal(ready(manual).mode,'pinned');
+  assert.equal(ready(manual).marker.name,'旧号台');
 });
 
 test('未开关时回不了号；旧档开关后可以路过号台，也可以玩',()=>{
