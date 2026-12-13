@@ -1,10 +1,12 @@
 import { z } from 'zod';
-import {chapterGoal,upcomingPlan,upcomingPlanBinding,upcomingPlanIdentity,upcomingPlanSource} from './chapter';
+import {shortTrip,derivedOrder,invitationLink,offerState,tripConsent,chapterGoal,upcomingPlan,upcomingPlanBinding,upcomingPlanIdentity,upcomingPlanSource} from './chapter';
 import { targetSchema } from './content';
 import { worldContext } from './episode';
 import { storyLeadSchema, supplyStatus } from './story';
 import { candidateFacts, experienceRecord, contentDigest, gameplaySignature, type ExperienceRecord } from './candidate';
 import { allocation, cargoKind, cargoPortion, preparedFood } from './water-day';
+import {practice} from './continuity';
+import {postcard} from './postcard';
 import {fixtureReceipt} from './site-fixtures';
 
 const id = z.string().min(1).max(200);
@@ -25,17 +27,23 @@ function event<K extends string, S extends z.ZodRawShape>(kind: K, shape: S) {
 export const playerEvent = z.discriminatedUnion('kind', [
   event('intent_expressed', { words:z.string().min(2).max(140),retryOf:z.uuid().optional(),
     inputSource:z.enum(['suggested','free']).optional(),
+    triggerEventId:id.optional(),consent:tripConsent.optional(),
     chapter:z.strictObject({rootEventId:id,anchorId:id,sourceRegion:id,kind:z.enum(['opening','chapter']),profile:z.enum(['standard','large']).optional()}).optional() }),
   event('chapter_transition',{rootEventId:id,state:z.enum(['completed','failed','abandoned','goal_declined']),goalIndex:count.max(1).optional()}),
-  event('upcoming_plan_selected',{...upcomingPlanIdentity.shape,words:chapterGoal,source:upcomingPlanSource,
+  event('invitation_changed',{...invitationLink.shape,state:offerState}),
+  event('upcoming_plan_selected',{triggerEventId:id.optional(),consent:tripConsent.optional(),...upcomingPlanIdentity.shape,words:chapterGoal,source:upcomingPlanSource,
     anchorId:id,sourceRegion:id,profile:z.enum(['standard','large'])}),
+  event('upcoming_plan_derived',{...upcomingPlanIdentity.shape,words:chapterGoal,source:z.literal('derived-trip'),
+    anchorId:id,sourceRegion:id,profile:z.enum(['standard','large']),derived:derivedOrder}),
+  event('trip_ended',{consentId:id,revision:count.positive(),reason:z.enum(['withdrawn','expired','arrived'])}),
   event('upcoming_plan_cancelled',{...upcomingPlanIdentity.shape,selectedAtEventId:id}),
   event('upcoming_plan_binding',{...upcomingPlanBinding.omit({bindingEventId:true}).shape,anchorId:id,sourceRegion:id,
     words:chapterGoal,profile:z.enum(['standard','large'])}),
   event('upcoming_plan_departure_requested',upcomingPlanBinding.shape),
   event('quest_transition', { questId: id, stage: z.enum(['accepted','found','completed','declined','failed']), outcome: id.optional() }),
   event('choice_committed', { opportunityId: id, nodeId: id, option: count, step:count.optional(), terminal:z.boolean().optional(),
-    fixtureReceipt:fixtureReceipt.optional() }),
+    fixtureReceipt:fixtureReceipt.optional(),practice:practice.optional() }),
+  event('postcard_printed',{region:id,contentHash:contentDigest,postcard,practice}),
   event('opportunity_seen', { contentHash:contentDigest, opportunityId:id, nodeId:id }),
   event('opportunity_declined', { contentHash:contentDigest, opportunityId:id, nodeId:id }),
   event('news_inquired', { subjectEventId:id, availableHash:contentDigest.optional(),localRegion:id.optional() }),
@@ -100,7 +108,7 @@ export const worldSummary = z.strictObject({
   quest: supplyStatus, known: z.array(id).max(8),
   leads: z.array(storyLeadSchema).max(12), position: z.strictObject({ x: count, y: count }), gameTick: count,
   candidateFacts:candidateFacts.optional(), experiences:z.array(experienceRecord).max(40).optional(), resolvedHashes:z.array(contentDigest).optional(),
-  upcomingPlan:upcomingPlan.optional()
+  shortTrip:shortTrip.optional(),upcomingPlan:upcomingPlan.optional()
 });
 const installedEpisode = z.strictObject({hash:contentDigest,name:id,anchor:id,novelty:gameplaySignature,lastAction:experienceRecord.optional()})
   .refine(p=>!p.lastAction || p.lastAction.contentHash===p.hash && p.lastAction.state!=='encountered');
@@ -133,6 +141,7 @@ export const observationBatch = observationHeader.extend({
 }).refine(({target,ancestry=[],snapshotEventSeq,worldSummary})=>{
   const facts=worldSummary.candidateFacts;
   if(facts && (facts.target.worldId!==target.worldId || facts.target.branchId!==target.branchId)) return false;
+  if(worldSummary.shortTrip && worldSummary.shortTrip.branchId!==target.branchId)return false;
   if(worldSummary.upcomingPlan && worldSummary.upcomingPlan.branchId!==target.branchId) return false;
   const seen=new Set([target.branchId]);
   return ancestry.every(({branchId,throughEventSeq},i)=>{

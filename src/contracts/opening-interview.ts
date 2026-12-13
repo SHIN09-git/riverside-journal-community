@@ -1,7 +1,7 @@
 import {z} from 'zod';
 
 export const openingWordLimit=100;
-export const openingInterest=z.enum(['adventure','investigation','music']);
+export const openingInterest=z.enum(['adventure','investigation','music','craft','outdoors']);
 export const openingWords=z.string().min(2).max(openingWordLimit);
 const detail=z.object({step:z.literal('detail'),interest:openingInterest});
 const own=z.object({step:z.literal('own'),text:z.string().max(openingWordLimit),

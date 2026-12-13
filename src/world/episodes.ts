@@ -1,4 +1,5 @@
 import {rememberReading} from './readings';
+import {acceptsTrial,instrumentJob,fieldTrial} from '../contracts/field-trial';
 import { distance, geometry, inReach, type Place, type Region, RegionCatalog } from '../../content/seed/regions';
 import {choiceActionContract,fixtureActionLabel,fixtureObservation,fixturePassable,type FixtureAction,type FixtureReceipt} from '../contracts/site-fixtures';
 import {sceneAuthoringContract} from '../contracts/scene-authoring';
@@ -10,9 +11,10 @@ import {enactPromises,promiseSettlementProblem} from './promises';
 import type { CandidateFacts, ExperienceRecord } from '../contracts/candidate';
 import { river, riverPeople } from '../../content/seed/water-day';
 import {white} from '../contracts/whitebriar';
+import {caches} from '../contracts/bridge-run';
 import {applyPatches,serviceOpen} from './patches';
 import {PatchConflict} from '../contracts/world-patch';
-import {localEncounters} from './encounters';
+import {completedEvasion,localEncounters,syncObservation} from './encounters';
 import {personInfo} from '../../content/seed/people';
 import {personKind,resolvePersona} from '../contracts/people';
 import {characterBundles} from '../contracts/assets';
@@ -26,6 +28,25 @@ import {revisitablePassage} from './navigation';
 import {returnedBaker} from './whitebriar';
 
 export const eventPlace = (region: Region, at: string) => at.includes('/') ? at : region.id.slice(0, region.id.lastIndexOf('/') + 1) + at;
+
+// A plain departure and the physical passage are the same gesture. Never
+// accept a promise, spend money or pick a branch on the player's behalf.
+export function gateDeparture(s:World,region:Region) {
+  const e=region.episode, first=e?.moments[0];
+  if (!s.whitebriar?.victory || !e?.site?.open || e.route || e.anchor!==white.gate ||
+      first?.on!=='choice' || first.at!==white.gate || first.trial ||
+      s.decisions?.[region.id]?.length || !region.contentHash ||
+      Object.values(s.experienceLedger ?? {}).some(r=>r.contentHash===region.contentHash && r.state==='declined')) return;
+  const paths=first.choices.flatMap((c,index)=>c.next?[index]:[]);
+  if (paths.length!==1) return;
+  const index=paths[0], c=first.choices[index], dest=e.moments.find(m=>m.id===c.next);
+  if (c.action?.kind!=='decision' || c.open || c.pay || c.gain || c.land || c.visitor || c.witness ||
+      e.changes?.some(change=>change.node===first.id && change.option===index) ||
+      e.playContract?.promises.some(p=>p.acceptedBy.nodeId===first.id) ||
+      e.playContract?.settlements?.some(p=>p.by.nodeId===first.id) ||
+      !dest || !(dest.at==='site' || dest.on==='choice' && region.places.some(p=>p.id===eventPlace(region,dest.at)))) return;
+  return {node:first.id,index};
+}
 export function roadOpening(s:World,catalog:RegionCatalog,road:Connection) {
   if(road.mode!=='walk' || !road.open) return;
   const edit=s.edits?.roads[road.id];
@@ -130,7 +151,7 @@ export function factsForCandidate(s: World, catalog: RegionCatalog): CandidateFa
     ...(s.promiseLedger && {deferredPromises:Object.values(s.promiseLedger).filter(p=>p.state==='deferred')
       .map(({promiseId,acceptedEventId})=>({promiseId,acceptedEventId}))}),
     connections:Object.fromEntries(Object.values(catalog.connections).map(c=>[c.id,c.open])),freePorts:catalog.freePorts().map(p=>p.id),
-    encounters:Object.fromEntries(Object.keys(catalog.all).map(id=>[id,localEncounters(s,id).filter(e=>e.hp).map(e=>e.behavior)])),
+    encounters:Object.fromEntries(Object.keys(catalog.all).map(id=>[id,localEncounters(s,id).filter(e=>e.hp && !e.observation).map(e=>e.behavior)])),
     ...(d && {water:{allocation:d.allocation,allocationEvent:d.allocationEvent,
       clues:Object.fromEntries(Object.entries(d.clues).map(([id,k])=>[id,k!.eventId])),
       delivered:Object.fromEntries(Object.entries(d.shipments).filter(([,v])=>v!.deliveredBy).map(([load,v])=>[load,v!.deliveredBy!])),
@@ -193,7 +214,8 @@ export function authorWorld(s: World, catalog: RegionCatalog): WorldContext {
   const focused=new Set(ids);
   for(const ref of [...s.activePackages].reverse()) ids.add(ref.regionId);
   const visible=[...ids].map(id=>catalog.get(id)).filter(r=>!r.episode || openSites.has(r.id)).slice(0,16);
-  const landmarks=visible.flatMap(region=>region.places.filter(p=>['elder','merchant','speaker','ferryman','sign','overlook','rest'].includes(p.kind))
+  const landmarks=visible.flatMap(region=>region.places.filter(p=>!caches.some(c=>c.id===p.id) &&
+    ['elder','merchant','speaker','ferryman','sign','overlook','rest'].includes(p.kind))
     .map(place=>({region,place}))).sort((a,b)=>(preferred.get(a.place.id) ?? preferred.size)-(preferred.get(b.place.id) ?? preferred.size)).slice(0,100);
   const places=landmarks.map(({region,place})=>({region:region.id,area:region.name,id:place.id,name:place.name,kind:place.kind}));
   const fixtures:NonNullable<WorldContext['fixtures']>=[];
@@ -222,7 +244,7 @@ export function authorWorld(s: World, catalog: RegionCatalog): WorldContext {
   }
   const areas = visible.map(r => {
     const actions: NonNullable<WorldContext['areas']>[number]['actions'] = ['enter'];
-    const foes=localEncounters(s,r.id).filter(e=>e.hp>0);
+    const foes=localEncounters(s,r.id).filter(e=>e.hp>0 && !e.observation);
     if(foes.length) actions.push('victory');
     if(foes.some(e=>e.behavior!=='pursue')) actions.push('evade');
     if (r.places.some(p => p.kind === 'rest')) actions.push('rest');
@@ -253,6 +275,10 @@ export function authorWorld(s: World, catalog: RegionCatalog): WorldContext {
   remember(white.rowan,opening?.guardEvent);
   if(bell?.by==='rowan') remember(white.rowan,bell.eventId);
   remember(white.ivy,opening?.destination?.eventId);
+  const rescue=opening?.bridgeRun;
+  remember(white.toby,rescue?.landings[2]?.event);
+  remember(white.toby,rescue?.bell?.event);
+  if(rescue?.bell?.to==='inn') remember(white.mara,rescue.bell.event);
   const bread=opening?.breadSack, breadDecision=bread?.decision;
   remember(white.mara,bread?.testimonyEvent);
   remember(white.mara,breadDecision?.eventId);
@@ -280,7 +306,11 @@ export function authorWorld(s: World, catalog: RegionCatalog): WorldContext {
       medicine:opening.medicine,used:opening.used,guardEvent:opening.guardEvent,inscription:opening.inscription,
       seal:opening.seal,passport:!!opening.victory,victory:opening.victory,
       ...(opening.breadShelfSeenEvent && {breadShelfSeenEvent:opening.breadShelfSeenEvent}),
+      ...(opening.vale?.bell && opening.vale.bond && {companion:{name:'栗米' as const,bell:opening.vale.bell,
+        found:opening.vale.finds?.length ?? 0,bond:opening.vale.bond}}),
       ...(opening.ropeTraceEvent && {ropeTraceEvent:opening.ropeTraceEvent}),
+      ...(rescue?.landings[0] && {riverRescue:{captain:rescue.landings[0].event,chicks:rescue.landings[1]?.event,
+        toby:rescue.landings[2]?.event,shipBell:rescue.landings[3]?.event,hung:rescue.bell,patrolCap:rescue.finds?.[2]}}),
       ...(bell && {bell}),
       ...(bread && {breadSack:{...(bread.foundEvent && {foundEvent:bread.foundEvent}),
         ...(bread.testimonyEvent && {testimonyEvent:bread.testimonyEvent}),
@@ -296,7 +326,7 @@ export function authorWorld(s: World, catalog: RegionCatalog): WorldContext {
       const person=personInfo(place,region,witnesses.get(place.id));
       return person?[person]:[];
     }).slice(0,64),
-    encounters:visible.flatMap(r=>localEncounters(s,r.id).map(e=>({id:e.id,region:r.id,name:e.name,behavior:e.behavior,hp:e.hp,
+    encounters:visible.flatMap(r=>localEncounters(s,r.id).filter(e=>!e.observation).map(e=>({id:e.id,region:r.id,name:e.name,behavior:e.behavior,hp:e.hp,
       dodges:e.dodges,lootAvailable:!!e.drop}))).slice(0,32),
     ...(s.mechanisms && {mechanisms:visible.flatMap(r=>{
       const rule=r.mechanic, m=rule && s.mechanisms?.[rule.moduleId];
@@ -329,7 +359,7 @@ function enact(s: World, catalog: RegionCatalog, region: Region, node: Moment, i
   }
   ((s.decisions ??= {})[region.id] ??= []).push(index);
   enactPromises(s,region,node,index,eventIdAt(s,s.eventSeq+1));
-  let changed = applyWorldChange(catalog, region, node, index, s.visitors);
+  let changed = applyWorldChange(catalog, region, node, index, s.visitors,choice.visitor?s:undefined);
   changed=applyPatches(s,changed,region,(region.episode?.changes ?? []).filter(p=>p.node===node.id && p.option===index));
   if (choice.land?.tile === 'w' && s.player.region === region.id && region.episodeSpawn &&
       (!changed.walkable(region.id,s.player) || !changed.route(region.id,s.player,p => distance(p, region.episodeSpawn!) === 0)))
@@ -339,9 +369,11 @@ function enact(s: World, catalog: RegionCatalog, region: Region, node: Moment, i
     const found = changed.locate(id)!;
     (s.visitors ??= {})[id] = {x:found.place.x,y:found.place.y,region:found.region.id};
   }
+  syncObservation(s.encounters,changed.get(region.id),s,changed);
   return changed;
 }
-export function applyWorldChange(catalog: RegionCatalog, region: Region, node: Moment, index:number, positions?: World['visitors']) {
+export function applyWorldChange(catalog: RegionCatalog, region: Region, node: Moment, index:number,
+  positions?: World['visitors'],live?:World) {
   const choice=node.choices[index];
   const changes=new Map(region.episode && fixtureTransitions(region.episode,node,index)
     .map(({at,state})=>[eventPlace(region,at),state] as const));
@@ -366,7 +398,7 @@ export function applyWorldChange(catalog: RegionCatalog, region: Region, node: M
       presentationProfile:region.presentationProfile,
       presentationTexture:region.presentationTextures?.[bundle?.worldSpriteId ?? 'npcs'],
       portraitTexture:region.presentationTextures?.[bundle?.portraitSetId ?? 'npcs'],
-    });
+    },live && {region:live.player.region,tiles:[live.player,...localEncounters(live).filter(e=>e.hp)]});
   }
   return catalog;
 }
@@ -428,13 +460,33 @@ function siteActionsAt(s:World,catalog:RegionCatalog,place:Place,checkDistance:b
   }
   return [...actions];
 }
+export function siteGame(s:World,catalog:RegionCatalog,place:Place) {
+  const r=catalog.get(s.player.region);
+  if(place.kind!=='sign' || place.fixture || !r.episode?.moments.some(n=>eventPlace(r,n.at)===place.id && fieldTrial(r.episode,n)))return;
+  const {node,steps}=episodeState(r.episode,s.decisions?.[r.id]);
+  const here=node?.on==='choice' && eventPlace(r,node.at)===place.id &&
+    !Object.values(s.experienceLedger ?? {}).some(e=>e.regionId===r.id && e.state==='declined');
+  const active=here && fieldTrial(r.episode,node);
+  if(active)return {verb:instrumentJob(active,place.name)[0],active};
+  const played=fieldTrial(r.episode,steps.reverse().find(step=>eventPlace(r,step.node.at)===place.id && fieldTrial(r.episode,step.node))?.node);
+  if(here && played)return {verb:node.choices.length>1?'做决定':'查看'};
+  if(played)return {verb:'再玩',practice:played,text:instrumentJob(played,place.name)[3]};
+  return {verb:'查看'};
+}
 export function siteInteraction(s:World,catalog:RegionCatalog,place:Place) {
+  const game=siteGame(s,catalog,place);
+  if(place.kind==='sign' && !game?.active) {
+    const next=s.activePackages.find(ref=>ref.anchorId===place.id &&
+      catalog.connections[ref.regionId+'/passage']?.open && !revisitablePassage(catalog,ref.regionId));
+    if(next)return {...game,verb:'问路'};
+  }
+  if(game)return game;
   const observation=place.fixture && fixtureObservation(place.fixture);
   if(!inReach(s.player,place)) return observation && {...observation,verb:'靠近查看'};
   const [action]=siteActionsAt(s,catalog,place,true);
   return action ? {...observation,verb:fixtureActionLabel[action]} : observation;
 }
-export function playerChoice(s: World, catalog: RegionCatalog, id: string, nodeId: string, index: number, expectedHash?:string) {
+export function playerChoice(s: World, catalog: RegionCatalog, id: string, nodeId: string, index: number, expectedHash?:string, moves?:readonly number[]) {
   const r = catalog.all[id];
   if (!r?.episode) return;
   const structured=r.episode.choiceContract===choiceActionContract;
@@ -445,6 +497,8 @@ export function playerChoice(s: World, catalog: RegionCatalog, id: string, nodeI
   if (Object.values(s.experienceLedger ?? {}).some(x => x.regionId===id && x.state==='declined')) return;
   const { node } = episodeState(r.episode, s.decisions?.[id]);
   if (!node || node.id !== nodeId || node.on !== 'choice' || !Number.isInteger(index)) return;
+  const kind=fieldTrial(r.episode,node);
+  if(kind && (node.trial || moves!==undefined) && !acceptsTrial(kind,r.seed,moves)) throw new PatchConflict('再试试，机关还没有解开。');
   const choice=node.choices[index];
   const problem=episodeChoiceProblem(s,catalog,r,node,index);
   if(problem) throw new PatchConflict(problem);
@@ -486,7 +540,7 @@ export function actionConsequences(before: World, next: World, catalog: RegionCa
   else if(kind==='battle') {
     const foes=localEncounters(next);
     if(foes.some(e=>e.hp===0 && before.encounters.members[e.id]?.hp>0)) signal='victory';
-    else if(foes.some(e=>e.dodges>before.encounters.members[e.id]?.dodges)) signal='evade';
+    else if(foes.some(e=>e.dodges>before.encounters.members[e.id]?.dodges && completedEvasion(e))) signal='evade';
   }
   else if (next.entities.harvested.length > before.entities.harvested.length) signal = 'harvest';
   else if (kind === 'trade' && next.player.gold !== before.player.gold) signal = next.player.gold < before.player.gold ? 'buy' : 'sell';
@@ -542,15 +596,18 @@ export function actionConsequences(before: World, next: World, catalog: RegionCa
     if (work && singleUseWork(work.id) && e.episode.moments.some(m=>m.on==='work' && m.at===work.id))
       ((next.pendingWork ??= {})[id] ??= {})[work.id] ??= {eventId:work.eventId};
     if(cause && before.player.region===id && next.player.region===id && e.episode.site) {
-      // A site-wide step can safely remember an early action only when the package identifies one matching target.
-      const isUniqueVictory=defeated && e.region.encounters?.length===1 && e.region.encounters[0].id===defeated;
+      // An early action counts when it consumed the last eligible object on
+      // this site. While any alternative remains, keep the player's choice open.
+      const cleared=defeated && e.region.encounters?.some(f=>f.id===defeated) &&
+        e.region.encounters.every(f=>next.encounters.members[f.id]?.hp===0);
       for(const m of e.episode.moments) {
         if(m.at!=='site' || e.steps.some(step=>step.node.id===m.id)) continue;
         const contract=e.episode.playContract?.promises.find(p=>p.completionNodeIds.includes(m.id) || p.defer?.nextStepNodeId===m.id);
         if(contract && !contract.allowPriorEvidence && e.node?.id!==m.id) continue;
         const crops=m.on==='harvest' && harvested && e.region.places.filter(p=>
           (p.kind==='grain' || p.kind==='herb') && (!m.item || p.kind===m.item));
-        if(m.on==='victory' && isUniqueVictory || crops && crops.length===1 && crops[0].id===harvested)
+        if(m.on==='victory' && cleared || crops && crops.some(p=>p.id===harvested) &&
+            crops.every(p=>next.entities.harvested.includes(p.id)))
           ((next.pendingWork ??= {})[id] ??= {})[proofKey(m)] ??= {eventId:cause,
             ...(m.on==='victory' && defeated ? {targetId:defeated} : {})};
       }

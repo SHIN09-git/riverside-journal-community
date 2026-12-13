@@ -1,0 +1,63 @@
+#dialog[data-view="music-box"] {
+  width:min(45rem,calc(100vw - 24px)); color:#ffebbd; border:3px double #ebba70;
+  background:#30202a; box-shadow:inset 0 0 0 3px #6f3935,0 12px 60px #14111fc9;
+}
+#dialog[data-view="music-box"] .dialog-head {background:#412530;border-color:#99603f;padding:.5rem .94rem}
+#dialog[data-view="music-box"] #dialog-body {padding:.9rem 1rem .75rem}
+.music-box {display:grid;gap:.68rem;min-width:0}
+.box-card {
+  border:2px solid #cc9156; background:#20233a;
+  display:grid; grid-template-columns:minmax(0,1.32fr) minmax(0,1fr); align-items:center;
+  outline:2px solid #59353a;outline-offset:1px
+}
+.box-view {position:relative;isolation:isolate;align-self:stretch;display:grid;align-items:center;background:#18172b}
+.box-view canvas {width:100%;display:block;image-rendering:pixelated}
+.box-view::before,.box-view::after {
+  content:'';position:absolute;z-index:1;left:10%;bottom:28%;width:3px;height:3px;
+  box-shadow:4rem -.28rem #ffe899, 9.75rem -.9rem #fff1ac,13rem -1.6rem #ffcc72, 7.5rem -5rem #ffe98b;
+  animation:box-light 3.1s infinite alternate steps(4)
+}
+.box-view::after {left:20%;bottom:20%;animation-delay:-1.45s;animation-duration:2.2s}
+@keyframes box-light {from {opacity:.1}to {transform:translateY(-7px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.box-view::after,.box-view::before{animation:none}}
+.box-copy {padding:.75rem .9rem;min-width:0;overflow-wrap:anywhere}
+.box-copy>div {display:flex;justify-content:space-between;align-items:baseline;gap:.4rem;color:#ffc653;font-size:.85rem}
+.box-copy small {white-space:nowrap;font:normal .74rem/1 var(--body-font);color:#e3c79b}
+.box-copy h3 {font:700 1.75rem/1.35 var(--serif);letter-spacing:.12em;color:#ffcd74;margin:.18rem 0 .34rem}
+.box-copy p {margin:0;line-height:1.62;font-size:.93rem;max-height:6.08rem;overflow:auto;scrollbar-width:thin}
+.box-pager {display:flex;align-items:center;justify-content:space-between;gap:.38rem}
+#dialog .music-box button {
+  line-height:1.28;min-height:2.04rem;font-size:.88rem;padding:.34rem .8rem;
+  border:1px solid #dcaa69;border-bottom-width:3px;background:#623937;color:#ffe6ac;cursor:pointer;font-weight:650
+}
+#dialog .music-box button:enabled:hover {background:#83503d;color:#fff4d0}
+#dialog .music-box button:disabled {opacity:1;border-color:#8b5741;background:#452929;color:#cca78b;cursor:default}
+#dialog .music-box [data-act="box:listen"] {background:#70273a;color:#ffecba;border-color:#f4a960}
+.box-band {
+  display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:.8rem;
+  background:#522e2a;box-shadow:inset 0 3px #a36540,inset 0 -3px #855036;
+  padding:.74rem;border:1px solid #bc8950
+}
+.box-keys {display:flex;justify-content:stretch;gap:.31rem;align-self:stretch}
+#dialog .music-box .box-keys button {
+  display:grid;justify-items:center;align-content:center;gap:.33rem;flex:1 1 0;min-width:0;
+  background:#f8d997;border:2px solid #ffefb0;box-shadow:0 4px #ad6732,0 7px #301920;
+  color:#502b29;border-radius:1px 1px 5px 5px;padding:.3rem 0 .45rem;margin-bottom:.25rem;
+  font:bold 1.22rem/1.1 var(--serif)
+}
+#dialog .music-box .box-keys button:enabled:hover {background:#fff3b6;color:#502b29}
+#dialog .music-box .box-keys button:is(:active,.lit) {transform:translateY(3px);background:#ffb552;box-shadow:0 2px #ad6732}
+#dialog .box-keys kbd {font:700 .83rem/1.2 var(--body-font);color:#6b442c;background:none;border:none;box-shadow:none}
+.box-strip {display:grid;grid-template-columns:repeat(8,1fr);background:#311e26;color:#ffe59b;min-height:1.84rem;margin-bottom:.42rem}
+.box-strip span {display:grid;place-content:center;border:1px solid #87503e;font-variant-numeric:tabular-nums}
+.box-strip span.lit {background:#ffcb75;color:#291a1a}
+.box-compose>div:last-child {display:flex;gap:.34rem}
+.box-compose button {flex:1}
+.box-tail {display:flex;gap:.5rem;align-items:center;justify-content:space-between;color:#efd0a6;font-size:.84rem}
+.box-tail button {flex:none}
+@media (max-height:690px) {
+  #dialog[data-view="music-box"] #dialog-body {padding:.54rem .8rem}
+  .music-box {gap:.44rem}
+  .box-view canvas {max-height:34vh;object-fit:contain}
+  .box-band {padding:.52rem}
+}

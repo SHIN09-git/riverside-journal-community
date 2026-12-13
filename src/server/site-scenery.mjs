@@ -1,9 +1,11 @@
 import { blocks, distance, RegionCatalog, same, TILE } from '../../content/seed/regions.ts';
 import { sceneKits } from '../../content/authoring/scene-kits.mjs';
+import { district } from '../../content/authoring/districts.mjs';
 import { checkProp, presentationChoices, propAssetId, propImageIds, propVariants } from '../contracts/assets.ts';
 import { personRole } from '../contracts/people.ts';
 import { paintLand } from '../contracts/episode.ts';
 import { siteRecipes } from '../contracts/scenery.ts';
+import { landscapeFor } from '../contracts/landscape.ts';
 
 // An approach framed by low props, a landmark farther back, an open work area,
 // and greenery biased toward the outer edge leave a clear line through the site.
@@ -50,24 +52,108 @@ function preservePaths(site,entry,exit,targets) {
 
 const siteLandFields=['x','y','w','h','tile'];
 
-export function compileKitSite(draft,moments,plan) {
+const habitatKits={
+  mill:['kit/river-town/v1','mill-island'],quay:['kit/river-town/v1','tide-lanterns'],
+  oasis:['kit/wild-trail/v1','star-oasis'],
+  wood:['kit/wild-trail/v1','fern-gully'],quarry:['kit/wild-trail/v1','quarry-pool']
+};
+function preferredLandscape(words) {
+  const {kind}=landscapeFor(words);
+  if((kind==='road'||kind==='wood') && /(?:山脊|风口|风筝岭|纸鸢山|岭上|山顶|山岭|山崖|峡谷|风筝铺|纸鸢铺|kite hill)/iu.test(words) &&
+    /风筝|纸鸢|扎筝|放鸢|风铃|风脊|kite/iu.test(words))return ['kit/wild-trail/v1','lantern-ridge'];
+  if(kind==='road' && /灯塔|海上邮|离岛|海岬|暗礁|岬角|海崖|海雾|海峡|海螺湾|浮村|浮市|筏市|lighthouse/iu.test(words))return habitatKits.quay;
+  return habitatKits[kind];
+}
+// Only relocate generic station drafts that refer to slots by identity.
+// Once the author places a tile, bridge, direction or exit, its position matters.
+export function matchKit(draft) {
+  const plan=draft.sceneKitPlan;
+  if(plan?.kitId!=='kit/roadside-station/v1') return plan;
+  const wanted=preferredLandscape(draft.name);
+  const {episode:e}=draft;
+  if(!wanted || e.route || e.moments.some(m=>m.tile || m.choices.some(c=>c.land)) ||
+      /[东西南北](?:岸|面|侧|边|方|头|角|端)|左边|右边|向[东西南北]/u.test(JSON.stringify([draft.arrival,e.site.people,e.moments]))) return plan;
+  const [kitId,variant]=wanted;
+  const source=sceneKits[plan.kitId]?.variants[plan.variant],target=sceneKits[kitId].variants[variant];
+  if(!source || ![...e.site.people,...e.site.encounters].every(({slot})=>source.slots[slot]?.role===target.slots[slot]?.role)) return plan;
+  return {kitId,variant,overrides:plan.overrides};
+}
+
+// Keep every authored compass direction intact. The old east/west station
+// layout has a vacant north bank, so fit a canal there with no slot changes.
+function watersideStation(layout,plan,story,moments) {
+  if(plan.kitId==='kit/inn-courtyard/v1' && story && !story.episode.route &&
+      landscapeFor(story.name).kind==='quay' && !moments.some(m=>m.tile)) {
+    // Keep the stage, audience, landing, mutable apron and all named slots.
+    // Only freshly compiled places get canals. Existing saves keep their floor.
+    const west=plan.variant==='west-stage';
+    const water=(x,y,w,h)=>({x,y,w,h,tile:'w'});
+    const patches=[...layout.patches,water(0,0,24,2),water(0,2,3,14),water(21,2,3,14),
+      water(3,12,7,4),water(14,12,7,4),water(west?3:18,2,3,1)];
+    const props=layout.props.filter(([k])=>!['shelter-grove','roadside-grove','verge','barrel'].includes(k));
+    props.push(['boat',1,8],['boat',22,11],['boat',west?6:18,14],['barrel',west?19:4,6],
+      ['lantern',9,11],['lantern',14,11],['crate',west?4:19,4]);
+    return {...layout,patches,props,soundscape:'tidal-quay'};
+  }
+  if(plan.kitId!=='kit/roadside-station/v1' || !story || story.episode.route ||
+      moments.some(m=>m.tile || m.choices.some(c=>c.land))) return layout;
+  const kind=preferredLandscape(story.name)===habitatKits.quay?'quay':landscapeFor(story.name).kind;
+  if(kind!=='mill' && kind!=='quay') return layout;
+  const east=plan.variant==='sheltered-bend';
+  const patches=[...layout.patches,{x:0,y:0,w:layout.width,h:3,tile:'w'},
+    {x:east?0:20,y:3,w:east?3:2,h:12,tile:'w'}];
+  const props=[...layout.props,['lantern',east?9:13,8],['lantern',east?14:6,12],['barrel',east?4:17,8]];
+  if(kind==='quay') props.push(['boat',east?6:13,2],['boat',east?1:20,9],['stall',east?16:12,5],['stall',east?6:16,east?9:8,1]);
+  else props.push(['dock',east?8:12,3],['crate',east?11:5,6]);
+  return {...layout,patches,props,soundscape:kind==='mill'?'working-mill':'tidal-quay'};
+}
+// A slot names a small work area. Two different unpinned signs may share that
+// area, never a tile. Keep the second on the same bank and in the same row.
+// Do not relocate actors, fixtures, enemies, explicit alternates or bridge tiles.
+function besideSign(layout,at,extras) {
+  const terrain=Array.from({length:layout.height},()=>layout.ground.repeat(layout.width));
+  for(const patch of layout.patches) paintLand(terrain,patch);
+  const reserved=[...extras,...Object.values(layout.slots).flatMap(p=>p.alternate?[p,p.alternate]:[p])];
+  const props=layout.props.map(([kind,x,y,variant=0])=>({kind,x,y,variant}));
+  const solid=(x,y)=>terrain[y]?.[x] && !['b','w'].includes(terrain[y][x]) &&
+    !layout.mutableLand?.some(r=>x>=r.x && y>=r.y && x<r.x+r.w && y<r.y+r.h) &&
+    !props.some(p=>same(p,{x,y})||blocks(p,{x,y}));
+  const {x,y}=at;
+  if(!solid(x,y)) return;
+  for(const dx of [2,-2,1,-1]) {
+    const q={x:x+dx,y};
+    if(q.x<1 || q.x>=layout.width-1 || !solid(q.x,y) || !solid(x+Math.sign(dx),y) ||
+        y>=layout.height-5 && Math.abs(q.x-Math.floor(layout.width/2))<=1 ||
+        reserved.some(p=>same(p,q)) ||
+        ![y-1,y+1].some(row=>solid(q.x,row) && !reserved.some(p=>p.x===q.x && p.y===row))) continue;
+    return q;
+  }
+}
+
+export function compileKitSite(draft,moments,plan,story) {
   if (!draft || 'width' in draft) throw Error('场景组合使用精简 site。只需写入口、人物与遭遇的槽位。');
-  const kit=sceneKits[plan.kitId], layout=kit.variants[plan.variant];
-  const used=new Set(), overrides=new Set();
+  const kit=sceneKits[plan.kitId], layout=district(watersideStation(kit.variants[plan.variant],plan,story,moments),plan,story,moments);
+  const used=new Set(), overrides=new Set(), extras=[];
   for(const {slot} of plan.overrides) {
     if (!Object.hasOwn(layout.slots,slot) || !layout.slots[slot].alternate || overrides.has(slot))
       throw Error('槽位 '+slot+' 无可用替代位置，或已指定过。');
     overrides.add(slot);
   }
-  function place(slot) {
-    if (!Object.hasOwn(layout.slots,slot) || used.has(slot))
-      throw Error('槽位 '+slot+' 不在选中的构图，或已占用。');
+  function place(slot,ordinarySign=false) {
+    if(!Object.hasOwn(layout.slots,slot)) throw Error('槽位 '+slot+' 不在选中的构图。');
+    if(used.has(slot)){
+      const at=layout.slots[slot];
+      const point=ordinarySign && at.role==='sign' && !overrides.has(slot) && besideSign(layout,at,extras);
+      if(!point) throw Error('槽位 '+slot+' 已占用，附近没有兼容的空位。');
+      extras.push(point);
+      return {placement:{role:'sign'},...point};
+    }
     used.add(slot);
     const placement=layout.slots[slot],{x,y}=overrides.has(slot)?placement.alternate:placement;
     return {placement,x,y};
   }
   const people=draft.people.map(({slot,...person})=>{
-    const {placement,x,y}=place(slot);
+    const {placement,x,y}=place(slot,person.role==='sign' && !person.fixture);
     const valid=placement.role==='person' && personRole(person.role) && !person.fixture ||
       placement.role==='sign' && person.role==='sign' && !person.fixture ||
       placement.role==='fixture' && person.role==='sign' && person.fixture?.kind===placement.kind;
@@ -88,19 +174,19 @@ export function compileKitSite(draft,moments,plan) {
   const props=layout.props.map(([kind,x,y,variant=0])=>({kind,x,y,variant,assetId:propAssetId(kind,variant)}));
   const {width,height,ground,patches}=layout;
   return {width,height,ground,patches,props,people,encounters,passage:draft.passage,open:draft.open,
-    soundscape:siteRecipes[kit.recipe].soundscape,
+    soundscape:layout.soundscape ?? siteRecipes[kit.recipe].soundscape,
     ...(people.some(p=>p.fixture?.kind==='music-stage') && {music:'market-reel'})};
 }
 
 export function authorKitChoices(request) {
   const words=request.journey?.goal ?? request.story?.detail ?? '';
-  const preferred=/乐队|演出|乐手|旅店|听曲/u.test(words)?'kit/inn-courtyard/v1':
+  const preferred=preferredLandscape(words)?.[0] ?? (/乐队|演出|乐手|旅店|听曲/u.test(words)?'kit/inn-courtyard/v1':
     /驿站|马夫|换马|交接簿|回执/u.test(words)?'kit/roadside-station/v1':
-    /哨所|援救|救人|公主|送信|战斗|盔甲/u.test(words)?'kit/ruined-post/v1':'kit/roadside-station/v1';
+    /哨所|援救|救人|公主|送信|战斗|盔甲/u.test(words)?'kit/ruined-post/v1':'kit/roadside-station/v1');
   const guide=Object.entries(sceneKits).map(([id,kit])=>({
     id,name:kit.name,use:kit.use,limits:kit.limits,recipe:kit.recipe,soundscape:siteRecipes[kit.recipe].soundscape,
     variants:Object.entries(kit.variants).map(([name,layout])=>({
-      name,size:[layout.width,layout.height],
+      name,size:[layout.width,layout.height],...(layout.soundscape && {soundscape:layout.soundscape}),
       slots:Object.entries(layout.slots).map(([name,slot])=>[name,slot.kind ?? slot.role,[slot.x,slot.y],
         ...(slot.alternate?[['alternate',slot.alternate.x,slot.alternate.y]]:[]),
         ...(slot.behaviors?[slot.behaviors]:[])]),
@@ -121,7 +207,16 @@ export function composeSite(draft, moments) {
   if (!draft) return null;
   const {scenery, ...site}=draft;
   if (!('width' in site)) throw Error('精简 site 需要已登记的 sceneKitPlan。');
-  site.props.forEach((prop,index)=>checkProp(prop,'episode.site.props['+index+']'));
+  // Pick a legal skin only for unpinned, interchangeable decoration. Arrows
+  // have direction, trees have different heights. Never change either here.
+  site.props=site.props.map((prop,index)=>{
+    const count=propVariants(prop.kind),v=prop.variant;
+    const cosmetic=count===1 || prop.kind==='rock' || prop.kind==='verge';
+    const resolved=cosmetic && prop.assetId==null && Number.isInteger(v) && v>=count && v<=3 ?
+      {...prop,variant:v%count} : prop;
+    checkProp(resolved,'episode.site.props['+index+']');
+    return resolved;
+  });
   if (!scenery) return site;
 
   const {width,height}=site, centre=Math.floor(width/2);

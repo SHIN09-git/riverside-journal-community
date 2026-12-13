@@ -1,4 +1,4 @@
-import { enterGame } from './game-input.mjs';
+import { enterGame, revealReply } from './game-input.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { writeFile } from 'node:fs/promises';
@@ -126,11 +126,11 @@ export async function verifyStory({
     await whenState((s) => s.player.region === map.id, '坐船抵达' + map.name);
     const giver = map.places.find((p) => p.id === map.story.giverId);
     await tile(giver.x, giver.y);
-    await btn('我来帮忙').waitFor();
+    await revealReply(page,'我来跑这一趟');
     if (n === 1) atFirstGuide = await saved();
     if (n === 3) await page.screenshot({ path: path.join(art, record + '-next.png') });
     assert.equal((await status()).stories[map.id], undefined, '尚未接这份差事时不应先猜下一站');
-    await btn('我来帮忙').click();
+    await btn('我来跑这一趟').click();
     await whenState((s) => ['active', 'found'].includes(s.errands?.[map.id]), '接下' + q.title);
     assert.ok((await dialog.innerText()).includes(q.onward));
     const following = await getJob(map.id);
@@ -165,13 +165,13 @@ export async function verifyStory({
     const recipient = !inTown ? giver : q.returnTo === 'elder' ? { x: 18, y: 10 } : { x: 26, y: 15 };
     await tile(recipient.x, recipient.y);
     const purse = (await saved()).player.gold;
-    await btn('交差：' + q.title).click();
+    await (await revealReply(page,'说起「' + q.title + '」')).click();
     endState = await whenState((s) => s.errands?.[map.id] === 'done', '交付' + q.title);
     const copy = await dialog.innerText();
     asked.push(copy);
     assert.equal(endState.player.gold, purse + 2);
     assert.ok(copy.includes(q.reply));
-    assert.equal(await btn('交差：' + q.title).count(), 0);
+    assert.equal(await btn('说起「' + q.title + '」').count(), 0);
     stations.push({ job, map, q, goal: goal.name, giver, visits });
     from = map.id;
     lastErrand = q;
@@ -206,7 +206,7 @@ export async function verifyStory({
     const localStatus = async () => (await fetch(origin + '/api/journey/director?' + query)).json();
     assert.equal((await localStatus()).total, 0);
     await tile(giver.x, giver.y);
-    await btn('我来帮忙').click();
+    await (await revealReply(returning,'我来跑这一趟')).click();
     const localJob = await until(async () => (await localStatus()).latest, '当地对话自行启动下一站');
     assert.equal(localJob.story.origin, map.id);
     assert.ok(['talk', 'quest'].includes(localJob.trigger.kind));

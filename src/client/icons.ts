@@ -206,16 +206,16 @@ const colors: Record<string, [string, string]> = {
   coin: ['#ae782d', '#f4c45e'],
   heart: ['#b6654f', '#f0af87'],
   grain: ['#977232', '#d9af56'],
-  herb: ['#558460', '#a1b571'],
-  sword: ['#527068', '#b1c5ac'],
+  herb: ['#bb5239', '#ed9850'],
+  sword: ['#a23b40', '#ffba64'],
   flag: ['#94703f', '#e3bb72'],
   fire: ['#b77949', '#ebbb64']
 };
 function brandArt() {
   const p = new Pixels(36, 36);
-  p.rect(2, 0, 32, 36, '#adc19a');
-  p.rect(0, 2, 36, 32, '#adc19a');
-  p.rect(2, 2, 32, 32, '#294f45');
+  p.rect(2, 0, 32, 36, '#ffa44e');
+  p.rect(0, 2, 36, 32, '#ffa44e');
+  p.rect(2, 2, 32, 32, '#702640');
   p.oval(25, 9, 4, 4, '#e8c77e');
   p.poly(
     [
@@ -227,7 +227,7 @@ function brandArt() {
       [33, 30],
       [3, 30]
     ],
-    '#82a88a'
+    '#ea844a'
   );
   p.poly(
     [
@@ -240,7 +240,7 @@ function brandArt() {
       [33, 31],
       [3, 31]
     ],
-    '#507968'
+    '#b14b36'
   );
   for (const [x, y] of [
     [6, 14],
@@ -257,9 +257,9 @@ function brandArt() {
         [x + 1, y],
         [x + 3, y]
       ],
-      '#c5d3a2'
+      '#ffc46c'
     );
-    p.rect(x, y + 3, 1, 2, '#c5d3a2');
+    p.rect(x, y + 3, 1, 2, '#ffc46c');
   }
   p.poly(
     [
@@ -276,13 +276,13 @@ function brandArt() {
       [13, 24],
       [13, 23]
     ],
-    '#d5d7a3'
+    '#ffcd74'
   );
   return p.canvas;
 }
 function portraitArt() {
   const p = new Pixels(36, 36);
-  p.rect(0, 0, 36, 36, '#ced6ac');
+  p.rect(0, 0, 36, 36, '#ffdb84');
   p.poly(
     [
       [0, 21],
@@ -293,7 +293,7 @@ function portraitArt() {
       [36, 36],
       [0, 36]
     ],
-    '#afc398'
+    '#ffa654'
   );
   p.poly(
     [
@@ -305,7 +305,7 @@ function portraitArt() {
       [36, 36],
       [0, 36]
     ],
-    '#90ac88'
+    '#eb9547'
   );
   const rows = [
     '........kkkkkk..........',
@@ -339,7 +339,7 @@ function portraitArt() {
   p.stamp(
     rows,
     {
-      k: '#374d43',
+      k: '#522532',
       b: '#81573f',
       h: '#ab754d',
       l: '#d5a367',
@@ -348,8 +348,8 @@ function portraitArt() {
       w: '#f7daaa',
       a: '#b3694b',
       r: '#d78d5a',
-      t: '#426e64',
-      g: '#639484'
+      t: '#913445',
+      g: '#cc5136'
     },
     6,
     5
@@ -365,7 +365,7 @@ export function iconUrl(name: string, light = false): string {
   else if (name === 'portrait') canvas = portraitArt();
   else {
     const p = new Pixels(10, 10),
-      [ink, hl] = colors[name] ?? (light ? ['#d1d8b8', '#a3bda5'] : ['#527467', '#86a28a']);
+      [ink, hl] = colors[name] ?? (light ? ['#ffe198', '#ffab54'] : ['#96374a', '#e36b49']);
     p.stamp(motifs[name] ?? motifs.leaf, { '#': ink, h: hl });
     canvas = p.canvas;
   }

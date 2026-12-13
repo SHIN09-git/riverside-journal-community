@@ -273,15 +273,16 @@ export async function openSceneStream(dir, cli, signal, { checkAccount = false, 
         interruptIfRequested();
         grace = setTimeout(stop, 1500).unref();
       };
-      lastInterrupt = undefined;
       const capture = trackAuthorPartial(options);
       active = { ...done, threadId: thread.id, stats, items: new Map(), phases:new Map(), partial:'', capture,buffered:[], progress, signal:turnSignal,
         interruptIfRequested, proposal: options.onProposalKind && {report:options.onProposalKind, prefixes:new Map()} };
       const owner = active;
       turnSignal.addEventListener('abort', interrupt, {once:true});
-      let completed=false;
+      let completed=false,submitted=false;
       try {
         turnSignal.throwIfAborted();
+        submitted=true;
+        lastInterrupt = undefined;
         progress({sessionId:thread.id,sessionTurn:number,model,runIdentity:identity,turnSubmitted:Date.now(),authorEvent:'connected',
           ...(providerSessionId && {providerResume:resumed ? 'resumed' : 'new_session'})});
         await Promise.all([
@@ -305,6 +306,7 @@ export async function openSceneStream(dir, cli, signal, { checkAccount = false, 
         ]);
         turnSignal.throwIfAborted();
         if (active.delta) Object.assign(stats, active.delta);
+        lastInterrupt = {state:'confirmed_stopped',providerSessionResumable:Boolean(config)};
         completed=true;
         progress({authorEvent:'provider_completed',runIdentity:identity});
         return active.text;
@@ -319,8 +321,8 @@ export async function openSceneStream(dir, cli, signal, { checkAccount = false, 
           if (Number.isFinite(active.usage?.[key]) && Number.isFinite(previousUsage?.[key]) && active.usage[key]>=previousUsage[key])
             usage[name] = active.usage[key] - previousUsage[key];
         }
-        previousUsage = completed?active.usage:undefined;
-        const stage=completed?'completed':turnSignal.aborted?'interrupted':'failed';
+        if(submitted)previousUsage = completed?active.usage:undefined;
+        const stage=!submitted?'not_submitted':completed?'completed':turnSignal.aborted?'interrupted':'failed';
         const receipt=codexUsageReceipt(stage,usage);
         const partial = !completed && (active.text || active.partial);
         active = undefined;
@@ -346,6 +348,7 @@ export async function openSceneStream(dir, cli, signal, { checkAccount = false, 
           () => {}, 'prepare'
         ),
       async draft(dir,shape,prompt,turnSignal,progress,options = {}) {
+        lastInterrupt = {state:'confirmed_stopped',providerSessionResumable:Boolean(config),notSubmitted:true};
         await mkdir(dir, { recursive: true });
         await saveAuthorPrompt(dir,prompt,options);
         const text = await turn(shape,prompt,turnSignal,progress,authorPhase(options),path.basename(dir),options);

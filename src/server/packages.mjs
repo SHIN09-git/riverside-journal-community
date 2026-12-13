@@ -152,7 +152,13 @@ export async function publishBuilt(dir, beforeOffer = () => {}, commit) {
   await writePackage(path.join(runtimeDir, 'packages'), d, files);
   const offer = { packageId, version, contentHash: d.contentHash, target };
   await beforeOffer();
-  await recordOnce(offerPath(target,packageId,version), offer, commit);
+  // Verification and immutable writes are intentionally outside the branch
+  // queue. Only the compare-and-register step competes with new observations.
+  const register=()=>recordOnce(offerPath(target,packageId,version),offer,commit && {
+    check:()=>commit.check(offer),done:commit.done
+  });
+  if(commit?.serialize)await commit.serialize(register);
+  else await register();
   return offer;
 }
 export async function offersFor(target, revisions = false) {

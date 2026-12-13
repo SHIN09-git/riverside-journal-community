@@ -12,6 +12,12 @@ import {terrainArt} from './src/client/terrain-art.ts';
 import {riverArt} from './src/client/river-art.ts';
 import {propArt} from './src/client/scenery.ts';
 import {iconUrl} from './src/client/icons.ts';
+import {roadStamp} from './src/client/road-stamps.ts';
+import {stars,starHint} from './src/contracts/stars.ts';
+import {starCard} from './src/client/star-art.ts';
+import {oasisProp,restingCamel} from './src/client/oasis-art.ts';
+import {fishAvatar,riverBank} from './src/client/fish-art.ts';
+import {fishNames,waters} from './src/contracts/fish.ts';
 import {appearanceId} from './src/contracts/people.ts';
 import {ADVENTURE_PRESENTATION,characterBundles,featuredBundles} from './src/contracts/assets.ts';
 import {propKinds} from './src/contracts/scenery.ts';
@@ -22,7 +28,34 @@ import {newWaterDay} from './src/contracts/water-day.ts';
 import {villageGround,villageGroundUrl} from './src/client/village-ground.ts';
 import {peopleSheetUrl,propsSheetUrl,villageSheetUrl,villagePerson,villageProp,villagePlace} from './src/client/village-sprites.ts';
 import {whiteMaps} from './content/seed/white-maps.ts';
+import {wallFire} from './src/client/pass-art.ts';
 import { guardian, gateArt, whitePlace, whiteScenery, loadedBreadCrate, whiteTerrain, whitePortrait } from './src/client/white-art.ts';
+import {trialKinds,previewTrial} from './src/contracts/field-trial.ts';
+import {trailGuestArt} from './src/client/trail-guest.ts';
+import {movementDrawing,walkingShop} from './src/client/clockwork-art.ts';
+import {trialArt} from './src/client/trial-art.ts';
+import {hearthPicture,pennant} from './src/client/hearth-art.ts';
+import {beltLight,lightNight} from './src/client/river-light-art.ts';
+import {innCrest} from './src/contracts/whitebriar.ts';
+import {wildArt} from './src/client/bestiary-art.ts';
+import {clueArt} from './src/client/clue-art.ts';
+import {tradeFacade,tradeClues,tender} from './src/client/trade-art.ts';
+import {cloisterWall,sunDoor,bellRack} from './src/client/hill-art.ts';
+import {planter,pipeValve} from './src/client/nursery-art.ts';
+import {flowerBed} from './src/client/nursery-art.ts';
+import {paperFlight} from './src/client/trade-winds.ts';
+import {matchingArt,craftArt,flyingArt,listeningArt,paneArt,valveArt} from './src/client/handwork-art.ts';
+import {hornSong} from './src/contracts/handwork.ts';
+import {everyRoutineFrame,tideSprites} from './tests/fixtures/routine-frames.mjs';
+import {fronts} from './src/contracts/landscape.ts';
+import {localStyle,localPortrait,dressedResident} from './src/client/locals-art.ts';
+import {proscenium,sailMast,openWater} from './src/client/theatre-art.ts';
+import {stringBridge} from './src/client/string-walk-art.ts';
+import {windowDrawing} from './src/client/window-art.ts';
+import {pearTree,lamb,bellPost,shrine,tent} from './src/client/vale-art.ts';
+import {canalBoat,riverLight,wheel,crystals,traderStall} from './src/client/landmarks.ts';
+import {headframe,oreBank,pines,mossGate} from './src/client/border-art.ts';
+import {inkCanvas} from './src/client/world-ink.ts';
 import { adventureChest, adventureCreature, adventureGather, adventureGatherable, adventurePerson,
   adventurePlayer, adventurePortrait, adventureProp, adventureSoldier, adventureVariants, adventureYard,
   cut, passCliffs, soldierActions } from './src/client/adventure-art.ts';
@@ -86,6 +119,24 @@ export async function catalog(bitmaps) {
   add(scenes,'adventure/whitebriar',villageGround(whiteMaps.whitebriar,shared.get('ground')));
   add(scenes,'adventure/banner-pass',passCliffs(villageGround(whiteMaps['banner-pass'],shared.get('ground')),image,whiteMaps['banner-pass']));
   const actors=family('冒险角色与半身像','Cute Fantasy Free · Player、Player_Actions 与 Riverside 原创居民','脚下 1 格','玩家 3 个原生方向，左向镜像。居民固定站位。','玩家 (16,25)，采集 (24,33)，白棘三人 (12,24)，旧版居民 (8,24)');
+  const troupe=family('港湾剧团与林间手艺人','src/client/locals-art.ts','脚下 1 格，职业装叠在居民原帧上','三帧动作和对应头像');
+  for(const [name,id] of [['守蜡人阿葵','headcloth'],['守钟人岑伯','elder'],['记时员小荻','red-satchel'],['园丁梨枝','braid'],
+    ['风筝匠竹青','braid'],['引港员小满','reed-cape'],['小丑豆帽','headcloth'],['琴师芦青','braid'],['老船长柏叔','ferryman'],['绘窗人阿绫','braid'],['玩具木匠陶叔','elder']]){
+    const style=localStyle({name},id),base=adventurePerson(image('npcs'),id);
+    for(let i=0;i<3;i++)add(troupe,'troupe/'+style.job+'/'+i,dressedResident(base,style,i));
+    add(troupe,'troupe/'+style.job+'/portrait',localPortrait(style));
+  }
+  const playhouse=family('水上剧团、暗号与木鸟走弦','src/client/theatre-art.ts、window-art.ts、string-walk-art.ts','幕布跟随木台，原通行格保留','两种舞台，三拍灯号');
+  for(const i of [0,1,2,3,4])add(playhouse,'strings/'+i,stringBridge([i],i,0,1,0));
+  for(const beat of [0,1,2,3])add(playhouse,'well/'+beat,windowDrawing({well:true,theatre:false,bird:false,pauseFirst:true},
+    {beat,tap:beat===2,frame:0,done:beat===3}));
+  for(const tiles of [9,10])add(playhouse,'stage/'+tiles,proscenium(tiles*16));
+  add(playhouse,'stage/sail',sailMast());add(playhouse,'stage/wake',openWater());
+  for(const beat of [0,1,2,3])add(playhouse,'rail/'+beat,windowDrawing({rail:true,theatre:false,bird:true,pauseFirst:true},
+    {beat,tap:beat===1,frame:beat*3,done:beat===3}));
+  for(const theatre of [false,true])for(const beat of [0,1,2,3])
+    add(playhouse,'window/'+(theatre?'stage/':'snow/')+beat,windowDrawing({theatre,bird:true,pauseFirst:true},
+      {beat,tap:beat===1,frame:beat*3,done:beat===3}));
   for(const dir of ['down','right','up','left']) {
     add(actors,'hero/idle/'+dir,adventurePlayer(image('player'),dir,'idle',0));
     for(const action of ['walk','attack']) {
@@ -139,12 +190,78 @@ export async function catalog(bitmaps) {
     }
   }
   const pass=family('断旗关专用场景与角色','src/client/white-art.ts · 游戏程序绘制','沿用关卡碰撞','关门和开门；重锤、回响与破绽动作');
-  for(const open of [false,true])add(pass,'gate/'+open,gateArt(open));
+  for(const open of [false,true]){
+    add(pass,'gate/'+open,gateArt(open));
+    for(let f=0;f<6;f++)add(pass,'watch-fire/'+open+'/'+f,wallFire(f,open));
+  }
   for(const phase of [false,true]) for(const pose of ['idle','windup','impact','echo','stunned','kneel'])
     add(pass,'warden/'+phase+'/'+pose,guardian(true,pose,phase,0));
   for(const id of ['wagon','inscription','seal','gate','bread-shelf','bell-rope'])add(pass,'opening/'+id,whitePlace(id,false,false));
   add(pass,'opening/bread-crate',loadedBreadCrate());
   add(pass,'opening/flag',whiteScenery.flag());
+  const instruments=family('实地机关','src/client/trial-art.ts、wayfarer-art.ts','占目标所在格','示例初态和完成态；操作中由种子及记录重绘');
+  for(const kind of trialKinds) for(const solved of [false,true])
+    add(instruments,'trial/'+kind+'/'+(solved?'solved':'ready'),trialArt(kind,0,[],undefined,solved));
+  add(instruments,'clockwork/workshop',walkingShop(adventureYard(image,'inn',0)));
+  for(const f of [0,4,11,24]) add(instruments,'clockwork/bench/'+f,movementDrawing(previewTrial('clockwork',31,[]),f));
+  const wildlife=family('月铃谷和旅途野兽','src/client/bestiary-art.ts','交战时所在格','朝右四帧，另有转向、蓄力、破绽和停歇');
+  for(const kind of ['woodbird','hedgehog']) for(const f of [0,4]) add(wildlife,'guest/'+kind+'/'+f,trailGuestArt(kind,f));
+  for(const kind of ['ram','crab','glasswing','fox']) for(const pose of ['idle','windup','dazed',...(kind==='crab'?[]:['rest'])])
+    for(let f=0;f<4;f++) add(wildlife,'wild/'+kind+'/'+pose+'/'+f,wildArt(kind,f,pose,'right'));
+  const fireside=family('木桥旅店','src/client/hearth-art.ts','室内全景和外墙','六种经历图案，炉火、窗景、人物和猫按十二帧循环');
+  for(const key of innCrest.options)add(fireside,'inn/crest/'+key,pennant(key));
+  add(fireside,'inn/evening',hearthPicture());
+  const lights=family('三盏归灯','src/client/river-light-art.ts','木桥夜景和随身河灯','三种纸灯和三份亲历过的故事');
+  for(let i=0;i<3;i++)add(lights,'lights/pack/'+i,beltLight(i));
+  for(let i=0;i<4;i++)add(lights,'lights/landing/'+i,lightNight(67,[0,1,2].slice(0,i)));
+  for(let i=0;i<12;i++)add(fireside,'inn/tale/'+i,hearthPicture('lamb',i,true));
+  const vale=family('月铃谷与栗米','src/client/vale-art.ts','地标按场景表，随行时不挡路','铃柱、梨树、归队与两种佩铃');
+  for(const active of [false,true]) {
+    add(vale,'vale/pear/'+active,pearTree(active));
+    for(const cool of [false,true]) add(vale,'vale/post/'+cool+'/'+active,bellPost(cool,active));
+  }
+  for(const bell of [undefined,'seek','shield']) for(let f=0;f<4;f++)
+    add(vale,'vale/lamb/'+(bell??'none')+'/'+f,lamb(bell,f));
+  for(let i=0;i<=4;i++) add(vale,'vale/shrine/'+i,shrine(i===4,i));
+  add(vale,'vale/tent',tent());
+  const clues=family('旅途中的线索','src/client/clue-art.ts','沿用调查点及物件的阻挡格','依据名称和场景特征选取');
+  for(const clue of ['chest','ledger','rack','sacks','trail','planks','stone','cloth','lantern','rope','sprig','handle','bell','reeds','note','fire','scale',
+    'notice','waymark','coffer','well','cauldron','price','gauge','badges','chock','pulley','winch','root','horn','feather','cart','window','frame','playbill','mail','bench','basket','track',...tradeClues])
+    add(clues,'clue/'+clue,inkCanvas(clueArt(clue)));
+  const trade=family('手艺铺与航路','src/client/trade-art.ts','沿用原有建筑和树丛占地','按公开地名与职业选择，不读取后续情节');
+  for(const front of fronts)add(trade,'facade/'+front,tradeFacade(front));
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++)add(trade,'cloister/'+i+'/'+j,cloisterWall(i,j));
+  for(const open of [false,true])add(trade,'sunlit-gate/'+open,sunDoor(open));
+  for(const i of [undefined,0,1,2,3,4])add(trade,'chimes/'+(i??'quiet'),bellRack(i));
+  add(trade,'chimes/played',bellRack(undefined,true));
+  add(trade,'garden/closed',pipeValve(true));add(trade,'garden/covered',planter(true,true));
+  for(let i=0;i<4;i++)add(trade,'flowers/'+i,flowerBed(i));
+  add(trade,'tender',tender());
+  for(let i=0;i<12;i++)for(const blue of [false,true])add(trade,'kite/'+Number(blue)+'/'+i,paperFlight(i,blue));
+  const works=family('邮路、山风、船号和花房','src/client/handwork-art.ts','原选择中的可选近景','对齐图样、弯篾糊帆、控线穿风、辨认回声、触窗和开合管阀');
+  for(let i=-1;i<7;i++)add(works,'join/'+i,matchingArt({kind:'join',slot:6,boot:true},i));
+  for(let i=0;i<4;i++)add(works,'craft/'+i,craftArt(i,true));
+  for(let i=0;i<4;i++){
+    add(works,'pane/'+i,paneArt(i,12));
+    for(const cloth of [true,false])add(works,'valve/'+Number(cloth)+'/'+i,valveArt(i,cloth,12));
+  }
+  for(let i=0;i<7;i++)add(works,'flight/'+i,flyingArt(73,true,{step:i,drift:0,offset:0,clock:0}));
+  const scoreAtSea={kind:'listen',action:'turn',beats:0,tracks:[{side:'west',voices:['short','short','long'],soft:1},{side:'west',voices:['short','long']}]};
+  for(let i=0;i<2;i++)add(works,'horn/'+i,listeningArt(scoreAtSea,{index:i,seen:3,clock:0,marks:hornSong(scoreAtSea,i),elapsed:1400}));
+  const studio=family('刻痕、面包房、沉铃和冰场','src/client/routine-art.ts、pastry-art.ts、rubbing-art.ts','自选动作近景，无碰撞','两种面包、拉铃、冰上绕圈、交错与谢幕。');
+  everyRoutineFrame((id,c)=>add(studio,id,c));
+  const shore=family('沿岸生意、珊瑚城与冰上戏团','src/client/reef-art.ts、rink-art.ts、clue-art.ts、bakery-art.ts','水下和冰上的演出不占用角色格','巨蟹寻声抱铃、海豹领滑、前鳍拍冰和谢幕。');
+  tideSprites((id,c)=>add(shore,id,c));
+  const places=family('水岸、林地及采石场','src/client/landmarks.ts、border-art.ts','地物不增加通行限制','按地区和光照选取');
+  for(let v=0;v<4;v++) {
+    for(const [key,draw] of [['waterwheel',wheel],['crystals',crystals],['pines',i=>pines('oak',i)],['gate',mossGate]])
+      add(places,'site/'+key+'/'+v,inkCanvas(draw(v)));
+  }
+  for(let v=0;v<2;v++) {
+    for(const [key,draw] of [['boat',canalBoat],['light',i=>riverLight(!!i)],['stall',traderStall],['ore',i=>oreBank(i,!!i)]])
+      add(places,'site/'+key+'/'+v,inkCanvas(draw(v)));
+  }
+  add(places,'site/headframe',inkCanvas(headframe()));
   const person=family('玩家及居民','src/client/assets/white-village/people.png','脚下 1 格。来访者允许同格。','玩家四向各三帧，居民外观由身份档案指定。');
   for(const dir of ['up','down','left','right']) for(let f=0;f<3;f++) add(person,'hero-'+dir+f,villagePerson(people,'hero',dir,f));
   for(const skin of appearanceId.options) add(person,'person-'+skin,villagePerson(people,skin));
@@ -192,6 +309,28 @@ export async function catalog(bitmaps) {
     for(const light of [false,true]) add(icons,'icon/'+id+'/'+(light?'light':'dark'),await decode(iconUrl(id,light)));
   for(const {id,url,purpose,source,anchor} of bitmaps.filter(x=>!x.id.startsWith('source/')))
     add(family(purpose,source,'无','单幅',anchor),id,await decode(url));
+  const charts=family('连星手记','src/client/star-art.ts','无','每幅收录星图的未点亮与完成状态','画面中央');
+  for(const [k,f] of stars.entries()){
+    const steps=[];
+    add(charts,'star/'+k+'/start',starCard(f,steps));
+    while(steps.length<=f.edges.length)steps.push(starHint(f,steps).next);
+    add(charts,'star/'+k+'/done',starCard(f,steps));
+  }
+  const desert=family('沙海和绿洲','src/client/oasis-art.ts','沿用原地图占位','布景复用同一地表、光照与遮挡规则','底边中央');
+  for(const f of [0,1,2])add(desert,'oasis/camel/'+f,restingCamel(f));
+  for(const kind of propKinds){
+    const shape=oasisProp(kind,0);
+    if(!shape)continue;
+    for(let i=0;i<(['pine','oak','entry-grove','shelter-grove','roadside-grove','verge','rock'].includes(kind)?4:['ruin','log','barrel'].includes(kind)?2:1);i++)
+      add(desert,'oasis/'+kind+'/'+i,oasisProp(kind,i));
+  }
+  const stamps=family('伊芙的路引图章','src/client/road-stamps.ts','无','首站意向，共六枚','图标中央');
+  const fish=family('鱼影簿','src/client/fish-art.ts','仅在沿岸写生时显示','十四种游鱼，每种四帧','鱼身中央');
+  for(const id of fishNames)for(let i=0;i<4;i++)add(fish,'fish/'+id+'/'+i,fishAvatar(id,i));
+  const banks=family('水边写生','src/client/fish-art.ts','取景画面','浅河、月湖、磨渠、潮港、矿泉、林潭和绿洲','画面中央');
+  for(const water of waters)add(banks,'shore/'+water,riverBank(water));
+  for(const id of ['adventure','investigation','music','outdoors','craft','own'])
+    add(stamps,'road/'+id,await decode(roadStamp(id)));
   return families;
 }
 export function preview() {
@@ -201,7 +340,7 @@ export function preview() {
   wrap.style.cssText='display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:18px';
   for(const {id,canvas} of samples) {
     const card=document.createElement('article'), caption=document.createElement('div'), art=canvas.cloneNode();
-    const map=id==='adventure/whitebriar' || id==='adventure/banner-pass';
+    const map=id==='adventure/whitebriar' || id==='adventure/banner-pass' || id==='inn/evening' || id.startsWith('inn/tale/');
     if(map) card.style.gridColumn='span 3';
     const size=map?1:Math.min(3,120/Math.max(canvas.width,canvas.height));
     art.getContext('2d').drawImage(canvas,0,0);
@@ -236,7 +375,6 @@ try {
   const sourceAssets={
     covers:['src/client/assets/whitebriar-cover.webp','src/client/assets/river-dawn.webp'],
     interface:['src/client/assets/ui-frames/SOURCE.txt','src/client/assets/type/OFL.txt'],
-    voices:['src/client/assets/ivy-first-stop.mp3'],
     synthesizedAudio:'src/client/audio.ts',
     sampledAudio:{
       source:'https://ci.itch.io/400-sounds-pack',files:'src/client/assets/sfx/',cueRegistry:'content/presentation/sound-v1.json',
@@ -248,6 +386,31 @@ try {
     },
     approvedBitmapSources:'content/presentation/adventure-v1.json'
   };
+  const score=await readFile(new URL('../src/client/opening-soundscape.ts',import.meta.url),'utf8');
+  const songs=[...new Set([...score.matchAll(/\.\/(assets\/music\/[\w-]+\.ogg)/gu)].map(m=>'src/client/'+m[1]))];
+  if(!songs.length) throw Error('找不到已接入的配乐。');
+  const book=JSON.parse(await readFile(new URL('../src/client/scores.json',import.meta.url),'utf8'));
+  const byUrl=new Map(Object.values(book).map(piece=>['src/client/assets/music/'+piece.file+'.ogg',piece]));
+  if(songs.length!==byUrl.size || Object.keys(book).length!==byUrl.size || songs.some(file=>!byUrl.has(file)))
+    throw Error('现场配乐与回声匣曲目不一致。');
+  const voiceSheet=await readFile(new URL('../src/client/recordings.ts',import.meta.url),'utf8');
+  const voices=[...voiceSheet.matchAll(/\.\/(assets\/speech\/[\w-]+\.ogg)/gu)].map(m=>'src/client/'+m[1]);
+  if(!voices.length || new Set(voices).size!==voices.length) throw Error('对白录音缺失或重用同一段录音。');
+  const soundEntry=async file=>{
+    const bytes=await readFile(new URL('../'+file,import.meta.url));
+    if(bytes.toString('ascii',0,4)!=='OggS') throw Error(file+' 不含可识别的音频');
+    const tune=byUrl.get(file);
+    if(tune) {
+      const header=bytes.indexOf(Buffer.from('\x01vorbis')),end=bytes.lastIndexOf('OggS');
+      if(header<0 || end<header || (bytes[end+5]&4)===0) throw Error(file+' 找不到完整的配乐音轨。');
+      const duration=Number(bytes.readBigUInt64LE(end+6))/bytes.readUInt32LE(header+12);
+      const expected=tune.ticks*60/tune.tempo;
+      if(!(Math.abs(duration-expected)<.025)) throw Error(file+' 与回声匣标注的速度或拍数不符。');
+    }
+    return {file,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};
+  };
+  sourceAssets.music=await Promise.all(songs.map(soundEntry));
+  sourceAssets.voices=await Promise.all(voices.map(soundEntry));
   const info={tilePx:16,sourceAssets,units:{px:'宽、高',ink:'非透明像素边界 [左, 上, 右, 下]，不含右、下边线',blocks:'相对脚下的阻挡格 [x,y]'},families,
     dynamic:[{id:'woodland-edge',source:'src/client/scene.ts',px:[96,80],ink:[0,0,96,80],collision:'无',states:'仅在地图外可见'},
       {id:'quest-marker',source:'src/client/scene.ts',px:[11,16],ink:[0,0,11,13],collision:'无',states:'有委托且对象在当前地区时显示'},

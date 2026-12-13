@@ -710,15 +710,26 @@ export class RegionCatalog {
     return next;
   }
   introduce(id: string, visitor: Visitor, recorded?: Point & {region?:string},
-    appearance?:Pick<Place,'presentationProfile'|'presentationTexture'|'portraitTexture'>): RegionCatalog {
+    appearance?:Pick<Place,'presentationProfile'|'presentationTexture'|'portraitTexture'>,
+    occupied?:{region:string;tiles:readonly Point[]}): RegionCatalog {
     const at = this.locate(visitor.near);
     if (!at || this.locate(id)) throw Error('来访者的身份或落脚点不符。');
     const {place}=at,region=recorded?.region?this.get(recorded.region):at.region;
     const width = region.grid?.width ?? WIDTH, height = region.grid?.height ?? HEIGHT;
     const tiles = Array.from({length: width * height}, (_,i) => ({x:i % width, y:Math.floor(i / width)}))
       .filter(p => this.walkable(region.id,p) && !region.places.some(o => same(p,o)) && !region.exits.some(e => same(p,e)));
-    tiles.sort((a,b) => distance(a,place) - distance(b,place));
-    const pos = recorded ? tiles.find(p => same(p,recorded)) : tiles.find(p => this.route(region.id, p, q => distance(q,place) === 1));
+    // A walkable tile beside the host might itself be an isolated island.
+    // Reach it from the entrance, never by a zero-length walk to the host.
+    const entry=region.episodeSpawn ?? region.ferrySpawn ??
+      (occupied?.region===region.id && !recorded?occupied.tiles[0]:undefined);
+    const reachable=(p:Point)=>entry?!!this.route(region.id,entry,q=>same(q,p)):
+      !!this.route(region.id,p,q=>distance(q,place)===1);
+    const busy=occupied?.region===region.id?new Set(occupied.tiles.map(t=>t.x+t.y*width)):undefined;
+    const rank=(p:Point)=>distance(p,place)+(busy?.has(p.x+p.y*width)?width+height:0);
+    const saved=recorded && tiles.find(p=>same(p,recorded));
+    if(recorded && !saved) throw new PatchConflict('来访者的落脚点与地图不符。');
+    const pos=saved && (!entry || reachable(saved)) ? saved :
+      tiles.sort((a,b)=>rank(a)-rank(b)).find(reachable);
     if (!pos) throw new PatchConflict('来访者无法抵达现场。');
     const legacy={resident:'elder',traveller:'merchant',worker:'ferryman'} as const;
     const guest:Place={...pos,...appearance,id,kind:'speaker',appearance:visitor.persona?.appearanceId ?? (Object.hasOwn(visitor,'persona')?appearanceFor(id):legacy[visitor.role]),persona:visitor.persona ?? undefined,

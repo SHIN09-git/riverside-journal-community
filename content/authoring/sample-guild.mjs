@@ -149,6 +149,9 @@ export function nextGuildChapter(base,world,goal,anchor,eventId) {
     const caregiver=world.people?.find(person=>person.entityId===anchor && anchor.endsWith('/caregiver'));
     if(!caregiver || !world.localEvidence?.some(e=>e.at===anchor.replace(/\/caregiver$/,'/door') &&
        e.id.endsWith('/caregiver-received') && caregiver.witnessed.includes(e.eventId))) return;
+    const chapterEnds=['file-sample','carry-sample'].map(nodeId=>({
+      nodeId,choiceIndex:0,nextGoals:[{words:stoneFieldGoal,anchorId:'orders'}]
+    }));
     const site={width:18,height:14,ground:'s',scenery:'quay',open:true,passage:'进石埠药房',
       patches:[tile(8,3,3,11),tile(5,5,8,3),tile(0,0,18,3,'g'),tile(0,3,2,11,'g')],
       props:[prop('lodge',4,6),prop('barrel',5,8),prop('lantern',8,8),prop('garden',14,4)],
@@ -160,7 +163,7 @@ export function nextGuildChapter(base,world,goal,anchor,eventId) {
       editorial:explanation(eventId,'两张进货单都写着蓝绳，该拿哪批药留样？','对照收据、晒架和采药人的绳结，再决定药样放在哪里。',
         '可以在分药柜留下对样，也可以从钟荷手里领走一份。','已结清的三份药仍归原主，这次查的是留样批次。'),
       episode:{anchor,site,playContract:{purpose:'discovery',localGoal:'用许冬的收据查清该留哪批药作样',
-        intentEventRefs:facts(eventId),factsUsed:[],promises:[],chapterEnds:[{nodeId:'file-sample',choiceIndex:0},{nodeId:'carry-sample',choiceIndex:0}]},
+        intentEventRefs:facts(eventId),factsUsed:[],promises:[],chapterEnds},
         moments:[
           node('compare','orders','两张进货单都写着蓝绳，一张雨前，一张雨后。许冬的收据边上画了三个结，日期被水洇开了。',[
             pick('去后院看两捆药的货签','后院两捆药各有一块木签，先从那里查。',{next:'check-tags'}),
@@ -177,10 +180,10 @@ export function nextGuildChapter(base,world,goal,anchor,eventId) {
             pick('给药房留一份对样','你请钟荷把样草留在店里。分药柜有只空匣，可以把签插好。',{next:'file-sample'}),
             pick('向钟荷领一份对样','钟荷说愿意把自己的备用样草送你，去她那里拿。',{next:'carry-sample'})]),
           node('file-sample','shelf','空匣的插签槽里还塞着一张没写的纸。',[
-            pick('写好雨前的采药日，把样草入匣','你把样草放进匣里。以后店里可以拿实物核对这批药。',{
+            pick('写好雨前的采药日，把样草入匣','你把样草放进左匣，插好签。收据簿里补上了那行小字，南坡石田，雨前采收，蓝绳三结。',{
               witness:witness('shelf','左匣里是南坡雨前的样草，插签上画着三个绳结。')})]),
           node('carry-sample','grower','钟荷用旧绳把一份样草扎好，递给你。',[
-            pick('收下钟荷留的一份样草','你带走一份雨前的样草。钟荷在她的留样签上写下交给了谁。',{
+            pick('收下钟荷留的一份样草','你带走一份雨前的样草。钟荷在收据簿里添上你的名字，旁边是产地，南坡石田。',{
               gain:item('herb',1),witness:witness('grower','我把雨前那捆的样草交给你了。雨后的那捆还在架上。')})])],
         changes:[...[0,1].map(i=>record('medicine-origin','orders','match-stub',i,'旧签和纸角吻合，收据对应南坡石田雨前那一批。')),
           record('sample-filed','shelf','file-sample',0,'雨前样草已留在药房分药柜的左匣。'),

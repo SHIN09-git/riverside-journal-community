@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { targetSchema } from '../contracts/content.ts';
 import { storyLeadSchema, storyOrigin, supplyStatus } from '../contracts/story.ts';
@@ -11,9 +11,10 @@ import { writeDestination } from './destination.mjs';
 import { writeEpisode,knownEpisodeFacts,legacyOpeningPassageFailure,normalizeOpeningKitPassage,openingKitPassage } from './episode-author.mjs';
 import {assertPlayerText,collectPlayerText,playerTextIssues} from './player-text.mjs';
 import {generationFailure} from '../contracts/generation-feedback.ts';
+import {repriseDevice} from './playbooks.mjs';
 import {changedPremise} from '../contracts/candidate.ts';
-import {languageRepairPaths,assertTextRevision,assertReviewedStoryRevision,reviewedStoryCopyPaths,reviewedStoryCopyPatch,
-  openingGateReviewConflict,openingGateReviewVersion,readStoryCandidate} from './story-review.mjs';
+import {reviewedCoastCopyPatch,languageRepairPaths,assertTextRevision,assertReviewedStoryRevision,reviewedStoryCopyPaths,reviewedStoryCopyPatch,
+  openingGateReviewConflict,openingGateReviewVersion,readStoryCandidate,reviewedPlaybookCopyPatch} from './story-review.mjs';
 import { requestsSluice, writeMechanic } from './mechanic-author.mjs';
 import { worldContext } from '../contracts/episode.ts';
 import {sceneAuthoringContract} from '../contracts/scene-authoring.ts';
@@ -22,17 +23,22 @@ import { agentKind, authors } from './journey-agent.mjs';
 import { branchKey, observedBranches, observationsFor, receiveCheckpointEvents, receiveObservations, receivePlayReadings } from './observations.mjs';
 import { bindCandidate, eventFor, intentSpeaker, latestProblem, observedCauses, observedFacts, planPredicates, relevantExperience } from './candidates.mjs';
 import {white} from '../contracts/whitebriar.ts';
+import {adoptedComponent,applyBlueprint,reconcileBlueprint} from './blueprints.mjs';
+import {registeredCoast} from './coast.mjs';
+import {addCoastFacts,bindCoast,verifyAlternates} from './coast-continuity.mjs';
 import {chapterIntentActor,upcomingIdentity,upcomingIntentActor} from '../contracts/chapter.ts';
 import {readsUpcomingSelection,rebindUpcomingIntentRead,sameUpcoming,selectedUpcoming,upcomingChapterIntent} from './upcoming-plans.mjs';
 import { authorUsage,knownAuthorUsage } from './author-usage.mjs';
 import {authorLifecycle,reconcileAuthorRun} from './author-adapters.mjs';
 import {localHostStop} from './host-author.mjs';
+import {timingIdentityFor} from './generation-timing.mjs';
 import {beginStageTiming,generationTiming,recordTimingRestart,writingScope} from './generation-timing.mjs';
 import * as author from './journey-agent.mjs';
+import {branchAction,stitchBranch} from './branch-action.mjs';
 import {budgetSnapshot,budgetView,extendProduction,generationClock as clock,newProductionBudget,nextUnitBudget,
   productionLeft,productionUsed,recoverProduction,stageUnit,startProduction,stopProduction,useProductionKind} from './generation-budget.mjs';
 import {activityBasisIssue,applyDraftPatch,assertBoundedRevision,assertDesignReplan,atomicGenerationJSON,basisRepairIdentity,chapterEndPatchFromRevision,designReplanScope,draftDiagnostics,draftNextDiagnostics,draftSchemaVersion,duplicateDestinationIssue,episodeDiagnostics,fixtureCopyDiagnostics,hashJSON,legacyUpcomingIntentReason,legacyUpcomingPreparedReceipt,momentTargetPatch,
-  readArtifact,recoverGenerationEvents,repairablePaths,saveArtifact,validationDependencies,writeGenerationEvent} from './generation-recovery.mjs';
+  oversizeSubmission,canRecheckGameplay,checkPlaybookRetry,playbookRetryCandidate,consumesAuthorAttempt,preflightFailure,authorTransportIssue,readArtifact,recoverGenerationEvents,repairablePaths,saveArtifact,validationDependencies,writeGenerationEvent} from './generation-recovery.mjs';
 
 const productionProfile = z.enum(['standard','large']);
 const requestSchema = z.strictObject({
@@ -95,7 +101,9 @@ export function authorPageEvent(raw, leaving = false) {
   if (!leaving) schedulePlans();
   if (selectedAuthor() !== 'mock' && process.env.RIVERSIDE_AUTONOMY !== 'off') {
     if (leaving) authors.release(target, clientId);
-    else authors.prepare(target, clientId);
+    // Keep the connection on a reload, but don't spend a returning player's
+    // last reading on another "ready" response before they resume the draft.
+    else authors.prepare(target, clientId,{defer:automatic.has(k) || byTarget.has(k)});
   }
   if (leaving && playReadings?.length) return receivePlayReadings(target,playReadings);
 }
@@ -136,9 +144,14 @@ function persist(j, event) {
     .then(async () => {
       timing?.point('write_started');
       await mkdir(dir, { recursive: true });
-      const tmp = path.join(dir, 'state.tmp');
-      await writeFile(tmp, snapshot, {flush:true});
-      await replaceSnapshot(tmp, path.join(dir, 'state.json'));
+      const tmp = path.join(dir, 'state.'+randomUUID()+'.tmp');
+      try {
+        await writeFile(tmp, snapshot, {flush:true});
+        await replaceSnapshot(tmp, path.join(dir, 'state.json'));
+      } catch(error) {
+        await unlink(tmp).catch(()=>{});
+        throw error;
+      }
       if (event) {
         await writeGenerationEvent(dir,event);
         if (['accepted','preparing','resumed','soft_limit','staged','stopped'].includes(event.event.kind))
@@ -178,15 +191,14 @@ async function timedJourneyStage(job,stage,details,signal,work,resultDetails=()=
 function productionEvent(j, kind, details = {}) {
   if (!j.production) return persist(j);
   const p = j.production, used = productionUsed(p.budget);
-  const {requestId,unitId,intentRevision} = p;
   if (p.measuredPhase !== p.status) {
     p.phaseUsedMs ??= {};
     if (p.measuredPhase) p.phaseUsedMs[p.measuredPhase] = (p.phaseUsedMs[p.measuredPhase] ?? 0) + used-(p.phaseBeganAtMs ?? 0);
     p.measuredPhase = p.status;
     p.phaseBeganAtMs = used;
   }
-  const event = {kind,at:clock.now(),requestId,unitId,intentRevision,jobId:j.id,
-    attemptId:j.attemptToken ?? null,...details};
+  const event = {kind,at:clock.now(),tick:clock.monotonic(),origin:performance.timeOrigin,
+    ...timingIdentityFor(j),activeMs:used,hash:j.hash??j.binding?.hash,phase:p.status,...details};
   return persist(j,{generationSeq:++j.production.sequence,event});
 }
 
@@ -208,14 +220,75 @@ function markMilestone(j, id, evidenceHash) {
 
 function savedDraft(checkpoint) {
   const pending = checkpoint.pendingRepair;
-  if (pending?.kind==='design_replan') return pending.rejected ? undefined : pending.revisedArtifact;
+  if (pending?.kind==='design_replan') return pending.rejected ? undefined : pending.revisedArtifact ?? pending.branchPatch;
   return pending?.mergedArtifact ?? (!pending ? checkpoint.artifact : undefined);
 }
 
+function recheckableDraft(j) {
+  if(j.stage!=='failed' || !j.production) return false;
+  const checkpoint=j.production.checkpoint,{pendingRepair,artifact}=checkpoint;
+  if(!pendingRepair || !artifact?.complete || issuedProviderCalls(j)>=providerCallLimit(j)) return false;
+  const reviewed=pendingRepair.kind==='full'?storedReviewAttempt(j,pendingRepair,artifact)?.storyReview.issues:undefined;
+  return canRecheckGameplay(checkpoint,reviewed) ||
+    !!(reviewed?.length && playbookRetryCandidate(checkpoint,j.attempts.at(-1)));
+}
+
+// A player can ask for one final verification of an exact sentence supplied by
+// the last review. Never grant a writing turn, change the world or extend the
+// global cost/time caps. The patch and hashes are checked again in acquireDraft.
+function finalCopyReview(j) {
+  if(j.stage!=='failed' || !j.production || knownAuthorUsage(j.request.target)?.exhausted) return false;
+  const {pendingRepair:pending,artifact,recoveredOutput}=j.production.checkpoint;
+  if(!pending?.inline || pending.kind!=='patch' || pending.mergedArtifact || recoveredOutput ||
+      !artifact?.complete || artifact.internal || pending.baseDraftHash!==artifact.sha256 ||
+      issuedProviderCalls(j)!==providerCallLimit(j)) return false;
+  const lineage=productionLineage(j).flatMap(job=>job.attempts);
+  const last=j.attempts.at(-1),review=last?.storyReview;
+  const merged=last?.kind==='local_copy' && artifact.kind==='merged';
+  const shared=pending.sharedLine && artifact.kind==='draft' && artifact.parentArtifactHash &&
+    ['revalidate','repair'].includes(last?.kind) && review?.draftHash===artifact.sha256;
+  return !!(merged||shared) && pending.reviewAttemptId===last.token &&
+    !!review?.ended && review.draftHash===artifact.sha256 && !!review.issues?.length &&
+    review.issues.every(issue=>issue.path && issue.quote && issue.replacement) &&
+    !lineage.some(attempt=>attempt.repairAllowance==='review_copy_retry');
+}
+
+// A submitted review counts even when its reply never reaches the player.
+// At the per-request limit the only extra operation is a player-approved
+// reading of the same draft, within the remaining global and time budgets.
+function unfinishedReading(j) {
+  const checkpoint=j.production.checkpoint, saved=savedDraft(checkpoint);
+  if(!saved?.complete || saved.internal || checkpoint.recoveredOutput || j.source==='mock') return;
+  const last=j.attempts.at(-1), read=last?.storyReview;
+  if(!read?.started || read.ended || read.draftHash!==saved.sha256 ||
+      last.providerCalls?.at(-1)?.phase!=='reviewing' || issuedProviderCalls(j)<providerCallLimit(j)) return;
+  return {hash:saved.sha256,token:last.token};
+}
+
+function canRetryReading(j) {
+  return ['suspended','interrupted','timed_out'].includes(j.stage) && !!unfinishedReading(j) &&
+    !knownAuthorUsage(j.request.target)?.exhausted && issuedProviderCalls(j)===providerCallLimit(j) &&
+    !productionLineage(j).some(job=>job.attempts.some(attempt=>
+      ['review_copy_retry','interrupted_review'].includes(attempt.repairAllowance)));
+}
+
 function canResume(j) {
-  return j.production && !controlInvalidates(j) && resumable.has(j.stage) && !['requested','unknown'].includes(j.production.stop?.state) &&
-    (j.production.checkpoint.recoveredOutput || savedDraft(j.production.checkpoint) || savedExitRevision(j) || canAuthor(j) || spareRepairAllowance(j)) &&
-    (productionLeft(j.production.budget) > 0 || !j.production.budget.extensions.length);
+  const p=j.production;
+  if(!p || controlInvalidates(j) || !resumable.has(j.stage) || ['requested','unknown'].includes(p.stop?.state) ||
+    (productionLeft(p.budget)<=0 && p.budget.extensions.length)) return false;
+  if(j.prepared && j.request.upcoming)return true;
+  if(unfinishedReading(j)) return canRetryReading(j);
+  return !!(p.checkpoint.recoveredOutput || savedDraft(p.checkpoint) || savedExitRevision(j) || reviewerCorrection(j) ||
+    canAuthor(j) || spareRepairAllowance(j) || recheckableDraft(j) || finalCopyReview(j));
+}
+
+// A retry inherits the original per-request budget. A fresh instruction must
+// be a deliberate new intent, never an automatic reset of that budget.
+function draftExhausted(j,resumable=canResume(j)) {
+  return !!j.production && !resumable && (j.stage==='failed' ||
+    ['suspended','interrupted','timed_out'].includes(j.stage) && !['requested','unknown'].includes(j.production.stop?.state) && !!unfinishedReading(j)) &&
+    (issuedProviderCalls(j)>=providerCallLimit(j) ||
+      j.stage==='failed' && !j.production.checkpoint.artifact && !canAuthor(j));
 }
 
 function entryProgress(j) {
@@ -245,6 +318,8 @@ function productionSummary(j) {
   const launch = host && authorSettings(j.request);
   // Earlier Host receipts only established that this server rejected further drafts.
   const cancelState=host && p.stop?.state==='confirmed_stopped' ? 'local_delivery_revoked' : p.stop?.state ?? null;
+  const resumable=!!canResume(j);
+  const replacement=resumable && changedConnection(j);
   return {requestId:p.requestId,unitId:p.unitId,intentRevision:p.intentRevision,generationSeq:p.sequence,
     productionStatus,verifiedCompletionPercent:Math.max(0,...p.checks.map(check=>milestones[check.id]?.[0] ?? 0)),
     ...entry,budget:budgetView(p.budget),lastTransportEventAt:p.lastTransportEventAt ?? null,
@@ -252,7 +327,13 @@ function productionSummary(j) {
     lastMilestone:p.lastMilestone ?? null,runIdentity:p.runIdentity ?? null,scope:p.scope,
     ...(config && {authorConfig:{route:config.route,providerId:config.providerId,endpointIdentity:config.endpointIdentity,
       model:config.model,explicitEffort:config.explicitEffort,preference:config.preference,fingerprint:config.fingerprint}}),
-    canPause:running.has(j.stage) && !p.stop,canResume:!!canResume(j),cancelState,
+    canPause:running.has(j.stage) && !p.stop,canResume:resumable,cancelState,
+    ...(replacement && {authorChanged:true,nextAuthor:[replacement.route==='host'?replacement.providerId:replacement.route,
+      replacement.model,replacement.explicitEffort].filter(Boolean).join(' · ')}),
+    ...(j.stage==='failed' && {canRecheck:resumable && recheckableDraft(j)}),
+    ...(draftExhausted(j,resumable) && {draftExhausted:true}),
+    ...(finalCopyReview(j) && {finalReview:true}),
+    ...(resumable && canRetryReading(j) && {retryReading:true}),
     ...(host && {hostActivity:p.hostActivity ?? (running.has(j.stage) ? 'configured' : 'unknown'),
       hostLastReportAt:p.hostLastReportAt ?? null,hostHandedOff:!!launch && launch.hostWorker!==config.hostWorker,
       ...(p.stop && {providerStopped:p.stop.providerStopped ?? null})}),
@@ -268,6 +349,7 @@ export function summary(j) {
   if (!j) return null;
   if (j.request.upcoming && j.stage!=='published') return upcomingGeneration(j);
   const t = j.times;
+  const production=productionSummary(j);
   return {
     id: j.id,
     target: j.request.target,
@@ -286,8 +368,10 @@ export function summary(j) {
     deliveryState: j.deliveryState,
     name: j.name,
     arrival: j.arrival,
-    hash: j.hash,
-    error: j.production?.stop?.state === 'unknown' ? remoteMessage(j) : generationFailure(j.stage) ?? j.error,
+    // The private hash is saved before committing the offer for crash recovery.
+    // Only a committed offer has a public, downloadable package.
+    hash: j.stage==='published' ? j.hash : undefined,
+    error: j.production?.stop?.state === 'unknown' ? remoteMessage(j) : generationFailure(j.stage,j.production?.checkpoint?.errors,production) ?? j.error,
     attempt: j.attempt,
     attempts: j.attempts,
     budgetKind: j.budgetKind,
@@ -311,7 +395,7 @@ export function summary(j) {
     bufferMs: t.demand ? t.demand - t.submitted : null,
     gapMs: t.ready && t.demand ? Math.max(0, t.ready - t.demand) : null,
     waitMs: j.events.filter((e) => e.kind === 'wait').reduce((a, e) => a + (e.duration || 0), 0),
-    ...productionSummary(j)
+    ...production
   };
 }
 function upcomingTiming(j) {
@@ -325,11 +409,17 @@ function upcomingGeneration(j) {
     intent:j.request.story?.detail,journeyKind:'chapter',requestId:p.requestId,unitId:p.unitId,
     triggerEventId:j.request.upcoming.selectedAtEventId,
     productionStatus:detail.productionStatus,verifiedCompletionPercent:detail.verifiedCompletionPercent,
+    ...(j.stage==='failed' && {canRecheck:detail.canRecheck}),
+    ...(detail.finalReview && {finalReview:true}),
+    ...(detail.retryReading && {retryReading:true}),
+    ...(detail.authorChanged && {authorChanged:true,nextAuthor:detail.nextAuthor}),
+    ...(detail.draftExhausted && {draftExhausted:true}),
     canPause:detail.canPause,canResume:detail.canResume,canRetryStop:detail.canRetryStop,canReconcile:detail.canReconcile,
     cancelState:detail.cancelState,providerStopped:detail.providerStopped,budget:detail.budget,
     lastMilestone:detail.lastMilestone && {id:detail.lastMilestone.id,label:detail.lastMilestone.label,at:detail.lastMilestone.at},
     times:j.times,upcoming:j.request.upcoming,upcomingTiming:upcomingTiming(j)};
 }
+const blockedByStop=branch=>(automatic.get(key(branch.target))??[]).some(job=>job.production?.stop?.state==='unknown');
 function upcomingStatus(branch) {
   const plan=branch?.latest?.worldSummary.upcomingPlan;
   if(!plan) return;
@@ -342,6 +432,7 @@ function upcomingStatus(branch) {
     else if(j.stage==='binding' || j.stage==='published') status='binding';
     else status=running.has(j.stage)?'preparing':'failed';
   }
+  if(!['cancelled','promoted'].includes(plan.status) && (j?.production?.stop?.state==='unknown' || !j && blockedByStop(branch)))status='stop_unknown';
   return {planId:plan.planId,revision:plan.revision,status,...(j && {jobId:j.id,generation:summary(j)})};
 }
 function remember(j) {
@@ -380,6 +471,26 @@ function remoteMessage(j) {
   if (!run) return '已发出停止请求，作者尚未确认。';
   if (!run.providerTurnId) return '游戏还没有收到这轮制作的编号，暂时无法确认作者是否停工。';
   return '暂时查不到这轮制作的状态。可以重新查询。';
+}
+
+const worldQuotaMessage='本次旅程的创作额度已用完。';
+// Older local-only attempts recorded "reading_story" before checking the
+// world quota. Only the sealed local quota diagnostic proves no turn left.
+// A missing receipt or an interrupted review alone is not that evidence.
+async function recoverReviewReservation(j) {
+  const last=j.attempts.at(-1),checkpoint=j.production.checkpoint;
+  const read=last?.storyReview,proof=last?.validation;
+  if(!read || last.providerCalls!==undefined || !['local_copy','local_basis','revalidate'].includes(last.kind) ||
+      !read.started || Object.keys(read).some(k=>!['started','draftHash','openingGate'].includes(k)) ||
+      !read.draftHash || read.draftHash!==checkpoint.artifact?.sha256 ||
+      !proof?.complete || proof.kind!=='validation' || proof.jobId!==j.id || proof.sha256!==checkpoint.validation?.sha256 ||
+      last.error!==worldQuotaMessage) return;
+  try {
+    const result=JSON.parse(await loadArtifact(j,proof));
+    if(result.baseArtifactHash===read.draftHash && result.errors?.length===1 &&
+        result.errors[0].code==='budget_exhausted' && result.errors[0].message===worldQuotaMessage)
+      last.providerCalls=[];
+  } catch { /* Leave the historical count unchanged if the proof is unavailable. */ }
 }
 
 export async function restoreJobs(revision=null) {
@@ -480,6 +591,47 @@ export async function restoreJobs(revision=null) {
       if (pendingRemote(j) && j.production.checkpoint.remoteRun.providerTurnId) restoredRemote.push(j);
     }
   }
+  // A launch quota is shared by all branches of the world. Read the whole
+  // ledger and request lineage before offering a manual continuation. Keep the
+  // on-disk stop intact until the player actually resumes or withdraws.
+  for (const j of jobsById.values()) {
+    if(j.stage==='failed' && j.production?.checkpoint.pendingRepair?.kind==='design_replan' &&
+        j.production.checkpoint.pendingRepair.rejected) {
+      const review=j.attempts.at(-1);
+      if(review?.storyReview?.ended && review.storyReview.issues?.length) {
+        await authorUsage(j.request.target).ready;
+        await retainReplanCorrection(j,review,review.error);
+      }
+    }
+    // Recompute proof for a saved review from before shared playbook
+    // fields were recognized. Only the player's explicit final review
+    // can use an in-place correction once the usual calls are spent.
+    if(j.stage==='failed' && j.production?.checkpoint.pendingRepair?.kind==='full' && !controlInvalidates(j)){
+      const {pendingRepair,artifact}=j.production.checkpoint;
+      const last=j.attempts.at(-1);
+      if(artifact?.complete && !artifact.internal && artifact.parentArtifactHash &&
+          last?.storyReview?.issues?.length>1 && storedReviewAttempt(j,pendingRepair,artifact)===last){
+        try {
+          const raw=JSON.parse(await loadArtifact(j,artifact));
+          if(reviewedPlaybookCopyPatch(j.request,raw,last.storyReview.issues)?.sharedLine){
+            await authorUsage(j.request.target).ready;
+            selectReviewCopyRepair(j,artifact,raw,last,pendingRepair.report);
+          }
+        }catch{ /* No proof: keep the original failed state. */ }
+      }
+    }
+    if(j.stage!=='budget_exhausted' || !j.production || controlInvalidates(j)) continue;
+    const usage=authorUsage(j.request.target);
+    await usage.ready;
+    const checkpoint=j.production.checkpoint;
+    await recoverReviewReservation(j);
+    const calls=!savedDraft(checkpoint) && checkpoint.pendingRepair?.reviewAttemptId && !checkpoint.pendingRepair.inline ? 2 : 1;
+    if(usage.snapshot(calls).exhausted || issuedProviderCalls(j)+calls>providerCallLimit(j) ||
+        !canResume({...j,stage:'suspended'})) continue;
+    j.stage=j.production.status='suspended';
+    delete j.error;
+    delete j.attemptToken;
+  }
   for (const j of restoredRemote) void reconcileRemote(j).catch(reportReconcileError);
   void resumeRecovered().catch(reportReconcileError);
 }
@@ -554,6 +706,7 @@ export async function playerActivity(raw, buildId) {
     if (!branch.conflict) {
       await reconcileUpcomingPlans(branch);
       const published = (automatic.get(key(branch.target)) ?? []).concat(byTarget.get(key(branch.target)) ?? []);
+      await reconcileBlueprint(branch,published);
       for (const j of published) {
         if (j.stage !== 'published') continue;
         if (j.candidate && !j.deliveryState && latestProblem(j,branch)) {
@@ -739,7 +892,8 @@ function upcomingRequest(branch,context) {
     profile:plan.profile,supplyClass:plan.profile==='large'?'large':'prepared',intentRevision:selection.eventSeq,
     chainDepth:1,attemptAllowance:2
   });
-  return request;
+  if(plan.derived)applyBlueprint(branch,request);
+  return addCoastFacts(branch,request,context);
 }
 
 function upcomingJob(branch,selected) {
@@ -794,6 +948,16 @@ function availableContinuations(actions,jobs,current,facts,blocked,chapter) {
   return choices.reverse();
 }
 
+// Separate loads of the same goods can be named at the counter. Leave room for the
+// player's receipt instead of filling the journal with their routine shipping steps.
+function freightChoicePending(valley,event) {
+  if(!valley?.deliveries?.length || event.payload.selectedLoad ||
+      !['water_allocated','shipment_arrived','supplies_exchanged'].includes(event.kind)) return false;
+  const available=new Set(valley.deliveries.filter(d=>d.remaining>0).map(d=>d.load));
+  const ordered=valley.allocation==='undecided'?'carriers':valley.allocation;
+  if(!valley.deliveries.some(d=>d.load===ordered) && valley.stock.nurseryHerb>0) available.add(ordered);
+  return available.has('nursery') && available.has('carriers');
+}
 function responsePriority(event,tracked) {
   const pinned=tracked && [event.payload.opportunityId,event.payload.questId,...event.targetIds].includes(tracked);
   if(event.kind==='world_reacted' || event.kind==='choice_committed')
@@ -868,10 +1032,6 @@ function planFrom(branch, current, preview=false, diagnostics={}) {
     if(!preview) branch.replanWake ??= setTimeout(()=>{ branch.replanWake=undefined; schedulePlans(); },settling).unref();
     return;
   }
-  const retryId=current?.request.retryOfJobId ?? branch.retryId;
-  const retry = retryId && list.find(j => j.id === retryId && ['failed','interrupted','timed_out'].includes(j.stage));
-  const considered = new Set(list.filter(j => j !== current).flatMap(j => j.request.consideredEventIds ?? []));
-  if (retry) for (const id of retry.request.consideredEventIds ?? []) considered.delete(id);
   const {worldSummary: s, snapshotStateRevision, snapshotEventSeq, observedAt} = branch.latest;
   const facts = observedFacts(branch);
   const frontier=s.world.frontier;
@@ -882,6 +1042,15 @@ function planFrom(branch, current, preview=false, diagnostics={}) {
   const speaker=chapter?chapterIntentActor:intentSpeaker(intentOrigin);
   const promise=facts.intents[speaker],original=eventFor(branch,promise);
   const cutoff=generationControls.get(k)?.eventSeq ?? -1;
+  // A retry heartbeat can arrive after a change of destination. Only the
+  // still-current request may lend its draft and remaining attempts.
+  const retryId=current?.request.retryOfJobId ?? branch.retryId;
+  const retry=retryId && list.find(j=>j.id===retryId && !controlInvalidates(j) &&
+    ['failed','interrupted','timed_out'].includes(j.stage) && !draftExhausted(j) &&
+    (!chapter || j.request.journey?.intentEventId===chapter.intentEventId) &&
+    (!j.request.story || !intentSpeaker(j.request.story.origin) || j.request.planningFacts?.intents?.[speaker]===promise));
+  const considered = new Set(list.filter(j => j !== current).flatMap(j => j.request.consideredEventIds ?? []));
+  if (retry) for (const id of retry.request.consideredEventIds ?? []) considered.delete(id);
   const boundIntent=chapter && upcomingChapterIntent(branch,chapter,original);
   const recordedIntent=boundIntent || original?.kind==='intent_expressed' && original.origin==='player' &&
     original.targetIds.includes(chapter?.kind==='chapter'?chapter.anchorId:frontier?white.ivy:speaker);
@@ -981,7 +1150,7 @@ function planFrom(branch, current, preview=false, diagnostics={}) {
   const evidence=actionable.slice(-12).map(asClue);
   const req = makeRequest({target, observedAt, world:s.world, region:s.region, known:s.known, quest:s.quest,
     donated:s.donated, story, evidence}, list.length,promiseId,candidates);
-  const selected=promised ?? byId.get(req.activity.clues.at(-1)?.eventId) ?? newest;
+  const selected=promised ?? (retry && byId.get(retry.request.triggerEventId)) ?? byId.get(req.activity.clues.at(-1)?.eventId) ?? newest;
   const {parent,chainDepth,chainRoot,attemptAllowance}=selected;
   req.activity.clues=req.activity.clues.filter(clue=>{
     const option=byId.get(clue.eventId);
@@ -989,6 +1158,8 @@ function planFrom(branch, current, preview=false, diagnostics={}) {
   });
   const last=selected.event;
   req.activity.trigger=asClue(last);
+  // A retry can outrank the original top suggestion. Only mark the clue actually used as answered.
+  if(!req.activity.clues.some(c=>c.eventId===last.eventId)) req.activity.clues=[req.activity.trigger];
   req.topicEventIds = observedCauses(branch,req.activity.clues.map(clue=>clue.eventId).filter(Boolean));
   const response=new Set(req.topicEventIds);
   const merged=pending.filter(e=>e.origin==='player' && !priority(e) && !response.has(e.eventId) && !isLetter(e)).slice(-48);
@@ -1006,8 +1177,10 @@ function planFrom(branch, current, preview=false, diagnostics={}) {
   req.activity.causalEvents=authorEventWindow(history,[last.eventId,...req.activity.clues.map(c=>c.eventId),...opening.map(e=>e.eventId)]);
   req.planningFacts = facts;
   Object.assign(req,relevantExperience(branch,list.filter(j=>j!==current),relevant));
+  const capacity=configuredLimit('RIVERSIDE_PUBLIC_OPPORTUNITIES',3);
+  const holdForReceipt=capacity>1 && !frontier && !parent && freightChoicePending(s.world.valley,last);
   if (req.publicOpportunities.filter(o=>!o.installed).length>=configuredLimit('RIVERSIDE_PENDING_OFFERS',2) ||
-      req.publicOpportunities.length >= configuredLimit('RIVERSIDE_PUBLIC_OPPORTUNITIES',3) && !story && !retry) {
+      req.publicOpportunities.length >= capacity-Number(holdForReceipt) && !story && !retry) {
     const engaged=req.recentPlay.findLast(o=>o.lastAction.state==='engaged');
     const tracked=s.world.tracked && req.publicOpportunities.find(o=>o.regionId===s.world.tracked);
     const lead=tracked ?? engaged;
@@ -1034,7 +1207,8 @@ function planFrom(branch, current, preview=false, diagnostics={}) {
     req.supplyClass=chapter?.profile==='large'?'large':'prepared';
     req.intentRevision=last.eventSeq;
   }
-  if(retry) {
+  const sameRetry=retry && retry.request.triggerEventId===last.eventId;
+  if(sameRetry) {
     req.retryOfJobId=retry.id;
     req.supplyClass=retry.request.supplyClass ?? req.supplyClass;
   }
@@ -1042,10 +1216,15 @@ function planFrom(branch, current, preview=false, diagnostics={}) {
   if (!story && chapter && priorUnit?.production && priorUnit.request.journey?.intentEventId === promise &&
       priorUnit.production.budget.settledUnits.length < priorUnit.production.budget.plannedUnits)
     req.continuationOfJobId=priorUnit.id;
-  if (!retry && story && promise) {
+  if (!sameRetry && story && promise) {
+    const previous=list.findLast(j=>j!==current && j.request.journey?.kind===chapter?.kind &&
+      j.request.journey?.goal===chapter?.goal && j.request.journey?.intentEventId!==promise);
+    const device=previous && repriseDevice(req,previous);
+    if(device) req.repriseTrial=device;
     const replaced = list.findLast(j=>j!==current && j.stage==='superseded' && j.request.journey?.intentEventId===promise);
     if (replaced?.production) req.replannedFromJobId=replaced.id;
   }
+  if(sameRetry && retry.request.repriseTrial) req.repriseTrial=retry.request.repriseTrial;
   Object.assign(req,{chainDepth,chainRoot,attemptAllowance});
   const sameLine=chainJobs.filter(j=>j!==current && j.request.chainRoot===chainRoot);
   const remainingParts=Math.max(0,configuredLimit('RIVERSIDE_MAX_CHAIN_DEPTH',4)-chainDepth);
@@ -1065,7 +1244,7 @@ function planFrom(branch, current, preview=false, diagnostics={}) {
   if (parent && !facts.declined.includes(parent.hash) && !selected.event.payload.terminal)
     req.planPredicates.push({kind:'declined',contentHash:parent.hash,value:false});
   if (current) req.number = current.request.number;
-  return req;
+  return addCoastFacts(branch,req);
 }
 function configuredLimit(name, fallback) {
   const value = Number(process.env[name] ?? fallback);
@@ -1128,22 +1307,68 @@ async function recoverUpcomingIntentDraft(j,branch,context) {
   return true;
 }
 
-async function scheduleUpcoming(branch) {
+function liveOrder(branch) {
   const context=selectedUpcoming(branch);
-  if(!context || !branch.fresh() || context.snapshot.worldSummary.world.chapter.paused ||
+  if(!context || tooEarly(branch) || !branch.fresh() || context.snapshot.worldSummary.world.chapter.paused ||
     branch.clientId && !present.get(key(branch.target))?.has(branch.clientId) ||
-    !branch.playing && branch.requestedUpcomingPlan!==context.selection.eventId) return false;
+    !branch.playing && branch.requestedUpcomingPlan!==context.selection.eventId) return;
+  return context;
+}
+const independentBinding=()=>process.env.RIVERSIDE_LOCAL_BINDING!=='serial';
+const localWork=new Map();
+function wakeLocal(branch) {
+  if(!branch || !independentBinding() || process.env.RIVERSIDE_AUTONOMY==='off')return;
+  const context=liveOrder(branch);
+  if(!context?.binding)return;
+  const id=key(branch.target),work=localWork.get(id);
+  if(work){work.again=true;return;}
+  const j=upcomingJob(branch,context.plan);
+  if(!j || controllers.has(j.id) || j.stage!=='prepared' && !legacyUpcomingIntentFailure(j))return;
+  const task={again:false};
+  localWork.set(id,task);
+  void (async()=>{
+    // Coalesce pulses per branch. A new binding arriving while the previous
+    // one is being checked is reconsidered against the latest durable facts.
+    do {
+      task.again=false;
+      await branch.tail;
+      const current=liveOrder(branch);
+      if(current?.binding)await linkPrepared(branch,current);
+    }while(task.again);
+  })().catch(reportReconcileError).finally(()=>{
+    localWork.delete(id);
+    if(task.again)wakeLocal(branch);
+  });
+}
+async function linkPrepared(branch,context) {
+  const j=upcomingJob(branch,context.plan);
+  if(!j || controllers.has(j.id) || controlInvalidates(j) || j.production?.stop ||
+     !context.binding || (j.stage!=='prepared' && !legacyUpcomingIntentFailure(j)))return false;
+  if(j.stage!=='prepared' && !await recoverUpcomingIntentDraft(j,branch,context))return false;
+  if(j.stage!=='prepared'||liveOrder(branch)?.snapshot!==context.snapshot||controlInvalidates(j))return false;
+  if(productionLeft(j.production.budget)<=0) {
+    j.stage=j.production.status='timed_out';
+    j.times.timedOut=clock.now();
+    await productionEvent(j,'binding_budget_exhausted');
+    return false;
+  }
+  await promoteUpcoming(j,branch,context);
+  return true;
+}
+async function scheduleUpcoming(branch) {
+  const context=liveOrder(branch);
+  if(!context)return false;
   const j=upcomingJob(branch,context.plan);
   const legacy=legacyUpcomingIntentFailure(j);
   // Private drafts can be linked locally even if the author has reached their call limit.
-  if(context.binding && (j?.stage==='prepared' || legacy && await recoverUpcomingIntentDraft(j,branch,context))) {
-    await promoteUpcoming(j,branch,context);
-    return true;
+  if(context.binding && (j?.stage==='prepared' || legacy)) {
+    if(!independentBinding())return linkPrepared(branch,context);
+    wakeLocal(branch);
+    return false;
   }
   if(legacy) return false;
-  if(knownAuthorUsage(branch.target)?.exhausted || (automatic.get(key(branch.target)) ?? [])
-    .some(job=>job.production?.stop?.state==='unknown')) return false;
-  if(j?.stage==='interrupted' && j.restartUpcoming && canResume(j) && productionLeft(j.production.budget)>0) {
+  if(knownAuthorUsage(branch.target)?.exhausted || blockedByStop(branch)) return false;
+  if(j?.stage==='interrupted' && j.restartUpcoming && canResume(j) && !changedConnection(j) && !canRetryReading(j) && productionLeft(j.production.budget)>0) {
     await resumeJourney({...branch.target,jobId:j.id});
     return true;
   }
@@ -1168,6 +1393,7 @@ async function scheduleUpcoming(branch) {
 }
 function schedulePlans() {
   if (process.env.RIVERSIDE_AUTONOMY === 'off') return;
+  for(const branch of observedBranches())wakeLocal(branch);
   if (planning) { planAgain = true; return; }
   if (working || waiting.length) return;
   planning = true;
@@ -1223,6 +1449,13 @@ function priorRun(request) {
 
 function authorSettings(request) {
   return author.snapshotAuthorSettings?.(request.authorPreference);
+}
+
+function changedConnection(j) {
+  const saved=j.request.authorConfig;
+  if(!saved?.connectionFingerprint || saved.route==='host') return false;
+  const current=authorSettings(j.request);
+  return current && current.connectionFingerprint!==saved.connectionFingerprint ? current : undefined;
 }
 
 async function enqueue(request, buildId) {
@@ -1357,8 +1590,8 @@ function restoreRemoteCheckpoint(j) {
 
 function issuedProviderCalls(j, currentToken) {
   const calls = attempt => {
-    if (attempt.providerCalls) return attempt.providerCalls.length;
-    const authored = !['revalidate','local_basis'].includes(attempt.kind) && Boolean(attempt.sessionId ?? attempt.artifact ?? attempt.patch);
+    if (attempt.providerCalls) return attempt.providerCalls.length-Number(!!attempt.providerCalls.length && !!preflightFailure(attempt));
+    const authored = consumesAuthorAttempt(attempt) && Boolean(attempt.sessionId ?? attempt.artifact ?? attempt.patch);
     const reviewed = attempt.token!==currentToken && Boolean(attempt.storyReview?.started);
     return Number(authored)+Number(reviewed);
   };
@@ -1379,17 +1612,21 @@ async function beginProviderTurn(j, token, phase, signal) {
     signal.throwIfAborted();
     const needsReview=phase==='repairing' && p.checkpoint.pendingRepair?.reviewAttemptId;
     if (usage.snapshot(needsReview?2:1).exhausted)
-      throw Object.assign(Error('本次旅程的创作额度已用完。'),{budgetExhausted:true});
+      throw Object.assign(Error(worldQuotaMessage),{budgetExhausted:true});
   }
   const issued = issuedProviderCalls(j,token);
-  // Only a player retry can reserve an additional call to verify the bounded copy patch.
+  // Neither exception can grant a writing turn or stack with the other.
   const copyReview = phase==='reviewing' && productionLineage(j).some(job=>job.attempts.some(attempt=>
     attempt.repairAllowance==='review_copy_retry' && (attempt===measurement || attempt.artifact?.sha256 &&
       attempt.artifact.sha256===p.checkpoint.artifact?.sha256)));
-  const limit = providerCallLimit(j)+Number(copyReview);
+  const reread=phase==='reviewing' && measurement.repairAllowance==='interrupted_review' &&
+    measurement.kind==='revalidate' && measurement.reviewDraftHash===measurement.storyReview?.draftHash &&
+    measurement.reviewDraftHash===p.checkpoint.artifact?.sha256;
+  const limit = providerCallLimit(j)+Number(copyReview || reread);
   if (issued>=limit) throw Object.assign(Error('这份草稿已用完原请求的作者调用次数。'),{budgetExhausted:true});
   (measurement.providerCalls ??= []).push({phase,at:clock.now()});
   p.activeTurn = phase;
+  authors.reserve?.(signal);
   const adapter = authorLifecycle(j.source,p.runIdentity?.adapterId);
   if (adapter?.workMayOutliveHost)
     p.checkpoint.remoteRun = {route:adapter.route,adapterId:adapter.adapterId,phase,attemptId:token,requestId:p.requestId,
@@ -1440,7 +1677,7 @@ async function resumeRecovered(branch) {
     if(j.request.upcoming) continue;
     const p = j.production;
     if (!p?.checkpoint.recoveredOutput || !['restart','connection_lost'].includes(p.stop?.reason) ||
-        !canResume(j) || productionLeft(p.budget)<=0) continue;
+        !canResume(j) || changedConnection(j) || productionLeft(p.budget)<=0) continue;
     if (j.request.planningFacts && !observationsFor(j.request.target)?.fresh()) continue;
     await resumeJourney({...j.request.target,jobId:j.id});
   }
@@ -1515,6 +1752,12 @@ async function finishStop(j, receipt) {
     p.hostActivity = 'revoked';
   }
   const settled = confirmed || localOnly;
+  if(confirmed && receipt.notSubmitted){
+    const attempt=j.attempts.find(a=>a.token===j.attemptToken);
+    const slot=attempt?.providerCalls?.at(-1);
+    if(slot && slot.phase===stop.phase)slot.notSubmitted=true;
+    stop.notSubmitted=true;
+  }
   stop.settledAt = clock.now();
   stop.providerSessionResumable = receipt?.providerSessionResumable ?? null;
   const run = p.checkpoint.remoteRun;
@@ -1532,7 +1775,7 @@ async function finishStop(j, receipt) {
   clearProductionTimers(j);
   if (!settled && stop.reason !== 'timeout') watchUnconfirmedStop(j);
   p.checkpoint.updatedAt = clock.now();
-  await productionEvent(j,'stopped',{stopState:stop.state,reason:stop.reason});
+  await productionEvent(j,'stopped',{stopState:stop.state,reason:stop.reason,...(stop.notSubmitted&&{notSubmitted:true})});
 }
 
 async function requestStop(j, reason) {
@@ -1662,6 +1905,9 @@ async function captureArtifact(j, measurement, signal, info) {
     artifact = await saveArtifact(generationDirectory(j),prefix+'patch-'+randomUUID()+'.json',text,{
       jobId:j.id,at:capturedAt,complete:true,kind,parentArtifactHash:parentHash ?? parsed.value?.baseDraftHash ?? checkpoint.artifact?.sha256});
     measurement.patch = artifact;
+    const pending=checkpoint.pendingRepair;
+    if(pending?.kind==='design_replan' && pending.grant?.format==='branch_action_v1' && !pending.revisedArtifact)
+      pending.branchPatch=artifact;
   } else {
     const draftRevision = ++p.draftRevision;
     const name = (kind === 'merged' ? 'merged-draft-' : 'draft-')+draftRevision+'.json';
@@ -1746,8 +1992,11 @@ function selectRepair(j, base, raw, issues, report) {
   const scope = issue && !base.internal && designReplanScope(raw,issue);
   if (scope) {
     const p = j.production;
+    const local=issues.length===1 && j.source!=='mock' && j.request.deliveryScope==='complete_scene' &&
+      branchAction(raw,{scope,reasonCode:issue.code});
     p.checkpoint.pendingRepair = {kind:'design_replan',baseDraftHash:base.sha256,errors:issues,report,
       grant:{mode:'design_replan',requestId:p.requestId,unitId:p.unitId,parentArtifactHash:base.sha256,
+        ...(local && {format:'branch_action_v1'}),
         intentRevision:p.intentRevision,reasonCode:issue.code,scope,constraintsSnapshotHash:replanConstraints(j)}};
     return;
   }
@@ -1770,6 +2019,20 @@ function checkReplanGrant(j, pending, base) {
       grant.parentArtifactHash!==base?.sha256 || grant.constraintsSnapshotHash!==replanConstraints(j) ||
       p.budget.settledUnits.some(unit=>unit.unitId===p.unitId) || controlInvalidates(j))
     throw Error('这次设计重拟对应的草稿、玩家意图或世界条件已改变。');
+}
+
+async function finishBranch(j,pending,base,measurement,signal) {
+  checkReplanGrant(j,pending,base);
+  const patch=pending.branchPatch;
+  if(!patch?.complete || patch.kind!=='patch' || patch.parentArtifactHash!==base.sha256)
+    throw Error('局部分支所依据的原稿已更新。');
+  const [raw,note]=await Promise.all([loadArtifact(j,base),loadArtifact(j,patch)]);
+  signal.throwIfAborted();
+  checkReplanGrant(j,pending,base);
+  const draft=stitchBranch(JSON.parse(raw),pending.grant,JSON.parse(note));
+  measurement.patch=patch;
+  await captureArtifact(j,measurement,signal,{kind:'draft',text:JSON.stringify(draft),complete:true,parentHash:base.sha256});
+  return validateReplanDraft(j,pending,base,measurement.artifact,signal);
 }
 
 async function validateReplanDraft(j, pending, base, revised, signal) {
@@ -1798,18 +2061,72 @@ function storedReviewAttempt(j,pending,base) {
 }
 
 function reviewCopyPatch(j,base,raw,attempt) {
-  if (!attempt?.patch || attempt.artifact?.kind!=='merged' || attempt.artifact.sha256!==base.sha256) return;
+  if (!base || !attempt?.storyReview?.ended ||
+      (attempt.storyReview.draftHash ?? attempt.artifact?.sha256)!==base.sha256) return;
   const firstReview = productionLineage(j).reverse().filter(job=>job.production.unitId===j.production.unitId)
     .flatMap(job=>job.attempts).find(attempt=>attempt.storyReview?.ended);
-  if (attempt===firstReview) return reviewedStoryCopyPatch(raw,attempt.storyReview.issues);
+  const issues=attempt.storyReview.issues;
+  const coastal=registeredCoast(j.request);
+  const compact=coastal || raw?.proposal?.content?.playbook;
+  const copy=coastal?reviewedCoastCopyPatch(j.request,raw,issues):
+    compact?reviewedPlaybookCopyPatch(j.request,raw,issues):reviewedStoryCopyPatch(raw,issues);
+  if (!copy) return;
+  const corrected=copy.replacements??issues.map(i=>i.replacement);
+  if (corrected.length===copy.errors.length && corrected.every((line,i)=>line && line!==copy.errors[i].oldValue)) {
+    const operations=copy.errors.map(({pointer,oldValue},i)=>({
+      op:'replace',path:pointer,oldValue,value:corrected[i]
+    }));
+    const patch={baseDraftHash:base.sha256,operations};
+    try {
+      const draft=applyDraftPatch(base,raw,patch,copy.paths,copy.errors);
+      if(compact) assertBoundedRevision(raw,draft);
+      else assertReviewedStoryRevision(raw,draft,issues);
+      assertPlayerText(collectPlayerText(compact?normalizeDraft(j,draft,base):draft.proposal?.content ?? draft));
+      if (!draftDiagnostics(author.destinationSchema(j.request),draft,j.request.activity?.world).length)
+        return {...copy,patch};
+    } catch { /* An invalid proposed edit stays an issue for the writer. */ }
+  }
+  if (compact || issues.some(issue=>issue.path==='possibility' || ['unbound_promise','fixture_conflict'].includes(issue.kind))) return;
+  if (attempt===firstReview && (attempt.artifact?.kind==='merged' || issues.every(issue=>issue.path))) return copy;
 }
 
 function selectReviewCopyRepair(j,base,raw,attempt,report) {
   const copy = reviewCopyPatch(j,base,raw,attempt);
   if (!copy) return false;
   j.production.checkpoint.pendingRepair={kind:'patch',baseDraftHash:base.sha256,reviewAttemptId:attempt.token,
-    paths:copy.paths,errors:copy.errors,report};
+    paths:copy.paths,errors:copy.errors,report,...(copy.patch && {inline:true}),...(copy.sharedLine&&{sharedLine:true})};
   return true;
+}
+
+// A structural replan may pass all gameplay checks and still contain a single
+// wrong line. The reviewer can supply text, never a second structural edit.
+// Check both the replan grant and the narrower copy grant, including on reload.
+async function retainReplanCorrection(j,attempt,report) {
+  const c=j.production.checkpoint, pending=c.pendingRepair, draft=pending?.revisedArtifact;
+  if(pending?.kind!=='design_replan' || !draft?.complete || draft.internal || c.recoveredOutput ||
+      !c.artifact?.complete || c.artifact.sha256!==pending.baseDraftHash ||
+      draft.parentArtifactHash!==c.artifact.sha256 || draft.sha256!==attempt.artifact?.sha256 ||
+      draft.sha256!==attempt.storyReview?.draftHash || !attempt.storyReview.ended ||
+      !attempt.storyReview.issues?.length || issuedProviderCalls(j)>=providerCallLimit(j) ||
+      knownAuthorUsage(j.request.target)?.exhausted) return false;
+  try {
+    checkReplanGrant(j,pending,c.artifact);
+    const [before,after]=await Promise.all([c.artifact,draft].map(async a=>JSON.parse(await loadArtifact(j,a))));
+    assertDesignReplan(before,after,pending.grant);
+    const copy=reviewCopyPatch(j,draft,after,attempt);
+    if(!copy?.patch) return false;
+    const fixed=applyDraftPatch(draft,after,copy.patch,copy.paths,copy.errors);
+    assertDesignReplan(before,fixed,pending.grant);
+    checkReplanGrant(j,pending,c.artifact);
+    c.pendingRepair={kind:'patch',baseDraftHash:draft.sha256,reviewAttemptId:attempt.token,
+      paths:copy.paths,errors:copy.errors,report,inline:true};
+    c.artifact=draft;
+    c.lastOutputKind='draft';
+    return true;
+  } catch {
+    // Changed drafts, invalid fixes and edits outside the grant remain rejected.
+    return false;
+  }
 }
 
 async function validateDraftShape(j, measurement, signal, artifact, shape, parsed) {
@@ -1834,7 +2151,8 @@ async function validateDraftShape(j, measurement, signal, artifact, shape, parse
   }
   const paths = repairablePaths(errors,raw);
   const report = errors.map(error=>(error.pointer || '/')+' '+error.message).join(' ').slice(0,2400);
-  j.production.checkpoint.pendingRepair = {kind:paths.length?'patch':'full',baseDraftHash:artifact.sha256,paths,errors,report};
+  j.production.checkpoint.pendingRepair = oversizeSubmission(artifact,raw,errors) ??
+    {kind:paths.length?'patch':'full',baseDraftHash:artifact.sha256,paths,errors,report};
   const error = Error(report || '候选数据格式错误。');
   error.draftDiagnosed = true;
   throw error;
@@ -1915,6 +2233,7 @@ async function acquireDraft(j, dir, measurement, signal, valid, shape, useSaved,
   }
   if (useSaved && saved && !recovered) {
     if (pending?.kind==='design_replan') {
+      if(saved===pending.branchPatch)return finishBranch(j,pending,checkpoint.artifact,measurement,signal);
       measurement.artifact = saved;
       return validateReplanDraft(j,pending,checkpoint.artifact,saved,signal);
     }
@@ -1957,6 +2276,16 @@ async function acquireDraft(j, dir, measurement, signal, valid, shape, useSaved,
     reviewCopy = reviewCopyPatch(j,base,raw,reviewed);
     if (!reviewCopy || hashJSON(reviewCopy.errors)!==hashJSON(pending.errors) || hashJSON(reviewCopy.paths)!==hashJSON(pending.paths))
       throw Error('保存的审读意见与原稿不符。');
+    if (measurement.kind==='local_copy') {
+      const patch=reviewCopy.patch;
+      if (!patch || !pending.inline || recovered) throw Error('待复核的原文已改变。');
+      const revised=applyDraftPatch(base,raw,patch,pending.paths,reviewCopy.errors);
+      measurement.copyFields=patch.operations.map(op=>op.path);
+      await captureArtifact(j,measurement,signal,{kind:'patch',text:JSON.stringify(patch),complete:true,parentHash:base.sha256});
+      await productionEvent(j,'local_repair',{baseArtifactHash:base.sha256,reviewAttemptId:reviewed.token,
+        allowedPatchPaths:measurement.copyFields});
+      return mergedDraft(j,measurement,signal,base,revised,true);
+    }
   }
   const fixtureCopy = pending?.kind==='patch' && pending.errors.length && pending.errors.every(issue=>issue.code==='fixture_copy_conflict');
   const repair = base && {schemaVersion:draftSchemaVersion,baseDraftHash:base.sha256,...(!fixtureCopy && !reviewCopy && {draft:raw}),
@@ -2020,6 +2349,11 @@ async function acquireDraft(j, dir, measurement, signal, valid, shape, useSaved,
   signal.throwIfAborted();
   if (!valid()) throw Error('作者结果属于已结束的一次尝试。');
   if (inputs.designReplan) {
+    if(inputs.designReplan.format==='branch_action_v1'){
+      if(measurement.artifact)throw Error('局部分支只允许提交获准的一次动作。');
+      if(!measurement.patch)await captureArtifact(j,measurement,signal,{kind:'patch',text:JSON.stringify(result),complete:true,parentHash:base.sha256});
+      return finishBranch(j,pending,base,measurement,signal);
+    }
     if (!measurement.artifact) throw Error('设计重拟未返回可核对的完整草稿。');
     return validateReplanDraft(j,pending,base,measurement.artifact,signal);
   }
@@ -2160,6 +2494,9 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
   await productionEvent(j,'milestone',{id:'structure',artifactHash:contentHash});
   if (j.source!=='mock' && draft.episode && !draft._mechanic) {
     const openingGate=openingGateEvidence(branch,j.request,draft);
+    // Persist the empty list before the review can be stopped at the quota
+    // check. Legacy records with no list infer a call from storyReview.started.
+    measurement.providerCalls ??= [];
     const reading = measurement.storyReview = {started:clock.now(),draftHash,...(openingGate && {openingGate})};
     j.production.status = 'reviewing';
     await productionEvent(j,'reading_story');
@@ -2177,6 +2514,8 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
       if (!recovered) await beginProviderTurn(j,measurement.token,'reviewing',signal);
       signal.throwIfAborted();
       const storyDraft=j.play?.openingPassage ? {...draft,episode:normalizeOpeningKitPassage(draft.episode,j.play.openingPassage)} : draft;
+      const coastal=registeredCoast(j.request) && !measurement.artifact?.internal && measurement.artifact ?
+        JSON.parse(await loadArtifact(j,measurement.artifact)) : undefined;
       issues = await abortable(signal,readStoryCandidate(authors,dir,j.request,storyDraft,signal,stats=>{
         if (stats.turnSubmitted || stats.hostActivity==='awaiting_claim') point('submitted',stats.turnSubmitted);
         if (stats.hostActivity==='claimed') point('claimed');
@@ -2184,7 +2523,7 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
         if (stats.firstDelta || stats.hostActivity==='delivered') point('first_result',stats.firstDelta);
         if (stats.turnCompleted) point('provider_completed',stats.turnCompleted);
         return authorProgress(j,reading,valid,stats,'reviewing',measurement.token);
-      },measurement.token,fields,recoveredText,openingGate));
+      },measurement.token,fields,recoveredText,openingGate,measurement.copyFields,coastal));
       markProviderHandled(j,measurement.token,'reviewing');
       if (recovered) delete checkpoint.recoveredOutput;
     } catch (error) {
@@ -2206,7 +2545,10 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
       const base = checkpoint.artifact;
       const raw = base && JSON.parse(await loadArtifact(j,base));
       const fixtureCopy = !replan && selectFixtureCopyRepair(j,base,raw,issues);
-      const paths = languageRepairPaths(fields,issues);
+      // Never edit the expanded nodes of a compact submission. Rebuild them
+      // from the author fields, including after an exact reviewer correction.
+      const compact=registeredCoast(j.request) || (raw?.proposal?.kind==='episode' && raw.proposal.content?.playbook);
+      const paths = !compact && languageRepairPaths(fields,issues);
       const errors = fixtureCopy?.errors ?? issues.map(issue=>{
         const nodeId = issue.nodeId ?? fields.find(field=>field.path===issue.path)?.nodeId;
         return {code:issue.kind,pointer:issue.path ?? '',message:issue.fix,
@@ -2215,10 +2557,17 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
       const reasons = issues.map(issue=>(issue.path ?? '节点 '+issue.nodeId)+'「'+issue.quote+'」：'+issue.fix).join(' ');
       const languageReport = paths && '这次仅修正文案，允许更改的字段为 '+paths.join('、')+'。保持其他字段、选项顺序和实际效果。'+reasons;
       const report = fixtureCopy?.report ?? (languageReport || reasons);
-      if (replan) replan.rejected = true;
-      else if (paths || !base) checkpoint.pendingRepair = {kind:paths?'text':'full',baseDraftHash:base?.sha256,paths,errors,report};
-      else if (!fixtureCopy && !selectReviewCopyRepair(j,base,raw,measurement,report)) selectRepair(j,base,raw,errors,report);
-      await validationRecord(j,measurement,errors,replan ? {designReplanRejected:true,checkedArtifactHash:measurement.artifact?.sha256} : {});
+      if (replan) {
+        if(await retainReplanCorrection(j,measurement,report)) {
+          await productionEvent(j,'design_replan_copy_pending',{designReplan:replan.grant,artifactHash:measurement.artifact.sha256});
+        } else replan.rejected = true;
+      }
+      else if (paths || !base) checkpoint.pendingRepair = {kind:paths?'text':'full',baseDraftHash:base?.sha256,paths:paths||undefined,errors,report};
+      else if (!fixtureCopy && !selectReviewCopyRepair(j,base,raw,measurement,report)) {
+        if(compact) checkpoint.pendingRepair={kind:'full',baseDraftHash:base.sha256,errors,report};
+        else selectRepair(j,base,raw,errors,report);
+      }
+      await validationRecord(j,measurement,errors,replan ? {designReplanRejected:!!replan.rejected,checkedArtifactHash:measurement.artifact?.sha256} : {});
       const error = Error(report);
       error.draftDiagnosed = true;
       throw error;
@@ -2319,6 +2668,20 @@ async function prepareRun(j, branch, signal) {
   const shape = author.destinationSchema(j.request);
   const next = validationDependencies(j.request,shape,j.buildId);
   const previousRepair = p.checkpoint.pendingRepair;
+  const retry=failedRetry(j);
+  // Resume keeps the same job, whereas a retry starts a new job with no attempts.
+  const candidate=j.resumeSaved && previousRepair && issuedProviderCalls(j)<providerCallLimit(j) &&
+    playbookRetryCandidate(p.checkpoint,j.attempts.at(-1) ?? retry?.attempts.at(-1));
+  if(candidate && storedReviewAttempt(j,previousRepair,p.checkpoint.artifact)) {
+    const base=p.checkpoint.artifact;
+    const [original,revision]=await Promise.all([base,candidate].map(async file=>JSON.parse(await loadArtifact(j,file))));
+    if(original?.proposal?.content?.playbook) {
+      checkPlaybookRetry(original,revision,shape);
+      signal.throwIfAborted();
+      p.checkpoint.artifact=candidate;
+      await productionEvent(j,'playbook_revision_recheck',{baseArtifactHash:base.sha256,artifactHash:candidate.sha256});
+    }
+  }
   const changed = Object.keys(next).filter(key=>p.checkpoint.dependencies && p.checkpoint.dependencies[key]!==next[key]);
   p.checkpoint.dependencies = next;
   const reopened = await reopenFailedOpeningPassage(j,branch,changed.includes('validatorVersion'));
@@ -2363,7 +2726,7 @@ function productionLineage(j) {
   return jobs;
 }
 
-const authorAttempts = job => job.attempts.filter(attempt=>!['revalidate','local_basis'].includes(attempt.kind)).length;
+const authorAttempts = job => job.attempts.filter(consumesAuthorAttempt).length;
 
 async function reopenFailedOpeningPassage(j,branch,validatorChanged) {
   const p=j.production, {artifact,pendingRepair}=p.checkpoint;
@@ -2436,6 +2799,7 @@ async function keepFailedPromiseRepair(j, validatorChanged) {
 
 function canAuthor(j) {
   const p = j.production;
+  if(issuedProviderCalls(j)>=providerCallLimit(j)) return false;
   if (p.checkpoint.openingPassageRecovery) return false;
   if (['chapter_end_unbound','basis_unbound'].includes(p.checkpoint.pendingRepair?.kind)) return false;
   const perUnit = p.attemptPolicy?.perUnit ?? j.request.attemptAllowance ?? 2;
@@ -2445,7 +2809,7 @@ function canAuthor(j) {
   if (jobs.reduce((sum,job)=>sum+authorAttempts(job),0)>=total+Number(!!promiseRetryUnitId) ||
       jobs.filter(job=>job.production.unitId===p.unitId).reduce((sum,job)=>sum+authorAttempts(job),0)>=perUnit+Number(promiseRetryUnitId===p.unitId)) return false;
   if (p.checkpoint.pendingRepair?.kind!=='design_replan') return true;
-  const replans = jobs.flatMap(job=>job.attempts).filter(attempt=>attempt.kind==='design_replan').length;
+  const replans = jobs.flatMap(job=>job.attempts).filter(attempt=>attempt.kind==='design_replan' && consumesAuthorAttempt(attempt)).length;
   return !p.checkpoint.pendingRepair.rejected && replans<(p.attemptPolicy?.designReplans ?? 1)+Number(!!promiseRetryUnitId);
 }
 
@@ -2489,6 +2853,12 @@ function spareRepairAllowance(j) {
         (attempt.artifact?.parentArtifactHash ?? attempt.patch?.parentArtifactHash)===artifact.sha256)) return 'player_retry';
 }
 
+function reviewerCorrection(j) {
+  const {pendingRepair:pending,recoveredOutput}=j.production.checkpoint;
+  return pending?.kind==='patch' && pending.inline && pending.reviewAttemptId && !recoveredOutput &&
+    !pending.mergedArtifact && issuedProviderCalls(j)<providerCallLimit(j);
+}
+
 async function produce(j, ctl, dir) {
   const branch = observationsFor(j.request.target), p = j.production, signal = ctl.signal;
   const shape = await prepareRun(j,branch,signal);
@@ -2501,15 +2871,24 @@ async function produce(j, ctl, dir) {
   for (;;) {
     const exitRevision = useSaved && savedExitRevision(j);
     const revalidate = useSaved && (p.checkpoint.recoveredOutput || savedDraft(p.checkpoint) || exitRevision);
-    const local = localBasisRepair(p.checkpoint.pendingRepair);
+    const pending=p.checkpoint.pendingRepair,grant=p.checkpoint.finalCopyReview;
+    const reading=p.checkpoint.interruptedReview;
+    delete p.checkpoint.interruptedReview;
+    const reread=reading && revalidate && revalidate.sha256===reading.hash &&
+      j.attempts.at(-1)?.token===reading.token && unfinishedReading(j)?.hash===reading.hash;
+    const confirmed=!!grant && useSaved && !revalidate && pending?.kind==='patch' && pending.inline && !pending.mergedArtifact &&
+      pending.reviewAttemptId===grant.token && pending.baseDraftHash===grant.hash && issuedProviderCalls(j)===providerCallLimit(j);
+    delete p.checkpoint.finalCopyReview;
+    const copy = !revalidate && (confirmed || reviewerCorrection(j));
+    const local = copy || localBasisRepair(p.checkpoint.pendingRepair);
     const write = !revalidate && !local && canAuthor(j);
-    const repairAllowance = !revalidate && !local && !write && spareRepairAllowance(j);
+    const repairAllowance = reread?'interrupted_review':confirmed?'review_copy_retry':!revalidate && !local && !write && spareRepairAllowance(j);
     if (!revalidate && !local && !write && !repairAllowance) throw Error('这份草稿已用完本次允许的作者尝试。');
     signal.throwIfAborted();
     const prior = j.attempts.at(-1);
     const measurement = {number:j.attempts.length+1,token:randomUUID(),parentAttemptId:prior?.token ?? jobsById.get(j.previousJobId)?.attempts.at(-1)?.token,
-      authorRuntimeRevision:activeRuntimeRevision,
-      kind:revalidate?'revalidate':local?'local_basis':p.checkpoint.pendingRepair?.kind==='design_replan'?'design_replan':
+      authorRuntimeRevision:activeRuntimeRevision,...(reread && {reviewDraftHash:reading.hash}),
+      kind:revalidate?'revalidate':copy?'local_copy':local?'local_basis':p.checkpoint.pendingRepair?.kind==='design_replan'?'design_replan':
         p.checkpoint.pendingRepair?'repair':'author',...(repairAllowance && {repairAllowance})};
     j.attempt = measurement.number;
     j.attemptToken = measurement.token;
@@ -2519,7 +2898,7 @@ async function produce(j, ctl, dir) {
     };
     j.attempts.push(measurement);
     j.stage = 'running';
-    let built, draft;
+    let built, draft, alternatives;
     try {
       draft = await acquireDraft(j,dir,measurement,signal,valid,shape,useSaved,exitRevision);
       if (!valid()) throw Error('作者结果属于已结束的一次尝试。');
@@ -2531,6 +2910,12 @@ async function produce(j, ctl, dir) {
         branch.waitForCurrent(signal));
       ensureCurrent(j,branch);
       built = await validatePlayable(j,dir,draft,measurement,signal,valid,branch);
+      if(j.request.upcoming && registeredCoast(j.request)) {
+        alternatives=await timedJourneyStage(j,'check_alternatives',{contentHash:path.basename(built)},signal,()=>
+          verifyAlternates(j.request,draft,path.join(dir,'attempt-'+measurement.token,'checks'),
+            'river/event-'+j.id.replaceAll('-',''),signal),choices=>({options:Object.keys(choices??{}).length}));
+        ensureCurrent(j,branch);
+      }
     } catch (error) {
       signal.throwIfAborted();
       if (j.stage==='superseded') throw error;
@@ -2542,6 +2927,13 @@ async function produce(j, ctl, dir) {
         await productionEvent(j,'provider_connection_lost');
         return;
       }
+      const preflight=preflightFailure(measurement,error);
+      if(preflight==='author_quota') measurement.preflight=preflight;
+      else if (preflight) {
+        measurement.preflight=preflight;
+        await validationRecord(j,measurement,[diagnostic(error,preflight)]);
+        throw error;
+      }
       for (const [flag,stage] of [['capabilityGap','capability_gap'],['assetGap','asset_gap'],['budgetExhausted','budget_exhausted']]) {
         if (error[flag]) {
           j.stage = p.status = stage;
@@ -2549,6 +2941,11 @@ async function produce(j, ctl, dir) {
           await validationRecord(j,measurement,[diagnostic(error,stage)]);
           throw error;
         }
+      }
+      const transport=(j.stage==='running' || measurement.storyReview?.started && !measurement.storyReview.ended) && authorTransportIssue(error);
+      if(transport) {
+        await validationRecord(j,measurement,[diagnostic(error,transport)]);
+        throw error;
       }
       if (!error.draftDiagnosed) {
         const saved = p.checkpoint.artifact, pending = p.checkpoint.pendingRepair;
@@ -2570,7 +2967,8 @@ async function produce(j, ctl, dir) {
           ...(pending?.kind==='design_replan' && {designReplanRejected:true,checkedArtifactHash:revised?.sha256})});
       }
       if (measurement.kind==='local_basis' && localBasisRepair(p.checkpoint.pendingRepair)) p.checkpoint.pendingRepair.kind = 'basis_unbound';
-      if (!localBasisRepair(p.checkpoint.pendingRepair) && !canAuthor(j) && !spareRepairAllowance(j)) throw error;
+      if (copy && !measurement.storyReview && p.checkpoint.pendingRepair) delete p.checkpoint.pendingRepair.inline;
+      if (!reviewerCorrection(j) && !localBasisRepair(p.checkpoint.pendingRepair) && !canAuthor(j) && !spareRepairAllowance(j)) throw error;
       delete j.candidate;
       useSaved = false;
       p.status = 'repairing';
@@ -2585,7 +2983,7 @@ async function produce(j, ctl, dir) {
       signal.throwIfAborted();
       ensureCurrent(j,branch);
       j.times.prepared ??= clock.now();
-      j.prepared={artifact,contentHash:path.basename(built),waitingSince:clock.now(),attemptId:measurement.token};
+      j.prepared={artifact,...(alternatives && {alternatives}),contentHash:path.basename(built),waitingSince:clock.now(),attemptId:measurement.token};
       j.stage=p.status='prepared';
       stopProduction(p.budget);
       updateDeadline(j);
@@ -2663,8 +3061,9 @@ async function promoteUpcoming(j,branch,context) {
   };
   let phase='validation';
   const check=()=>{
-    const current=selectedUpcoming(branch);
-    if(j.stage!=='binding' || controlInvalidates(j) || !sameUpcoming(j.request.upcoming,current?.plan) ||
+    const current=liveOrder(branch);
+    if(j.stage!=='binding' || j.production.stop || controlInvalidates(j) || process.env.RIVERSIDE_AUTONOMY==='off' ||
+      !sameUpcoming(j.request.upcoming,current?.plan) ||
       current.binding?.eventId!==binding.eventId || branch.latest!==snapshot || !branch.fresh())
       throw Object.assign(Error('下一站或世界记录已经更新，等待新的接入检查。'),{code:'binding_snapshot_advanced'});
     if(productionLeft(p.budget)<=0) throw Object.assign(Error('这次制作已经用完可用时间。'),{code:'binding_budget_exhausted'});
@@ -2677,10 +3076,12 @@ async function promoteUpcoming(j,branch,context) {
     check();
     const request=upcomingBindingRequest(j,branch,context);
     if(!request) throw Error('原来的出发地点在当前世界不可用。');
-    const draft=JSON.parse(await loadArtifact(j,artifact));
-    const candidateDir=path.join(dir,'binding-'+j.attempt);
+    const {draft,variant}=bindCoast(j.request,request,JSON.parse(await loadArtifact(j,artifact)),j.prepared.alternatives);
+    const suffix=p.lastBindingAttempt===j.attempt?'-'+randomUUID():'';
+    p.lastBindingAttempt=j.attempt;
+    const candidateDir=path.join(dir,'binding-'+j.attempt+suffix);
     const write=draft._mechanic?writeMechanic:writeEpisode;
-    const info={preparedArtifactHash:artifact.sha256,factsRevision:snapshot.snapshotStateRevision};
+    const info={preparedArtifactHash:artifact.sha256,factsRevision:snapshot.snapshotStateRevision,...(variant && {variant})};
     const play=await timedJourneyStage(j,'write_episode',{...info,promotion:true},signal,()=>
       write(candidateDir,draft,request,'river/event-'+j.id.replaceAll('-','')));
     check();
@@ -2691,13 +3092,18 @@ async function promoteUpcoming(j,branch,context) {
       value=>({readPredicates:value.readPredicates}));
     const built=await timedJourneyStage(j,'pack_candidate',{...info,promotion:true},signal,()=>packCandidate(candidateDir,j.request.target,snapshot.buildId));
     check();
-    j.binding={request,candidate,play,buildId:snapshot.buildId,hash:path.basename(built),name:draft.name,arrival:draft.arrival};
+    const coastUse=adoptedComponent(j.request,request,draft);
+    j.binding={request,candidate,play,buildId:snapshot.buildId,hash:path.basename(built),name:draft.name,arrival:draft.arrival,
+      ...(coastUse && {coastUse})};
     phase='publication';
-    await productionEvent(j,'upcoming_binding_checked',{...info,contentHash:j.binding.hash,upcomingIntentBinding:rebound?.mapping});
+    await productionEvent(j,'upcoming_binding_checked',{...info,coastUse,contentHash:j.binding.hash,upcomingIntentBinding:rebound?.mapping});
     await timedJourneyStage(j,'final_publish',{...info,promotion:true,contentHash:j.binding.hash},signal,timing=>
       publishBuilt(built,()=>branch.tail,{
-        check:()=>{
-          if(j.binding?.hash!==path.basename(built)) throw Error('等待接入的内容已经改变。');
+        serialize:work=>branch.enqueue(work),
+        check:offer=>{
+          if(j.binding?.hash!==path.basename(built) || j.binding.hash!==offer.contentHash ||
+            key(offer.target)!==key(branch.target) || j.binding.buildId!==branch.latest?.buildId)
+            throw Error('等待接入的内容已经改变。');
           check();
           timing.point('ensure_current',{factsRevision:snapshot.snapshotStateRevision});
         },
@@ -2712,10 +3118,27 @@ async function promoteUpcoming(j,branch,context) {
     finish();
     delete j.binding;
     if(j.stage==='cancelled') return;
-    if(error.code==='binding_snapshot_advanced' || phase==='publication' && error.code!=='binding_budget_exhausted') {
+    if(error.code==='binding_budget_exhausted'){
+      j.stage=p.status='timed_out';
+      j.times.timedOut=clock.now();
+      await productionEvent(j,'binding_budget_exhausted',{preparedArtifactHash:artifact.sha256});
+      return;
+    }
+    if(error.code==='binding_snapshot_advanced') {
       j.stage=p.status='prepared';
       j.prepared.waitingSince=clock.now();
       await productionEvent(j,'upcoming_binding_deferred',{reason:safeFailure(error)});
+      return;
+    }
+    if(phase==='publication'){
+      // A disk or offer registration error is neither a content conflict nor
+      // a fresh fact. Keep the sealed draft for an explicit, local-only retry.
+      j.stage=p.status='failed';
+      j.error='下一站已写好，但本机没能保存通路。检查文件夹可写、空间足够后，再点继续。';
+      j.failureDetail=safeFailure(error);
+      j.prepared.waitingSince=clock.now();
+      delete j.attemptToken;
+      await productionEvent(j,'binding_publish_failed',{code:error.code??null,preparedArtifactHash:artifact.sha256});
       return;
     }
     j.stage=p.status='stale';
@@ -2734,6 +3157,18 @@ async function promoteUpcoming(j,branch,context) {
   }
   await productionEvent(j,'staged',{contentHash:j.hash,bindingEventId:binding.eventId,parentResultEventId:result.eventId});
   delete j.attemptToken;
+}
+
+// The state file drives recovery. Re-save a terminal state if the first
+// snapshot or journal write failed. Use a fresh sequence in case the first
+// event was already appended before its checkpoint failed.
+async function persistSettled(j) {
+  try {
+    if(j.stage==='prepared') await persist(j);
+    else await productionEvent(j,j.stage);
+  } catch (error) {
+    await productionEvent(j,'settled_retry',{stage:j.stage,errorCode:error.code ?? null}).catch(reportReconcileError);
+  }
 }
 
 async function drain() {
@@ -2763,7 +3198,7 @@ async function drain() {
             const knownFinished = run && run.attemptId===j.attemptToken && run.phase===p.stop.phase &&
               (run.submissionState==='not_submitted' || !!run.handledAt || run.status==='stopped');
             if (j.source!=='mock' && p.stop.authorWorkPending && !knownFinished)
-              receipt = await authors.finishInterrupt(j.request.target,j.request.authorConfig) ?? {state:'unknown'};
+              receipt = await authors.finishInterrupt(j.request.target,j.request.authorConfig,ctl.signal) ?? {state:'unknown'};
             await finishStop(j,receipt);
             if (j.source!=='mock') await authorUsage(j.request.target).settleInterrupted(j.id).catch(()=>{});
             stopped?.resolve();
@@ -2774,12 +3209,13 @@ async function drain() {
         } else if (j.stage !== 'published' && j.stage!=='prepared' && p.stop?.state!=='unknown') {
           stopProduction(p.budget);
           clearProductionTimers(j);
-          await productionEvent(j,j.stage).catch(()=>{});
+          await persistSettled(j);
         }
         delete j.attemptToken;
-        if(j.stage==='prepared') await persist(j).catch(()=>{});
+        if(j.stage==='prepared') await persistSettled(j);
         idleSince = clock.now();
         controllers.delete(j.id);
+        if(j.stage==='prepared')wakeLocal(observationsFor(j.request.target));
         if (p.stop?.state==='unknown' && pendingRemote(j) && p.checkpoint.remoteRun.providerTurnId)
           void reconcileRemote(j).catch(reportReconcileError);
       }
@@ -2861,6 +3297,7 @@ export async function reconcileJourney(raw) {
 export async function resumeJourney(raw) {
   const control = resumeDraftSchema.parse(raw), j = draftControlJob(control);
   if (!j || !canResume(j)) return summary(j);
+  if(!j.prepared && !control.useCurrentAuthor && !control.authorPreference && changedConnection(j)) return summary(j);
   const p = j.production;
   const branch = observationsFor(j.request.target);
   if (j.request.planningFacts && !branch?.latest) throw Error('世界记录正在同步，请稍后继续制作。');
@@ -2878,6 +3315,21 @@ export async function resumeJourney(raw) {
     ? authorSettings({...j.request,authorPreference:preference}) : undefined;
   if (control.extensionMs) extendProduction(p.budget,control.extensionMs);
   if (productionLeft(p.budget)<=0) throw Error('制作时间已经用完。需要追加预算才能继续。');
+  if(j.prepared && j.request.upcoming) {
+    delete j.times.timedOut;
+    delete p.stop;
+    j.stage=p.status='prepared';
+    delete j.error;delete j.failureDetail;
+    j.prepared.waitingSince=clock.now();
+    await productionEvent(j,'resumed',{localBinding:true});
+    schedulePlans();
+    return summary(j);
+  }
+  if(finalCopyReview(j)) {
+    const pending=p.checkpoint.pendingRepair;
+    p.checkpoint.finalCopyReview={token:pending.reviewAttemptId,hash:pending.baseDraftHash};
+  }
+  if(canRetryReading(j)) p.checkpoint.interruptedReview=unfinishedReading(j);
   if (control.authorPreference) j.request.authorPreference = preference;
   if (selected && selected.fingerprint !== savedConfig?.fingerprint) {
     j.request.authorConfig = selected;

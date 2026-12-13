@@ -1,6 +1,6 @@
 {
   "name": "riverside-journal",
-  "version": "0.9.7",
+  "version": "0.12.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -46,7 +46,22 @@
     "bench:scenes": "node --import tsx scripts/benchmark-scenes.mjs",
     "pack": "tsx scripts/content-cli.mjs pack",
     "publish-pack": "tsx scripts/content-cli.mjs publish",
-    "deliver-market": "tsx scripts/content-cli.mjs market"
+    "deliver-market": "tsx scripts/content-cli.mjs market",
+    "test:coast": "node --import tsx --test --test-concurrency=2 tests/coast.test.mjs tests/coast-review.test.mjs tests/postcards.test.mjs tests/binding-races.test.mjs tests/binding-restart.test.mjs tests/continuity-report.test.mjs tests/author-dispatch.test.mjs tests/interface-ink.test.mjs tests/local-binding.test.mjs tests/handwork.test.mjs tests/scene-kits.test.mjs",
+    "test:coast:browser": "node --import tsx tests/coast-browser.mjs --story --redirect --cards",
+    "test:capacity": "node --import tsx tests/continuity-capacity.mjs",
+    "test:reading": "node --import tsx tests/reading-v12-browser.mjs",
+    "journey:report": "node scripts/continuity-report.mjs",
+    "test:upgrade": "node --import tsx tests/upgrade-tour.mjs",
+    "test:bridge": "node --import tsx tests/opening-navigation-browser.mjs --bridge",
+    "test:sky": "node tests/journey-browser.mjs --scene-kit-check --sky",
+    "test:pixels": "node scripts/pixel-check.mjs",
+    "test:playbooks": "node tests/journey-browser.mjs --scene-kit-check --playbooks",
+    "test:landscapes": "node tests/journey-browser.mjs --scene-kit-check --landscapes",
+    "test:handwork": "node tests/journey-browser.mjs --scene-kit-check --handwork",
+    "test:ecology": "node tests/journey-browser.mjs --world-events --ecology",
+    "test:vale": "node tests/journey-browser.mjs --scene-kit-check --vale",
+    "test:vale-counter": "node tests/journey-browser.mjs --scene-kit-check --vale --counter"
   },
   "dependencies": {
     "@jitl/quickjs-singlefile-cjs-release-sync": "0.32.0",

@@ -23,6 +23,33 @@ jobs:
       - run: node scripts/art-catalog.mjs --check
       - run: npm run build
       - run: npm test
+      - run: node scripts/build-invitation.mjs --check
+      - run: node tests/invitation-browser.mjs
+      - run: node --import tsx tests/combat-input-browser.mjs output/input --inputs-only
+      - run: npm run test:e2e
+      - run: npm run test:pixels
+      - run: npm run test:sky
+      - run: npm run test:playbooks
+      - run: npm run test:playbooks -- --fox
+      - run: npm run test:landscapes
+      - run: npm run test:handwork
+      - run: npm run test:ecology
+      - run: npm run test:vale
+      - run: npm run test:vale-counter
+      - run: node tests/journey-browser.mjs --scene-kit-check
+      - run: node tests/journey-browser.mjs --scene-kit-check --afterimage
+      - run: node tests/journey-browser.mjs --scene-kit-check --theatre
+      - run: node tests/journey-browser.mjs --speech
+      - run: node tests/journey-browser.mjs --sketch
+      - run: node tests/journey-browser.mjs --panorama
+      - run: npm run test:bridge
+      - run: npm run test:reading
+      - run: npm run test:coast:browser
+      - run: node tests/atlas-browser.mjs
+      - run: node --import tsx tests/warden-browser.mjs output/pace --pace
+      - run: node --import tsx tests/warden-browser.mjs output/camera-edge --camera-edge
+      - run: node tests/journey-browser.mjs --site-audio-check
+      - run: node tests/journey-browser.mjs --station-inquiry-check
       - name: Build and play the player download
         shell: pwsh
         run: |
@@ -44,6 +71,8 @@ jobs:
           node tests/host-release.mjs $game
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node tests/player-release.mjs $game --full output/installed-journey
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/host-release.mjs $game --playbook output/three-stops
       - name: Keep the installed journey evidence on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -51,6 +80,8 @@ jobs:
           name: installed-journey
           path: |
             output/installed-journey/
+            output/three-stops/*.json
+            output/three-stops/*.png
             !output/installed-journey/**/runtime/**
             !output/installed-journey/**/profile/**
           if-no-files-found: ignore

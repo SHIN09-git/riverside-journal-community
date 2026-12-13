@@ -12,9 +12,11 @@ import { checkEpisode, episodeShapeFor, worldContext } from '../src/contracts/ep
 import { describe, manifestSchema, checkPayload } from '../src/contracts/content.ts';
 import { describeEpisode, writeEpisode } from '../src/server/episode-author.mjs';
 import { river,riverPorts } from '../content/seed/water-day.ts';
-import { geometry,RegionCatalog,same } from '../content/seed/regions.ts';
-import { serviceOpen } from '../src/world/patches.ts';
+import { distance,geometry,RegionCatalog,same } from '../content/seed/regions.ts';
+import { evidenceNotes, serviceOpen } from '../src/world/patches.ts';
 import {localEncounters} from '../src/world/encounters.ts';
+import {combatWarning} from '../src/client/combat-warning.ts';
+import {soundLocation} from '../src/client/opening-soundscape.ts';
 import {openingTopic,topicsAt} from '../src/world/topics.ts';
 import {deriveQuestMarkers,describeGoal,goals,resolveActiveGoal} from '../src/world/goals.ts';
 import {answerFor,questionsFor} from '../src/world/news.ts';
@@ -109,6 +111,7 @@ test('生成的委托只在准备好当面交付时标记接收人，读档后�
   const ready=describeGoal(resumed.state,resumed.catalog,goal);
   assert.equal(ready.nextAction.targetId,actor);
   assert.ok(ready.nextAction.nextExit);
+  assert.match(ready.action,/桑婆婆身旁的通道.*阿成/);
   assert.match(ready.nextAction.requirementText,/把药草交给阿成/);
   assert.equal(resumed.decide(id,'return',0).ok,false);
   approach(resumed,river.elder);
@@ -699,6 +702,10 @@ test('T17 磨坊的口信有具名证人。看过与采纳分开，重开只在�
   assert.equal(topics(store,river.grower).some(t=>t.condition==='witness'),false);
   const witness=openingTopic(topics(store,river.merchant));
   assert.equal(witness.condition,'witness');assert.equal(witness.sourceEventIds.length,1);
+  const recalled=answerFor(store.state,store.catalog,witness.sourceEventIds[0],river.merchant);
+  assert.equal(recalled.reply,witness.text);
+  assert.equal(recalled.witnessEventId,witness.sourceEventIds[0]);
+  assert.equal(answerFor(store.state,store.catalog,witness.sourceEventIds[0],river.grower),undefined);
   store.hearTopic(river.merchant,witness.topicId);
   assert.equal(store.state.readTopics[witness.topicId],undefined,'不在场时不能记为听过');
   approach(store,river.merchant);store.hearTopic(river.merchant,witness.topicId);
@@ -773,9 +780,91 @@ test('玩家踏上自己铺出的那块地形才会触发后续，作者无需�
   approach(store,pack.descriptor.manifest.packageId + '/wheel');
   assert.ok(store.decide(id,'water',0).ok);
   assert.equal(experiences(store.state,store.catalog)[0].node.id,'cross');
+  const goal=goals(store.state,store.catalog).find(g=>g.id===id);
+  const view=describeGoal(store.state,store.catalog,goal);
+  assert.match(view.action,/走到.*木板上/);
+  assert.equal(view.nextAction.targetArea.tile,'b');
   Object.assign(store.state.player,{x:10,y:7});
   assert.ok(store.step('left'));
   assert.deepEqual(store.state.decisions[id],[0,0]);
+});
+test('回到送行人身旁，旅人可以讲自己这趟亲历的收尾，不能借旁支或别人的见闻',async()=>{
+  const {store,pack}=await fixture({origin:'town',choice:'custom'},'quest','看桥',d=>{
+    const c=d.episode.moments[0].choices[0];
+    d.episode.moments.unshift({id:'sail',at:river.elder,on:'choice',text:'船就在这儿。',choices:[
+      {...c,label:'搭船',outcome:'放下跳板。',land:null,witness:null,next:'water'}]});
+  });
+  const id=pack.region.id;
+  approach(store,river.elder);
+  assert.ok(store.decide(id,'sail',0).ok);
+  const first=questionsFor(store.state,store.catalog,river.elder)[0].subjectEventId;
+  assert.equal(answerFor(store.state,store.catalog,first,river.elder).account,undefined);
+  assert.ok(store.takePassage(id).ok);
+  approach(store,pack.descriptor.manifest.packageId+'/wheel');
+  assert.ok(store.decide(id,'water',1).ok);
+  const s=structuredClone(store.state),journey={rootEventId:'test:3',intentEventId:'test:4',depth:1};
+  const actual=Object.values(s.experienceLedger).find(x=>x.nodeId==='water' && x.state==='resolved').summary;
+  const catalog=new RegionCatalog({...store.catalog.all,[id]:{...store.catalog.get(id),journey}},store.catalog.connections);
+  s.chapters=[{...journey,kind:'chapter',anchorId:river.elder,result:{state:'completed',eventId:'test:8',text:actual}}];
+  assert.match(questionsFor(s,catalog,river.elder)[0].label,/想听听我/);
+  const back=answerFor(s,catalog,first,river.elder);
+  assert.equal(back.account,actual);
+  assert.doesNotMatch(back.reply,/放下跳板/);
+  assert.equal(answerFor(s,catalog,first,river.merchant),undefined);
+  s.chapters[0].result.text='另一条路';
+  assert.equal(answerFor(s,catalog,first,river.elder).account,undefined);
+});
+
+test('先铺桥再敲门可以通关和读档，没有桥的分支不能借用另一条路',async()=>{
+  function channel({shortcut=false,walk=true}={}){
+    return draft=>{
+      const e=draft.episode,[switches,cross]=e.moments;
+      e.site.patches=[{x:8,y:0,w:2,h:e.site.height,tile:'w'}];
+      e.site.props=[];
+      cross.tile='changed-land';
+      cross.choices[0].next='knock';
+      e.moments.push({id:'knock',at:'grower',on:'choice',text:'门后有一盏灯。',
+        choices:[{...cross.choices[0],label:'敲门',outcome:'秋禾开了门。',witness:null,next:null}]});
+      if(!walk){switches.choices[0].next='knock';e.moments.splice(1,1);}
+      if(shortcut)Object.assign(switches.choices[1],{next:'knock',land:null});
+    };
+  }
+  const make=edit=>fixture({origin:'town',choice:'custom'},'quest','修桥',edit);
+  for(const walk of [true,false]){
+    const {pack,store,copy}=await make(channel({walk}));
+    const id=pack.region.id,prefix=pack.descriptor.manifest.packageId;
+    approach(store,'seed/town/elder');
+    assert.ok(store.takePassage(id).ok);
+    const path=(s,name)=>s.catalog.route(id,s.state.player,p=>distance(p,s.catalog.locate(prefix+'/'+name).place)===1);
+    assert.equal(path(store,'grower'),null);
+    for(const step of path(store,'wheel'))assert.ok(store.step(face(store.state.player,step)));
+    assert.ok(store.decide(id,'water',0).ok);
+    const loaded=await copy(store.state);
+    for(const step of path(loaded,'grower'))assert.ok(loaded.step(face(loaded.state.player,step)));
+    assert.equal(experiences(loaded.state,loaded.catalog)[0].node.id,'knock');
+    assert.ok(loaded.decide(id,'knock',0).ok);
+    walkExit(loaded,'town');
+    await assert.rejects(make(channel({shortcut:true,walk})),/走不到.*秋禾/);
+  }
+  await assert.rejects(make(d=>{
+    channel()(d);
+    d.episode.site.people.find(p=>p.id==='wheel').x=6;
+  }),/走不到.*绞盘/);
+});
+
+test('最后一次铺路可以通向可选地点，互斥的两段半桥不能当成一座桥',async()=>{
+  const make=half=>fixture({origin:'town',choice:'custom'},'quest','修桥',draft=>{
+    const e=draft.episode;
+    e.site.patches=[{x:8,y:0,w:2,h:e.site.height,tile:'w'}];
+    e.site.props=[];
+    e.moments=e.moments.slice(0,1);
+    for(const [i,c] of e.moments[0].choices.entries()){
+      c.next=null;
+      c.land={x:8+i,y:7,w:i===0&&!half?2:1,h:1,tile:'b'};
+    }
+  });
+  await make(false);
+  await assert.rejects(make(true),/走不到.*秋禾/);
 });
 test('可以托婆婆在旧林地办事，指定采药的事件不会在收麦时发生', async () => {
   const {store,pack} = await fixture({origin:'town',choice:'custom'},'quest','想在老林子采到药时看看药根',draft => {
@@ -872,6 +961,187 @@ test('新增地点的预告格可躲，击退和拾取分别结算。两次选�
   assert.equal(view.areas.find(r=>r.id===region).actions.includes('evade'),false);
   assert.ok(view.areas.find(r=>r.id===region).actions.includes('victory'));
   assert.deepEqual(view.encounters.find(e=>e.id===id),{id,region,name:'苇壳蟹',behavior:'mark',hp:0,dodges:1,lootAvailable:false});
+});
+for(const kind of ['victory','harvest']) test('先做事后问人：同站有多个目标时最后一份'+kind+'实绩能被认出，早做一半不算',async()=>{
+  const combat=kind==='victory';
+  const {store:s,pack,copy}=await fixture({origin:'town',choice:'custom'},'quest','看看草岸上有什么活要做',d=>{
+    const action=(outcome,next)=>({label:outcome,outcome,next,gain:null,pay:null,land:null,witness:null,visitor:null,open:false});
+    d.episode={anchor:river.elder,site:{width:16,height:12,ground:'g',open:true,passage:'去草岸',patches:[],props:[],
+      people:[{id:'sign',role:'sign',name:'木牌',text:'留意岸边。',x:7,y:4},...(combat?[]:
+        ['a','b'].map((id,i)=>({id:'mint-'+id,role:'herb',name:'薄荷'+(i?'丛':'草'),text:'一片新叶。',x:4,y:3+i*4})))],
+      encounters:combat?['a','b'].map((id,i)=>({id:'crab-'+id,name:i?'白泥蟹':'青泥蟹',behavior:'mark',loot:'grain',x:3,y:3+i*4})):[]},
+      moments:[{id:'intro',on:'choice',at:'sign',text:'木牌上写着一行字。',choices:[action('看看岸边。','action')]},
+        {id:'action',on:kind,at:'site',...(combat?{}:{item:'herb'}),text:'检查河岸。',choices:[{...action('留下记录。',null),gain:{item:'gold',amount:1}}]}]};
+  });
+  const prefix=pack.descriptor.manifest.packageId+'/',site=pack.region.id;
+  assert.ok(s.takePassage(site).ok);
+  for(const [i,key] of ['a','b'].entries()){
+    if(combat){
+      Object.assign(s.state.player,{x:4,y:3+4*i});
+      for(let n=0;n<2;n++)assert.ok(s.attack(prefix+'crab-'+key).ok);
+    } else {approach(s,prefix+'mint-'+key);assert.ok(s.interact(prefix+'mint-'+key).ok);}
+    assert.equal(!!s.state.pendingWork?.[site]?.['moment/action'],i===1);
+  }
+  const gold=s.state.player.gold,b=await copy(s.state);
+  approach(b,prefix+'sign');assert.ok(b.decide(site,'intro',0).ok);
+  assert.deepEqual(b.state.decisions[site],[0,0]);
+  assert.equal(b.state.player.gold,gold+1);
+  assert.equal(b.state.pendingWork?.[site],undefined);
+  assert.equal((await copy(b.state)).state.player.gold,gold+1);
+});
+test('先清场后观察仍要本人躲开足迹，半拍读档不重生、不再掉落',async()=>{
+  const {store:s,pack,copy}=await fixture({origin:'town',choice:'custom'},'quest','试着看清旧河滩上的足迹',d=>{
+    const response=(outcome,next)=>({label:outcome,outcome,next,gain:null,pay:null,land:null,witness:null,visitor:null,open:false});
+    d.episode={anchor:river.elder,site:{width:16,height:12,ground:'g',open:true,passage:'去河滩',patches:[],people:[],props:[],
+      encounters:[{id:'reed-shell',name:'苇壳蟹',behavior:'mark',loot:'grain',x:3,y:3}]},moments:[
+      {id:'clear',on:'victory',at:'site',text:'赶跑苇壳蟹。',choices:[response('脚下还有一摊泥。','dodge')]},
+      {id:'dodge',on:'evade',at:'site',text:'躲开溅起的泥。',choices:[response('泥下露出了清楚的爪印。',null)]}]};
+  });
+  const id=pack.descriptor.manifest.packageId+'/reed-shell',site=pack.region.id;
+  const foe=w=>w.state.encounters.members[id];
+  assert.ok(s.takePassage(site).ok);
+  Object.assign(s.state.player,{x:4,y:3});
+  assert.ok(s.attack(id).ok);assert.ok(s.attack(id).ok);
+  assert.equal(foe(s).hp,0);
+  assert.ok(s.takeDrop(id).ok);
+  const grain=s.state.player.bag.grain;
+  s.enemyTurn();s.enemyTurn();
+  assert.equal(s.state.player.hp,6);
+  assert.equal(s.state.decisions[site].length,1);
+  s.enemyTurn();
+  assert.deepEqual(foe(s).aim,{x:4,y:3},'人已离开时，残留的攻击痕迹也能实际躲开');
+  assert.match(combatWarning(s.state,'空格'),/余影/);
+  const again=await copy(s.state);
+  assert.deepEqual(foe(again),foe(s));
+  assert.ok(again.step('down'));again.enemyTurn();
+  assert.equal(again.state.decisions[site].length,2);
+  assert.equal(foe(again).dodges,1);assert.equal(foe(again).hp,0);
+  assert.equal(foe(again).observation,undefined);assert.equal(foe(again).aim,null);
+  assert.equal(again.takeDrop(id).ok,false);
+  for(let i=0;i<5;i++)again.enemyTurn();
+  assert.equal(again.state.player.bag.grain,grain);
+  assert.deepEqual(foe(await copy(again.state)),foe(again));
+});
+test('不伤它的流式任务在接下时才开始，躲过后不再追击，结伴重逢可以回访',async()=>{
+  const {store:s,pack,copy}=await fixture({origin:'town',choice:'custom'},'quest','想帮卷角兽找回熟人',d=>{
+    const act=(label,next,visitor=null)=>({label,outcome:label,next,visitor,pay:null,gain:null,land:null,witness:null,open:false});
+    d.episode={anchor:river.elder,site:{width:16,height:12,ground:'g',open:true,passage:'去赤松林',patches:[],props:[],
+      people:[{id:'sign',role:'sign',name:'旧邮牌',text:'下面有蹄印。',x:8,y:5}],
+      encounters:[{id:'curl',name:'卷角兽',behavior:'charge',loot:'grain',x:3,y:3}]},moments:[
+      {id:'go',on:'choice',at:'sign',text:'听听动静。',choices:[act('看清去路。','move')]},
+      {id:'move',on:'evade',at:'site',text:'站到一旁。',choices:[act('它回头望着邮牌。','meet')]},
+      {id:'meet',on:'choice',at:'sign',text:'熟人就在附近。',choices:[act('请老邮差过来。',null,
+        {id:'lu',near:'sign',role:'resident',name:'芦婆婆',text:'原来你在这里。'})]}]};
+  });
+  const region=pack.region.id,base=pack.descriptor.manifest.packageId+'/',id=base+'curl';
+  const animal=w=>w.state.encounters.members[id],theme=w=>soundLocation(w.catalog.get(region),w.state).theme;
+  assert.ok(s.takePassage(region).ok);
+  Object.assign(s.state.player,{x:4,y:3});s.enemyTurn();
+  assert.equal(animal(s).observation,'waiting');assert.equal(animal(s).aim,null);
+  assert.equal(s.attack(id).ok,false);assert.notEqual(theme(s),'chase');
+  approach(s,base+'sign');assert.ok(s.decide(region,'go',0).ok);
+  Object.assign(s.state.player,{x:4,y:3});s.enemyTurn();
+  assert.equal(animal(s).observation,'evade');assert.equal(theme(s),'chase');
+  assert.match(combatWarning(s.state,'空格'),/躲/);
+  assert.ok(s.step('down'));s.enemyTurn();s.enemyTurn();
+  assert.equal(animal(s).observation,'friendly');assert.equal(animal(s).hp,4);
+  assert.equal(animal(s).guard,undefined);assert.equal(combatWarning(s.state,'空格'),'');
+  for(let i=0;i<10;i++) s.enemyTurn();
+  assert.equal(s.state.player.hp,6);assert.notEqual(theme(s),'chase');
+  approach(s,base+'sign');assert.ok(s.decide(region,'meet',0).ok);
+  const guest=s.catalog.locate(base+'lu').place;
+  assert.equal(distance(animal(s),guest),1);assert.ok(!same(guest,s.state.player));
+  const again=await copy(s.state);
+  assert.deepEqual(animal(again),animal(s));
+  assert.ok(!authorWorld(again.state,again.catalog).areas.find(r=>r.id===region).actions.includes('victory'));
+  const corrupt=structuredClone(s.state);
+  corrupt.encounters.members[id].observation='evade';
+  await assert.rejects(copy(corrupt),/观察记录/);
+});
+for(const behavior of ['charge','moth','fox']) test('流式遭遇 '+behavior+' 预警、两拍、读档、绕开和反击都按脚下格子结算',async()=>{
+  const {store,pack,copy}=await fixture({origin:'town',choice:'custom'},'quest','我想进山听回声',d=>{
+    const response=(outcome,next)=>({label:outcome,outcome,next,gain:null,pay:null,land:null,witness:null,visitor:null,open:false});
+    d.episode={anchor:river.elder,changes:[
+      {node:'dodge',option:0,kind:'evidence',key:'leaf',at:'local/tree',text:'有片叶子落在脚边，树下还有动静。'},
+      {node:'clear',option:0,kind:'evidence',key:'peace',at:'local/stone',text:'树下安静了。'}
+    ],site:{width:16,height:12,ground:'g',open:true,passage:'往雾里走',patches:[],people:[
+      {id:'tree',role:'sign',name:'枯树',text:'露出一截树根。',x:9,y:3},
+      {id:'stone',role:'sign',name:'旧路石',text:'长满了青苔。',x:10,y:5}],props:[],
+      encounters:[{id:'echo',name:behavior==='fox'?'灯尾狐':behavior==='charge'?'卷角兽':'晶翅蛾',behavior,loot:'grain',x:3,y:3}]},moments:[
+      {id:'dodge',on:'evade',at:'site',text:'听风。',choices:[response('叶子落了。','clear')]},
+      {id:'clear',on:'victory',at:'site',text:'留一条路。',choices:[response('山里恢复了平静。',null)]}]};
+  });
+  const region=pack.region.id,id=pack.descriptor.manifest.packageId+'/echo';
+  const tree=pack.descriptor.manifest.packageId+'/tree',stone=pack.descriptor.manifest.packageId+'/stone';
+  assert.ok(store.takePassage(region).ok);
+  const walk=(s,point)=>{
+    const path=s.catalog.route(region,s.state.player,q=>same(q,point),localEncounters(s.state).filter(e=>e.hp));
+    assert.ok(path);
+    for(const q of path) assert.ok(s.step(face(s.state.player,q)));
+  };
+  const enemy=s=>s.state.encounters.members[id];
+  walk(store,{x:5,y:3});store.enemyTurn();
+  const aiming=enemy(store).guard;
+  assert.equal(aiming.ticks,2);
+  const s=await copy(store.state);
+  assert.deepEqual(enemy(s).guard,aiming);
+  assert.deepEqual(evidenceNotes(s.state,tree),[]);
+  if(behavior==='charge') {
+    assert.deepEqual(aiming.tiles,[{x:4,y:3},{x:5,y:3},{x:6,y:3}]);
+    const corrupt=structuredClone(store.state);
+    corrupt.encounters.members[id].guard.tiles[1].y++;
+    await assert.rejects(copy(corrupt),/遭遇/);
+    store.enemyTurn();store.enemyTurn();
+    assert.equal(store.state.player.hp,4);assert.equal(enemy(store).x,4);
+    assert.deepEqual(evidenceNotes(store.state,tree),[]);
+    walk(s,{x:5,y:4});s.enemyTurn();s.enemyTurn();
+    assert.equal(enemy(s).x,6);assert.equal(enemy(s).dodges,1);
+    assert.deepEqual(evidenceNotes(s.state,tree),['有片叶子落在脚边，树下还有动静。']);
+    walk(s,{x:6,y:4});assert.ok(s.attack(id).ok);
+    assert.equal(s.attack(id).ok,false);
+    s.enemyTurn();walk(s,{x:5,y:4});s.enemyTurn();s.enemyTurn();
+    walk(s,{x:5,y:5});assert.ok(s.attack(id).ok);
+  } else if(behavior==='fox') {
+    // Staying still stacks the two prints. Stepping early paints both tiles;
+    // the first is still dangerous, even after saving on the second beat.
+    const first={x:5,y:3},second={x:5,y:4};
+    assert.equal(aiming.kind,'prints');
+    assert.deepEqual(aiming.tiles,[first]);
+    store.enemyTurn();assert.deepEqual(enemy(store).guard.tiles,[first]);
+    store.enemyTurn();assert.equal(store.state.player.hp,5);
+    assert.equal(enemy(store).dodges,0);
+    walk(s,second);s.enemyTurn();
+    assert.deepEqual(enemy(s).guard.tiles,[first,second]);
+    const wrong=await copy(s.state);
+    walk(wrong,first);wrong.enemyTurn();
+    assert.equal(wrong.state.player.hp,5);
+    assert.equal(enemy(wrong).dodges,0);
+    const corrupt=structuredClone(s.state);
+    corrupt.encounters.members[id].guard.tiles.push({x:5,y:5});
+    await assert.rejects(copy(corrupt),/遭遇/);
+    walk(s,{x:5,y:5});s.enemyTurn();
+    assert.equal(enemy(s).dodges,1);
+    assert.ok(same(enemy(s),second));
+    assert.ok(s.attack(id).ok);assert.ok(s.attack(id).ok);
+  } else {
+    assert.equal(aiming.tiles.length,8);
+    assert.ok(!aiming.tiles.some(t=>same(t,s.state.player)));
+    store.enemyTurn();store.enemyTurn();store.enemyTurn();store.enemyTurn();
+    assert.equal(store.state.player.hp,5);
+    s.enemyTurn();s.enemyTurn();walk(s,{x:4,y:3});s.enemyTurn();
+    assert.equal(enemy(s).guard.kind,'bloom');
+    assert.deepEqual(enemy(s).aim,{x:5,y:3});
+    assert.deepEqual(enemy(await copy(s.state)).aim,{x:5,y:3});
+    s.enemyTurn();assert.equal(enemy(s).dodges,2);
+    assert.ok(s.attack(id).ok);assert.ok(s.attack(id).ok);
+  }
+  assert.equal(s.state.player.hp,6);assert.equal(enemy(s).hp,0);
+  assert.equal(enemy((await copy(s.state))).hp,0);
+  assert.equal(s.state.decisions[region].length,2);
+  const restored=(await copy(s.state)).state;
+  assert.deepEqual(evidenceNotes(restored,stone),['树下安静了。']);
+  restored.edits.evidence.other={hash:'a'.repeat(64),eventId:'later',at:stone,text:'隔壁镇的另一条路。'};
+  assert.deepEqual(evidenceNotes(restored,tree),['查验时 · 有片叶子落在脚边，树下还有动静。','后来 · 树下安静了。']);
 });
 test('不存在的目标、循环、克隆人物和只有文案差异的选择不能发布', async () => {
   const {raw,store} = await fixture({origin:'town',choice:'custom'},'quest','旧渠');

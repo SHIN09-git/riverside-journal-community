@@ -1,5 +1,10 @@
+import {finishLandscape,settingFor} from './landscape-art';
+import type {Light} from '../contracts/landscape';
+import {sandFloor} from './oasis-art';
+import {rockFloor} from './quarry-floor';
 import { TILE, type Region } from '../../content/seed/regions';
 import { Pixels, noise, random } from './pixels';
+import { finishGround, isHeath } from './world-ink';
 import legacyVillageGroundUrl from './assets/white-village/ground.png';
 import villageGroundUrl from './assets/adventure/ground.png';
 
@@ -30,15 +35,20 @@ function gradeGround(pixels:Pixels, palette:Record<number,number>) {
   ctx.putImageData(data,0,0);
 }
 
-export function villageGround(region: Region, sheet: CanvasImageSource, legacy = false) {
+export function villageGround(region: Region, sheet: CanvasImageSource, legacy = false, light?:Light) {
   const grid = region.grid!;
   const ground = new Pixels(grid.width * TILE, grid.height * TILE);
-  const pass=!legacy && region.id==='banner-pass';
+  const pass=!legacy && isHeath(region);
+  const habitat=legacy ? undefined : settingFor(region).kind;
+  const woodland=habitat==='wood';
+  const trackSand=woodland||habitat==='mill';
+  const yard=!legacy && !pass && !trackSand && habitat!=='quarry' && habitat!=='quay';
+  const sand=(kind:string)=>kind==='s';
   const ctx = ground.ctx;
   const tile = (x: number, y: number) => grid.terrain[Math.max(0, Math.min(grid.height - 1, y))][Math.max(0, Math.min(grid.width - 1, x))];
   const stamp = (col: number, row: number, x: number, y: number) =>
     ctx.drawImage(sheet, col * TILE, row * TILE, TILE, TILE, x, y, TILE, TILE);
-  const road = (kind: string) => kind === 'p' || kind === 'b';
+  const road = (kind: string) => kind === 'p' || kind === 'b' || (trackSand||yard) && kind==='s';
   const stream = (kind: string) => kind === 'w' || kind === 'b';
 
   // Interpolate adjacent tile centres so the footpath and stream bend between walkable cells.
@@ -53,16 +63,36 @@ export function villageGround(region: Region, sheet: CanvasImageSource, legacy =
     const rng = random(Math.floor(noise(x, y, region.seed) * 1e9));
     const left = x * TILE, top = y * TILE, kind = tile(x,y);
     if (kind === 'c') {
-      if(pass) {
+      if(pass||trackSand) {
         ground.rect(left,top,TILE,TILE,'#666c69');
         for(let row=0;row<2;row++) {
           const split=5+Math.floor(rng()*7);
-          const tones=['#828885','#898d88','#7c8682','#93958d'];
+          const tones=trackSand?['#9d8c72','#b0a084','#95988a','#808881']:['#828885','#898d88','#7c8682','#93958d'];
           const choose=()=>tones[Math.floor(rng()*tones.length)];
           ground.rect(left,top+row*8,split-1,7,choose());
           ground.rect(left+split,top+row*8,TILE-split,7,choose());
           if(rng()>.57) ground.rect(left+split+1,top+row*8,TILE-split-2,1,'#a1a097');
           if(rng()>.78) ground.rect(left+2,top+row*8+4,3,1,'#747e7a');
+        }
+        continue;
+      }
+      if(yard) {
+        // Stagger larger flagstones and retain a few chips and grassy joints.
+        const edge=tile(x-1,y)!=='c'||tile(x+1,y)!=='c'||tile(x,y-1)!=='c'||tile(x,y+1)!=='c';
+        ground.rect(left,top,TILE,TILE,'#9d8c72');
+        for(let row=0;row<2;row++){
+          const v=top+row*8,cut=(row===0?8:3)+Math.floor(rng()*5);
+          for(const [a,w]of [[left,cut-1],[left+cut,TILE-cut]]){
+            const color=rng()<.22?'#b0a084':'#c3b493';
+            ground.rect(a,v+1,w,5,color);ground.rect(a+1,v,w-2,7,color);
+            if(rng()<.55)ground.rect(a+1,v,w-2,1,'#dacd9f');
+            if(rng()<.3)ground.rect(a+1,v+3,2,1,'#b0a084');
+          }
+          if(edge && rng()>.68){
+            const u=left+cut-1;
+            ground.rect(u-1,v+5,4,2,'#6e7952');
+            ground.line(u,v+5,u-1,v+3,'#91a864');ground.rect(u+1,v+4,1,1,'#a4b66f');
+          }
         }
         continue;
       }
@@ -78,7 +108,7 @@ export function villageGround(region: Region, sheet: CanvasImageSource, legacy =
       }
       continue;
     }
-    if (kind === 's') {
+    if (kind === 's' && !trackSand && !yard) {
       ground.rect(left, top, TILE, TILE, '#dac79d');
       for (let speck = 0; speck < 4; speck++) {
         ground.rect(left + Math.floor(rng() * 14), top + Math.floor(rng() * 16), 2, 1, '#beaa83');
@@ -92,7 +122,8 @@ export function villageGround(region: Region, sheet: CanvasImageSource, legacy =
     const water = Math.floor(rng() * 4), ripples = rng() < .35;
     for (let dy = 0; dy < TILE; dy += 2) for (let dx = 0; dx < TILE; dx += 2) {
       const px = left + dx, py = top + dy;
-      const roughness = .05 * Math.sin(px * .16 + Math.cos(py * .08)) + .025 * Math.cos(py * .31);
+      const roughness = .05 * Math.sin(px * .16 + Math.cos(py * .08)) + .025 * Math.cos(py * .31)
+        + (legacy?0:(noise(px,py,region.seed)-.5)*.11);
       const bank = coverage(px + 1, py + 1, stream) + roughness;
       const path = coverage(px + 1, py + 1, road) + roughness;
       if (bank > .46) {
@@ -101,13 +132,14 @@ export function villageGround(region: Region, sheet: CanvasImageSource, legacy =
         else if (ripples) ctx.drawImage(sheet, water * TILE + dx, 2 * TILE + dy, 2, 2, px, py, 2, 2);
         else ctx.drawImage(sheet, 0, 2 * TILE, 1, 1, px, py, 2, 2);
       } else if (path > .48) {
-        if (path < .54) ground.rect(px, py, 2, 2, legacy ? '#c5b980' : '#b89b67');
+        const dust=yard && kind==='s'?coverage(px+1,py+1,sand)+roughness:0;
+        if(dust>.74 && path>.64)ground.rect(px,py,2,2,noise(px>>2,py>>2,region.seed)>.8?'#d3af80':'#daba8d');
+        else if (path < .54) ground.rect(px, py, 2, 2, legacy ? '#c5b980' : '#b89b67');
         else ctx.drawImage(sheet, dirt * TILE + dx, TILE + dy, 2, 2, px, py, 2, 2);
       }
     }
   }
-  if(!legacy && region.id==='whitebriar') gradeGround(ground,meadowInk);
-  if(pass) gradeGround(ground,heathInk);
+  if(!legacy) gradeGround(ground,pass?{...meadowInk,...heathInk}:meadowInk);
   // Broken wheel tracks lead away from the inn and converge on the merchant's cart.
   const rng = random(region.seed);
   for (let x = 4 * TILE; region.id === 'whitebriar' && x < ground.canvas.width; x += 3 + Math.floor(rng() * 6)) {
@@ -116,6 +148,21 @@ export function villageGround(region: Region, sheet: CanvasImageSource, legacy =
     for (const offset of [-6, 6]) if (rng() > .22)
       ground.rect(x, centre + offset, 2 + rng() * 3, 1, legacy?'#c9ad79':'#ad8c67');
   }
+  if(yard && region.episode){
+    // Only wear broad, continuous tracks. Narrow paths, clues and crossings
+    // keep their own silhouettes, including at a junction.
+    for(let y=1;y<grid.height-1;y++) for(let x=0;x<grid.width;x++){
+      if([y-1,y,y+1].some(v=>tile(x,v)!=='p') || tile(x,y-2)==='p')continue;
+      const left=x*TILE,top=y*TILE+8;
+      for(let u=left;u<left+13;u+=3){
+        const v=top+Math.round(Math.sin((u+region.seed%37)/31)*2);
+        for(const offset of [-6,6])if(rng()>.3){
+          ground.rect(u,v+offset,2+rng()*2,1,'#b99670');
+          if(rng()>.5)ground.rect(u,v+offset+1,3,1,'#d3af80');
+        }
+      }
+    }
+  }
   if(!legacy && region.id==='whitebriar') {
     // Scuffed stepping stones lead from the main road to the guide and break up the bare junction.
     for(const [x,y,w] of [[223,192,8],[228,184,9],[222,177,6],[231,170,5],[218,167,4],[249,171,5]]) {
@@ -123,49 +170,15 @@ export function villageGround(region: Region, sheet: CanvasImageSource, legacy =
       ground.line(x+2,y-2,x+w-2,y-2,'#d8ba90');
     }
   }
+  if(!legacy) {
+    if(habitat==='quarry') rockFloor(ground,region);
+    if(habitat==='oasis')sandFloor(ground,region);
+    finishGround(ground,region,habitat==='oasis');
+    return finishLandscape(ground,region,light);
+  }
   for (let y = 0; y < grid.height; y++) for (let x = 0; x < grid.width; x++) {
     if (tile(x, y) !== 'b') continue;
     const left = x * TILE, top = y * TILE;
-    if (!legacy) {
-      ground.rect(left,top,TILE,TILE,'#774734');
-      // The first wood tile includes transparent margins. Paint over the river with the native plank ink.
-      for (let dy=0;dy<TILE;dy+=4) {
-        ctx.save();
-        ctx.translate(left+TILE,top+dy);
-        ctx.rotate(Math.PI/2);
-        ctx.drawImage(sheet, 5,48,4,16,0,0,4,16);
-        ctx.restore();
-      }
-      if (tile(x, y - 1) !== 'b') {
-        ground.rect(left,top,TILE,2,'#472d2b');
-        ground.rect(left,top+1,TILE,1,'#d59a67');
-      }
-      if (tile(x, y + 1) !== 'b') {
-        ground.rect(left,top+14,TILE,2,'#472d2b');
-        ground.rect(left,top+14,TILE,1,'#d59a67');
-      }
-      continue;
-    }
-    if (!legacy) {
-      ground.rect(left,top,TILE,TILE,'#774734');
-      // The first wood tile includes transparent margins. Paint over the river with the native plank ink.
-      for (let dy=0;dy<TILE;dy+=4) {
-        ctx.save();
-        ctx.translate(left+TILE,top+dy);
-        ctx.rotate(Math.PI/2);
-        ctx.drawImage(sheet, 5,48,4,16,0,0,4,16);
-        ctx.restore();
-      }
-      if (tile(x, y - 1) !== 'b') {
-        ground.rect(left,top,TILE,2,'#472d2b');
-        ground.rect(left,top+1,TILE,1,'#d59a67');
-      }
-      if (tile(x, y + 1) !== 'b') {
-        ground.rect(left,top+14,TILE,2,'#472d2b');
-        ground.rect(left,top+14,TILE,1,'#d59a67');
-      }
-      continue;
-    }
     ground.rect(left, top, TILE, TILE, '#946e55');
     for (let plank = 0; plank < 4; plank++) {
       const px = left + 4 * plank;

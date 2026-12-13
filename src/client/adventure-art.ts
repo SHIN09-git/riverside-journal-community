@@ -2,8 +2,11 @@ import type { Direction, Prop, Region } from '../../content/seed/regions';
 import type { VillagePerson, VillageSprite } from './village-sprites';
 import { propArt } from './scenery';
 import { Pixels, noise } from './pixels';
+import {goodsArt} from './goods-art';
+import {hamletBuilding} from './hamlet-art';
 import { characterBundles, grovePieces, LEGACY_PRESENTATION, propSlices, propVariants, type CharacterBundle,
   type CharacterExpression } from '../contracts/assets';
+import {windGap,paradeStone} from './pass-art';
 import {passLedges} from '../../content/seed/white-maps';
 
 export const adventureAssets = {
@@ -76,6 +79,7 @@ function from(image: AdventureImage, [sheet, rect]: Slice) {
 }
 
 export function adventureProp(image: AdventureImage, kind: Prop['kind'], variant: number) {
+  if(kind==='crate'||kind==='barrel') return goodsArt(kind);
   const grove = grovePieces(kind);
   if (grove) {
     const halfWidth = Math.max(...grove.map(({x,rect})=>Math.abs(x)+rect[2]/2));
@@ -89,43 +93,12 @@ export function adventureProp(image: AdventureImage, kind: Prop['kind'], variant
   return slices ? from(image, slices[variant % slices.length] ?? slices[0]) : propArt(kind, variant);
 }
 
-export function adventureYard(image: AdventureImage, kind: VillageSprite, frame: number) {
-  if (kind === 'inn' || kind === 'watch' || kind === 'granary') {
-    const house=adventureProp(image,'cottage',0), ctx=house.getContext('2d')!;
-    const pane=ctx.getImageData(0,0,house.width,house.height);
-    const glass=kind==='inn'?[[203,131,63],[251,204,124]]:kind==='watch'?[[67,104,106],[121,157,151]]
-      :[[106,89,75],[158,124,78]];
-    for(let i=0;i<pane.data.length;i+=4) {
-      const b=pane.data[i+2];
-      if(pane.data[i]===0 && (b===220 || b===249)) pane.data.set(glass[b===249?1:0],i);
-    }
-    ctx.putImageData(pane,0,0);
-    const trim=new Pixels(house.width,house.height);
-    if(kind==='inn') {
-      trim.rect(58,71,2,12,'#513332');
-      trim.poly([[53,77],[65,77],[67,83],[63,87],[52,86]],'#4f3530');
-      trim.poly([[54,78],[64,78],[65,83],[62,85],[53,84]],'#bc8956');
-      trim.oval(59,81,3,2,'#efd69f');
-      trim.line(56,83,62,83,'#8b573e');
-    }
-    if(kind==='watch') {
-      trim.rect(30,56,9,12,'#523e49');
-      trim.poly([[31,57],[38,57],[38,64],[35,68],[31,65]],'#6e777b');
-      trim.line(32,61,37,61,'#c8c1a1');
-    }
-    if(kind==='granary') {
-      trim.rect(56,78,4,12,'#73573c');
-      trim.line(58,89,58,80,'#dcc082');
-      trim.line(57,83,60,81,'#dcc082');
-      trim.line(56,85,61,83,'#b59057');
-    }
-    ctx.drawImage(trim.canvas,0,0);
-    return house;
-  }
+export function adventureYard(image: AdventureImage, kind: VillageSprite|'mill', frame: number) {
+  if (kind === 'inn' || kind === 'watch' || kind === 'granary' || kind==='mill')
+    return hamletBuilding(adventureProp(image,'cottage',0),kind);
   if (kind === 'chicken') return from(image, ['chicken', [frame * 32 + 7, 8, 18, 17]]);
   if (kind === 'fence') return adventureProp(image, 'fence', 0);
-  if (kind === 'basket') return from(image, ['decor', [80, 0, 16, 16]]);
-  if (kind === 'empty-sack') return from(image, ['decor', [96, 0, 16, 16]]);
+  if (kind === 'basket'||kind==='empty-sack') return goodsArt(kind);
   if (kind === 'beds') return propArt('garden', 0);
   if (kind === 'coop') {
     const p = new Pixels(32,30);
@@ -168,21 +141,8 @@ export function adventureChest(image: AdventureImage, spent: boolean) {
 export function passCliffs(canvas: HTMLCanvasElement, image: AdventureImage, region: Region) {
   const grid = region.grid!, ctx = canvas.getContext('2d')!;
   const p=new Pixels(canvas.width,canvas.height);
-  const stone=['#414f57','#4b5d64','#55686b','#647579'];
   const above=passLedges.north*16, below=(passLedges.south+1)*16;
-  function cliff(x:number,y:number,w:number,h:number) {
-    p.rect(x,y,w,h,stone[1]);
-    for(let top=y;top<y+h;top+=7) for(let left=x;left<x+w;left+=12) {
-      const bit=noise(left,top,region.seed);
-      const size=Math.min(w+x-left,10+Math.floor(bit*3)), depth=Math.min(y+h-top,6);
-      p.rect(left,top,size,depth,stone[Math.floor(bit*4)]);
-      if(bit>.58) p.rect(left+2,top,Math.max(1,size-5),1,'#738182');
-    }
-  }
-  cliff(0,0,canvas.width,above-7);
-  cliff(0,below,canvas.width,canvas.height-below);
-  cliff(23*16,above-7,canvas.width-23*16,11*16-above+7);
-  cliff(23*16,14*16,canvas.width-23*16,below-14*16+4);
+  windGap(p,above,below);
   ctx.drawImage(p.canvas,0,0);
 
   const sheet = cut(image('cliff'),[0,0,48,48]), tiles=sheet.getContext('2d')!;
@@ -200,9 +160,11 @@ export function passCliffs(canvas: HTMLCanvasElement, image: AdventureImage, reg
   tiles.putImageData(ink,0,0);
   for (let x = 0; x < grid.width; x++) {
     ctx.drawImage(sheet,16,0,16,16,x*16,above-16,16,16);
-    ctx.drawImage(sheet,16,32,16,16,x*16,below-16,16,16);
+    if(x<23)ctx.drawImage(sheet,16,32,16,16,x*16,below-16,16,16);
   }
   for (let y = passLedges.north; y <= passLedges.south; y++) if (y < 11 || y > 13)
     ctx.drawImage(sheet, 0, 16, 16, 16, 23 * 16, y * 16, 16, 16);
+  const stone=new Pixels(canvas.width,canvas.height);
+  ctx.drawImage(paradeStone(stone),0,0);
   return canvas;
 }

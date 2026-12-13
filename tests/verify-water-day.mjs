@@ -27,7 +27,7 @@ export function walker(page,saved,whenState,worldFor=s=>new WorldStore(s),avoidO
       const s=await saved(), {player:p}=s, world=await worldFor(s);
       if(goal(p)) return;
       const exits=world.catalog.get(p.region).exits;
-      const threats=[...localEncounters(s),...(avoidOpeningEnemies?whiteBattle(s)?.foes ?? []:[])].filter(e=>e.hp);
+      const threats=[...localEncounters(s),...(avoidOpeningEnemies?whiteBattle(s)?.foes ?? []:[])].filter(e=>e.hp && e.observation!=='friendly');
       const route=world.catalog.route(p.region,p,goal,[...exits,...threats]);
       assert.ok(route?.length,'应能从 '+p.region+'（'+p.x+'，'+p.y+'）步行走到目标');
       const tile=route[0], key=keys[face(p,tile)];
@@ -118,9 +118,12 @@ export async function verifyWaterDay({page,saved,whenState,travel,art,errors}) {
   await page.screenshot({path:path.join(art,'water-day-bridge.png')});
   await object(river.survey);assert.equal(await act('survey').count(),0);await dismiss();
   await play(river.woodsHigh,'survey');
-  await page.keyboard.press('m');await page.locator('[data-act="map-node:road"]').click();
-  assert.match(await page.locator('.map-list').innerText(),/旧渠 · 可通行/);
-  assert.match(await page.locator('.map-list').innerText(),/北坡 · 可通行/);
+  await page.keyboard.press('m');await page.locator('[data-atlas="world"]').click();
+  await page.locator('[data-act="map-node:road"]').click();
+  const neighbors=page.locator('.atlas-detail details');
+  await neighbors.locator('summary').click();
+  assert.match(await neighbors.innerText(),/旧渠 · 可通行/);
+  assert.match(await neighbors.innerText(),/北坡 · 可通行/);
   await page.screenshot({path:path.join(art,'water-day-map.png')});await dismiss();
   const cross=async(id,to)=>{
     const state=await saved(),edge=new WorldStore(state).catalog.connections[id];

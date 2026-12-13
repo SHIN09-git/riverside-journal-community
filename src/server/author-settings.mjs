@@ -6,6 +6,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { replaceSnapshot, runtimeDir } from './local.mjs';
+import {codexHome} from './codex-install.mjs';
 
 const routes = [
   ['codex', 'Codex 订阅 / CLI', 'codex-app-server', 'app_server', 'openai', 'chatgpt_subscription', 'CODEX'],
@@ -183,7 +184,7 @@ export function authorConnectionFingerprint(route,env = process.env) {
   const {id,envPrefix} = typeof route === 'string' ? authorRoute(route) : route;
   const prefix = 'RIVERSIDE_'+envPrefix+'_';
   let connection;
-  if (id.startsWith('codex')) connection = [env.RIVERSIDE_CODEX_PROFILE_DIR ?? env.CODEX_HOME,env.RIVERSIDE_CODEX_TRANSPORT];
+  if (id.startsWith('codex')) connection = [codexHome(env),env.RIVERSIDE_CODEX_TRANSPORT];
   else if (id.startsWith('claude')) connection = [env.RIVERSIDE_CLAUDE_AUTH,env.CLAUDE_CONFIG_DIR];
   else if (id === 't3') connection = [env.RIVERSIDE_T3_PROJECT,env.RIVERSIDE_T3_MCP_URL,env.T3CODE_HOME];
   else if (id === 'devin') connection = [env.RIVERSIDE_DEVIN_ORG_ID,env.RIVERSIDE_DEVIN_MAX_ACU,env.RIVERSIDE_DEVIN_ATTACHMENT_ORIGINS];

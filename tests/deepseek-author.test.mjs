@@ -82,7 +82,14 @@ test('白棘村的实际作者上下文可经替身传输、结构检查和地�
   request.recentPlay=['上一章的粮仓','关外货铺'].map(name=>({name,lastAction:{state:'resolved'},
     novelty:{experience:{actions:['choice','enter'],results:['testimony']}}}));
   const recentSceneNames='「上一章的粮仓」「关外货铺」';
+  assert.ok(!episodePrompt(request).includes(recentSceneNames),'旧档无操作证据时不能推定只在阅读');
+  for(const entry of request.recentPlay)entry.participation={manual:0,assisted:0,skipped:0,reply:2,unknown:0,handsOn:0};
   assert.ok(episodePrompt(request).includes(recentSceneNames));
+  for(const mode of [{manual:1,handsOn:1},{assisted:1,handsOn:1},{skipped:1},{unknown:1},{reply:0}]){
+    const mixed=structuredClone(request);
+    Object.assign(mixed.recentPlay[0].participation,mode);
+    assert.ok(!episodePrompt(mixed).includes(recentSceneNames),JSON.stringify(mode));
+  }
   const differentActivity=structuredClone(request);
   differentActivity.recentPlay[1].novelty.experience.actions=['work'];
   assert.ok(!episodePrompt(differentActivity).includes(recentSceneNames));

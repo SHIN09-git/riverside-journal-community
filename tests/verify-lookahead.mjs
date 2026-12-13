@@ -29,10 +29,18 @@ export function lookaheadRoute({target,page,art,saved,whenState,visit,dismiss,re
     await visit(anchor.place.id);
     const question=page.locator('[data-act="upcoming-open"]');
     if(await question.count()) await reply('upcoming-open');else await openBook();
-    const suggestion=page.locator('[data-act="upcoming-lead"]');
+    const suggestion=page.locator('[data-act^="offer-now:"]').first();
     let words,source;
-    if(!fixedItinerary && await suggestion.count()) {source='accepted-early-lead';await reply('upcoming-lead');}
-    else {
+    if(!fixedItinerary && await suggestion.count()) {
+      const act=await suggestion.getAttribute('data-act');
+      await suggestion.scrollIntoViewIfNeeded();
+      await whenState(d=>d.invitations?.some(i=>i.triggerEventId===act.slice('offer-now:'.length)&&
+        ['seen','later'].includes(i.state)),'邀约实际呈现');
+      source='accepted-early-lead';
+      await reply(act);
+    } else {
+      const toggle=page.locator('details.next-stop-editor:not([open]) > summary').first();
+      if(await toggle.count())await toggle.click();
       source='explicit-player';
       words=s.chapters.length===1?'从'+map.name+'出发，我想去旅店听一场乐队演出，自己选坐哪里听。':
         fixedItinerary?'离开乐队以后，我想去粮棚查清谁动了粮袋。':

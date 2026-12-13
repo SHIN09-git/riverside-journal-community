@@ -1,0 +1,10 @@
+#dialog #talk-compose .postcard .paper-keys button b{color:inherit;font:inherit}
+#dialog #talk-compose .postcard .paper-keys button[hidden]{display:none}
+#dialog #talk-compose .postcard .paper-keys button:disabled{
+  opacity:1;color:#e7c0b4;background:#602e40;border-color:#895066
+}
+#dialog .postcard .paper-keys{flex-wrap:wrap}
+#dialog #talk-compose .postcard .paper-keys button{min-width:3.1em;padding-inline:.2em}
+#dialog .postcard .paper-message p{min-height:2.5em}
+#dialog .keepsake{display:flex;justify-content:center;margin:.55em auto}
+#dialog .keepsake canvas{width:min(100%,384px);height:auto;image-rendering:pixelated}

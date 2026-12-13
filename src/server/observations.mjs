@@ -104,7 +104,7 @@ class Observations {
   remember(event) {
     this.archive.add(event);
     this.sequences.set(event.eventSeq, event.eventId);
-    if(event.kind==='upcoming_plan_selected' || event.kind==='upcoming_plan_cancelled')
+    if(['upcoming_plan_selected','upcoming_plan_derived','upcoming_plan_cancelled','trip_ended'].includes(event.kind))
       this.latestPlanDecisionSeq=Math.max(this.latestPlanDecisionSeq ?? 0,event.eventSeq);
   }
   async setAncestry(ancestry, persist) {

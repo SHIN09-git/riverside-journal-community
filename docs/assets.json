@@ -9,9 +9,6 @@
    "src/client/assets/ui-frames/SOURCE.txt",
    "src/client/assets/type/OFL.txt"
   ],
-  "voices": [
-   "src/client/assets/ivy-first-stop.mp3"
-  ],
   "synthesizedAudio": "src/client/audio.ts",
   "sampledAudio": {
    "source": "https://ci.itch.io/400-sounds-pack",
@@ -24,7 +21,176 @@
    "license": "CC0 1.0（素材包 LICENSE.txt 所列导出图集和清单）",
    "clipMetadata": "content/presentation/adventure-v1.json"
   },
-  "approvedBitmapSources": "content/presentation/adventure-v1.json"
+  "approvedBitmapSources": "content/presentation/adventure-v1.json",
+  "music": [
+   {
+    "file": "src/client/assets/music/bridge-morning.ogg",
+    "bytes": 1602925,
+    "sha256": "e765cc650fe71a36f4c64badc7f5ba3c052342280c2cd4ed5d247c490423d3fe"
+   },
+   {
+    "file": "src/client/assets/music/at-the-gate.ogg",
+    "bytes": 856507,
+    "sha256": "2f1ec8074957a1fead122426d4088180e375909aaf5b6c8efa38f7234f15f6ea"
+   },
+   {
+    "file": "src/client/assets/music/post-road.ogg",
+    "bytes": 1128021,
+    "sha256": "0ab73ee33530f9fb405a079a22a8a1082a3af8789135908881ed39d9fa838fd4"
+   },
+   {
+    "file": "src/client/assets/music/cold-beacon.ogg",
+    "bytes": 1246938,
+    "sha256": "d5ca5d52e641b1836684bd4f4f39031be71776ad3b3d74bebd96a71b87eca3e7"
+   },
+   {
+    "file": "src/client/assets/music/paper-lanterns.ogg",
+    "bytes": 728818,
+    "sha256": "8baac4f90e22fd99b2ac5f69876837c03a15dbc523b43c1baaba533dd4b40e6f"
+   },
+   {
+    "file": "src/client/assets/music/low-tide-post.ogg",
+    "bytes": 805229,
+    "sha256": "bcd786a8002ea65606577c29d5134b5ad8ac12b1927db4f14684e9fe696bdca6"
+   },
+   {
+    "file": "src/client/assets/music/paper-sails.ogg",
+    "bytes": 791794,
+    "sha256": "53357f637a2c10946f6d8cbaec6d69d1fd8f46a10989fc3ec78c7999682cb6da"
+   },
+   {
+    "file": "src/client/assets/music/home-in-fog.ogg",
+    "bytes": 884757,
+    "sha256": "2b9f1f9155acce7b8b04a0edc5b7032784bc74791e44b31d62a74d8d0fc80e18"
+   },
+   {
+    "file": "src/client/assets/music/glass-blossom.ogg",
+    "bytes": 939685,
+    "sha256": "70fc4c1869ff8f1782434ba0f4aaa3266cf2e0559affc2245582202d5b769de6"
+   },
+   {
+    "file": "src/client/assets/music/sun-window.ogg",
+    "bytes": 1049370,
+    "sha256": "dc64eeb46b9d34b01c4e2780ba067f10a75a816d496a9390567216607e7aea34"
+   },
+   {
+    "file": "src/client/assets/music/bells-above-clouds.ogg",
+    "bytes": 958624,
+    "sha256": "650bd022ce4423e69dc3b2181ccfbd9777dd15e50abf01cf4bb9705c4e427fc2"
+   },
+   {
+    "file": "src/client/assets/music/second-batch.ogg",
+    "bytes": 968423,
+    "sha256": "0bdf165a34fe598f4c5cbd2260c7bb798594e205c5115fc0f05753f87dcf4496"
+   },
+   {
+    "file": "src/client/assets/music/house-under-the-tide.ogg",
+    "bytes": 1177374,
+    "sha256": "9a255baa76c66bac24bb3f24517ad141c18dc2867b463b346fb9cf22eafd257b"
+   },
+   {
+    "file": "src/client/assets/music/whisker-waltz.ogg",
+    "bytes": 839298,
+    "sha256": "60cc8f7e970cfdf7483f4496eb139e688a6246e5973d8b769470be2909eec226"
+   },
+   {
+    "file": "src/client/assets/music/mill-turns.ogg",
+    "bytes": 1201067,
+    "sha256": "2826cf35b4ab1c68f5410ad0230d2453915373358f87f60d954d888a11309f8c"
+   },
+   {
+    "file": "src/client/assets/music/wind-well.ogg",
+    "bytes": 827016,
+    "sha256": "e967ded9068b7e2992b2046a3525515e616443fc929b1c8f0b52d8b7db6234f1"
+   },
+   {
+    "file": "src/client/assets/music/three-lanterns.ogg",
+    "bytes": 739463,
+    "sha256": "83e31197504754eae807cc5526ea5baaeca60755b433b90f5f3e5c427b20c0e0"
+   },
+   {
+    "file": "src/client/assets/music/snow-clock.ogg",
+    "bytes": 915459,
+    "sha256": "3532cf9dd6d6c5f5a1c0d3578411cc8dce84270a9b6f045731a0178511999b51"
+   },
+   {
+    "file": "src/client/assets/music/fern-letter.ogg",
+    "bytes": 837043,
+    "sha256": "11e32b5cc1e15039f2dc900648238e641d91c08f57a56f23d92452f704e25389"
+   },
+   {
+    "file": "src/client/assets/music/crystal-well.ogg",
+    "bytes": 887009,
+    "sha256": "38ab12d9e7442aee735b7a02abac0eff2ba22afaae13615cf933c5fef5a6623d"
+   },
+   {
+    "file": "src/client/assets/music/moonbell-vale.ogg",
+    "bytes": 1013374,
+    "sha256": "fd1cac03fb1c4a2854d146086524f11e1e3b3bce3ba62210ae3b785a570dd646"
+   },
+   {
+    "file": "src/client/assets/music/wait-by-the-fire.ogg",
+    "bytes": 813499,
+    "sha256": "782577b2d39d9ece114667e169f7a5984bc7904218449272a295f53f17e2e0db"
+   },
+   {
+    "file": "src/client/assets/music/running-hooves.ogg",
+    "bytes": 628856,
+    "sha256": "26e5a4bb2126c571550d4aa4e6745b30bda6b4a8f5e77aa8e2411fb1ac338eff"
+   }
+  ],
+  "voices": [
+   {
+    "file": "src/client/assets/speech/ivy.ogg",
+    "bytes": 47333,
+    "sha256": "6cc35a441a78daefa4e9eee83bb29dd45e4675d86d3df3dfc173cbfaf6a6a687"
+   },
+   {
+    "file": "src/client/assets/speech/route.ogg",
+    "bytes": 38590,
+    "sha256": "098f40034a103c3026d8f1c6e676a4fc9f870260bbaeeaebf2e61616725affa6"
+   },
+   {
+    "file": "src/client/assets/speech/inn-alarm.ogg",
+    "bytes": 61193,
+    "sha256": "24869463557054175a284630beca402158615da48c32febdb04c891e0b8ff6e5"
+   },
+   {
+    "file": "src/client/assets/speech/inn-home.ogg",
+    "bytes": 66956,
+    "sha256": "f454c3e7ca3d0a9ddfff30bdc2a5e461b85eab3a8e4c18d7899206d60b3a8893"
+   },
+   {
+    "file": "src/client/assets/speech/rowan.ogg",
+    "bytes": 76542,
+    "sha256": "ba49e5cf8c64b7acb35a14a812a5fd9d2231b3e9397fc1acc5d253f46ae99de3"
+   },
+   {
+    "file": "src/client/assets/speech/rowan-wall.ogg",
+    "bytes": 36309,
+    "sha256": "5eef89f0b545818820fb8aa0110a7daa64a4dad7cfbc54f6ef03db8a7878e560"
+   },
+   {
+    "file": "src/client/assets/speech/toby.ogg",
+    "bytes": 51492,
+    "sha256": "d6724172a9bc4a365fe67bef5cce95326b8baf4a6a379669ff72b2a49f66148f"
+   },
+   {
+    "file": "src/client/assets/speech/moon-lost.ogg",
+    "bytes": 55062,
+    "sha256": "67e96bc664255486e71c150e7aa54270930b0f6f64ca83fe071143a42ade0fc8"
+   },
+   {
+    "file": "src/client/assets/speech/moon-bells.ogg",
+    "bytes": 56610,
+    "sha256": "d3fe3bb4e33c9554bbc10514fd717f3469fe0cc4815a0f26b537df4cf24ca0ca"
+   },
+   {
+    "file": "src/client/assets/speech/moon-found.ogg",
+    "bytes": 83338,
+    "sha256": "4497a614d164550a8df4d61e60a8b204d0d25c1fe732bebdb5355613522ae9ee"
+   }
+  ]
  },
  "units": {
   "px": "宽、高",
@@ -474,6 +640,369 @@
    ]
   },
   {
+   "purpose": "港湾剧团与林间手艺人",
+   "source": "src/client/locals-art.ts",
+   "collision": "脚下 1 格，职业装叠在居民原帧上",
+   "states": "三帧动作和对应头像",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "troupe/beekeeper/0",
+     "px": [20, 26],
+     "ink": [1, 1, 20, 26]
+    },
+    {
+     "id": "troupe/beekeeper/1",
+     "px": [20, 26],
+     "ink": [1, 1, 20, 26]
+    },
+    {
+     "id": "troupe/beekeeper/2",
+     "px": [20, 26],
+     "ink": [1, 1, 20, 26]
+    },
+    {
+     "id": "troupe/beekeeper/portrait",
+     "px": [48, 48],
+     "ink": [1, 0, 46, 48]
+    },
+    {
+     "id": "troupe/ringer/0",
+     "px": [20, 26],
+     "ink": [2, 3, 20, 26]
+    },
+    {
+     "id": "troupe/ringer/1",
+     "px": [20, 26],
+     "ink": [2, 3, 20, 26]
+    },
+    {
+     "id": "troupe/ringer/2",
+     "px": [20, 26],
+     "ink": [2, 3, 20, 26]
+    },
+    {
+     "id": "troupe/ringer/portrait",
+     "px": [48, 48],
+     "ink": [3, 1, 46, 48]
+    },
+    {
+     "id": "troupe/scribe/0",
+     "px": [20, 26],
+     "ink": [2, 1, 19, 26]
+    },
+    {
+     "id": "troupe/scribe/1",
+     "px": [20, 26],
+     "ink": [2, 1, 19, 26]
+    },
+    {
+     "id": "troupe/scribe/2",
+     "px": [20, 26],
+     "ink": [2, 1, 19, 26]
+    },
+    {
+     "id": "troupe/scribe/portrait",
+     "px": [48, 48],
+     "ink": [3, 1, 46, 48]
+    },
+    {
+     "id": "troupe/gardener/0",
+     "px": [20, 26],
+     "ink": [1, 1, 20, 26]
+    },
+    {
+     "id": "troupe/gardener/1",
+     "px": [20, 26],
+     "ink": [1, 1, 20, 26]
+    },
+    {
+     "id": "troupe/gardener/2",
+     "px": [20, 26],
+     "ink": [1, 1, 20, 26]
+    },
+    {
+     "id": "troupe/gardener/portrait",
+     "px": [48, 48],
+     "ink": [1, 0, 46, 48]
+    },
+    {
+     "id": "troupe/kitewright/0",
+     "px": [20, 26],
+     "ink": [1, 1, 20, 26]
+    },
+    {
+     "id": "troupe/kitewright/1",
+     "px": [20, 26],
+     "ink": [1, 1, 20, 26]
+    },
+    {
+     "id": "troupe/kitewright/2",
+     "px": [20, 26],
+     "ink": [1, 1, 20, 26]
+    },
+    {
+     "id": "troupe/kitewright/portrait",
+     "px": [48, 48],
+     "ink": [3, 1, 47, 48]
+    },
+    {
+     "id": "troupe/pilot/0",
+     "px": [20, 26],
+     "ink": [2, 2, 19, 26]
+    },
+    {
+     "id": "troupe/pilot/1",
+     "px": [20, 26],
+     "ink": [2, 2, 19, 26]
+    },
+    {
+     "id": "troupe/pilot/2",
+     "px": [20, 26],
+     "ink": [2, 2, 19, 26]
+    },
+    {
+     "id": "troupe/pilot/portrait",
+     "px": [48, 48],
+     "ink": [3, 1, 46, 48]
+    },
+    {
+     "id": "troupe/jester/0",
+     "px": [20, 26],
+     "ink": [0, 1, 20, 26]
+    },
+    {
+     "id": "troupe/jester/1",
+     "px": [20, 26],
+     "ink": [0, 1, 20, 26]
+    },
+    {
+     "id": "troupe/jester/2",
+     "px": [20, 26],
+     "ink": [0, 1, 20, 26]
+    },
+    {
+     "id": "troupe/jester/portrait",
+     "px": [48, 48],
+     "ink": [1, 1, 48, 48]
+    },
+    {
+     "id": "troupe/fiddler/0",
+     "px": [20, 26],
+     "ink": [2, 1, 19, 26]
+    },
+    {
+     "id": "troupe/fiddler/1",
+     "px": [20, 26],
+     "ink": [2, 1, 19, 26]
+    },
+    {
+     "id": "troupe/fiddler/2",
+     "px": [20, 26],
+     "ink": [2, 1, 19, 26]
+    },
+    {
+     "id": "troupe/fiddler/portrait",
+     "px": [48, 48],
+     "ink": [2, 1, 47, 48]
+    },
+    {
+     "id": "troupe/captain/0",
+     "px": [20, 26],
+     "ink": [2, 2, 19, 26]
+    },
+    {
+     "id": "troupe/captain/1",
+     "px": [20, 26],
+     "ink": [2, 2, 19, 26]
+    },
+    {
+     "id": "troupe/captain/2",
+     "px": [20, 26],
+     "ink": [2, 2, 19, 26]
+    },
+    {
+     "id": "troupe/captain/portrait",
+     "px": [48, 48],
+     "ink": [3, 1, 46, 48]
+    },
+    {
+     "id": "troupe/painter/0",
+     "px": [20, 26],
+     "ink": [2, 2, 19, 26]
+    },
+    {
+     "id": "troupe/painter/1",
+     "px": [20, 26],
+     "ink": [2, 2, 19, 26]
+    },
+    {
+     "id": "troupe/painter/2",
+     "px": [20, 26],
+     "ink": [2, 2, 19, 26]
+    },
+    {
+     "id": "troupe/painter/portrait",
+     "px": [48, 48],
+     "ink": [3, 1, 46, 48]
+    },
+    {
+     "id": "troupe/maker/0",
+     "px": [20, 26],
+     "ink": [4, 5, 19, 26]
+    },
+    {
+     "id": "troupe/maker/1",
+     "px": [20, 26],
+     "ink": [4, 5, 19, 26]
+    },
+    {
+     "id": "troupe/maker/2",
+     "px": [20, 26],
+     "ink": [4, 5, 19, 26]
+    },
+    {
+     "id": "troupe/maker/portrait",
+     "px": [48, 48],
+     "ink": [1, 4, 46, 48]
+    }
+   ]
+  },
+  {
+   "purpose": "水上剧团、暗号与木鸟走弦",
+   "source": "src/client/theatre-art.ts、window-art.ts、string-walk-art.ts",
+   "collision": "幕布跟随木台，原通行格保留",
+   "states": "两种舞台，三拍灯号",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "strings/0",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "strings/1",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "strings/2",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "strings/3",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "strings/4",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "well/0",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "well/1",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "well/2",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "well/3",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "stage/9",
+     "px": [152, 63],
+     "ink": [2, 0, 150, 61]
+    },
+    {
+     "id": "stage/10",
+     "px": [168, 63],
+     "ink": [2, 0, 166, 61]
+    },
+    {
+     "id": "stage/sail",
+     "px": [42, 62],
+     "ink": [2, 0, 40, 62]
+    },
+    {
+     "id": "stage/wake",
+     "px": [96, 80],
+     "ink": [0, 0, 96, 80]
+    },
+    {
+     "id": "rail/0",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "rail/1",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "rail/2",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "rail/3",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "window/snow/0",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "window/snow/1",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "window/snow/2",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "window/snow/3",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "window/stage/0",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "window/stage/1",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "window/stage/2",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    },
+    {
+     "id": "window/stage/3",
+     "px": [160, 64],
+     "ink": [0, 0, 160, 64]
+    }
+   ]
+  },
+  {
    "purpose": "木桥村三位人物的动作与肖像",
    "source": "Riverside 原创 · scripts/opening-pixel-art.py",
    "collision": "原地站立，占脚下 1 格",
@@ -818,16 +1347,16 @@
     },
     {
      "id": "adventure/prop/barrel/0",
-     "px": [16, 16],
-     "ink": [3, 1, 15, 16],
+     "px": [20, 20],
+     "ink": [1, 2, 20, 20],
      "blocks": [
       [0, 0]
      ]
     },
     {
      "id": "adventure/prop/crate/0",
-     "px": [16, 16],
-     "ink": [2, 0, 16, 16],
+     "px": [20, 20],
+     "ink": [1, 3, 20, 20],
      "blocks": [
       [0, 0]
      ]
@@ -971,12 +1500,12 @@
     {
      "id": "adventure/yard/watch",
      "px": [70, 114],
-     "ink": [0, 0, 70, 114]
+     "ink": [1, 1, 69, 114]
     },
     {
      "id": "adventure/yard/granary",
      "px": [70, 114],
-     "ink": [0, 0, 70, 114]
+     "ink": [1, 46, 69, 113]
     },
     {
      "id": "adventure/yard/chicken",
@@ -1000,13 +1529,13 @@
     },
     {
      "id": "adventure/yard/basket",
-     "px": [16, 16],
-     "ink": [1, 0, 15, 16]
+     "px": [20, 20],
+     "ink": [1, 4, 20, 20]
     },
     {
      "id": "adventure/yard/empty-sack",
-     "px": [16, 16],
-     "ink": [2, 1, 14, 16]
+     "px": [20, 20],
+     "ink": [1, 2, 20, 20]
     },
     {
      "id": "adventure/chest/false",
@@ -1307,73 +1836,133 @@
    "assets": [
     {
      "id": "gate/false",
-     "px": [74, 68],
-     "ink": [1, 5, 73, 68]
+     "px": [74, 103],
+     "ink": [1, 0, 73, 103]
+    },
+    {
+     "id": "watch-fire/false/0",
+     "px": [24, 37],
+     "ink": [2, 5, 23, 37]
+    },
+    {
+     "id": "watch-fire/false/1",
+     "px": [24, 37],
+     "ink": [2, 4, 23, 37]
+    },
+    {
+     "id": "watch-fire/false/2",
+     "px": [24, 37],
+     "ink": [2, 3, 23, 37]
+    },
+    {
+     "id": "watch-fire/false/3",
+     "px": [24, 37],
+     "ink": [2, 2, 23, 37]
+    },
+    {
+     "id": "watch-fire/false/4",
+     "px": [24, 37],
+     "ink": [2, 9, 23, 37]
+    },
+    {
+     "id": "watch-fire/false/5",
+     "px": [24, 37],
+     "ink": [2, 3, 23, 37]
     },
     {
      "id": "gate/true",
-     "px": [74, 68],
-     "ink": [1, 5, 73, 68]
+     "px": [74, 103],
+     "ink": [1, 0, 73, 103]
+    },
+    {
+     "id": "watch-fire/true/0",
+     "px": [24, 37],
+     "ink": [2, 5, 23, 37]
+    },
+    {
+     "id": "watch-fire/true/1",
+     "px": [24, 37],
+     "ink": [2, 4, 23, 37]
+    },
+    {
+     "id": "watch-fire/true/2",
+     "px": [24, 37],
+     "ink": [2, 3, 23, 37]
+    },
+    {
+     "id": "watch-fire/true/3",
+     "px": [24, 37],
+     "ink": [2, 2, 23, 37]
+    },
+    {
+     "id": "watch-fire/true/4",
+     "px": [24, 37],
+     "ink": [2, 9, 23, 37]
+    },
+    {
+     "id": "watch-fire/true/5",
+     "px": [24, 37],
+     "ink": [2, 3, 23, 37]
     },
     {
      "id": "warden/false/idle",
      "px": [62, 63],
-     "ink": [8, 5, 60, 63]
+     "ink": [8, 0, 60, 63]
     },
     {
      "id": "warden/false/windup",
      "px": [62, 63],
-     "ink": [8, 2, 59, 63]
+     "ink": [8, 0, 59, 63]
     },
     {
      "id": "warden/false/impact",
      "px": [62, 63],
-     "ink": [8, 5, 61, 63]
+     "ink": [8, 0, 61, 63]
     },
     {
      "id": "warden/false/echo",
      "px": [62, 63],
-     "ink": [8, 2, 59, 63]
+     "ink": [8, 0, 59, 63]
     },
     {
      "id": "warden/false/stunned",
      "px": [62, 63],
-     "ink": [8, 8, 60, 63]
+     "ink": [8, 3, 60, 63]
     },
     {
      "id": "warden/false/kneel",
      "px": [62, 63],
-     "ink": [8, 17, 60, 63]
+     "ink": [8, 12, 60, 63]
     },
     {
      "id": "warden/true/idle",
      "px": [62, 63],
-     "ink": [8, 5, 60, 63]
+     "ink": [8, 0, 60, 63]
     },
     {
      "id": "warden/true/windup",
      "px": [62, 63],
-     "ink": [8, 2, 59, 63]
+     "ink": [8, 0, 59, 63]
     },
     {
      "id": "warden/true/impact",
      "px": [62, 63],
-     "ink": [8, 5, 61, 63]
+     "ink": [8, 0, 61, 63]
     },
     {
      "id": "warden/true/echo",
      "px": [62, 63],
-     "ink": [8, 2, 59, 63]
+     "ink": [8, 0, 59, 63]
     },
     {
      "id": "warden/true/stunned",
      "px": [62, 63],
-     "ink": [8, 8, 60, 63]
+     "ink": [8, 3, 60, 63]
     },
     {
      "id": "warden/true/kneel",
      "px": [62, 63],
-     "ink": [8, 17, 60, 63]
+     "ink": [8, 12, 60, 63]
     },
     {
      "id": "opening/wagon",
@@ -1414,6 +2003,2175 @@
      "id": "opening/flag",
      "px": [26, 48],
      "ink": [1, 3, 25, 48]
+    }
+   ]
+  },
+  {
+   "purpose": "实地机关",
+   "source": "src/client/trial-art.ts、wayfarer-art.ts",
+   "collision": "占目标所在格",
+   "states": "示例初态和完成态；操作中由种子及记录重绘",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "trial/balance/ready",
+     "px": [32, 28],
+     "ink": [0, 3, 32, 28]
+    },
+    {
+     "id": "trial/balance/solved",
+     "px": [32, 28],
+     "ink": [0, 3, 32, 28]
+    },
+    {
+     "id": "trial/echo/ready",
+     "px": [32, 28],
+     "ink": [1, 3, 32, 28]
+    },
+    {
+     "id": "trial/echo/solved",
+     "px": [32, 28],
+     "ink": [1, 3, 32, 28]
+    },
+    {
+     "id": "trial/beacon/ready",
+     "px": [32, 28],
+     "ink": [1, 1, 32, 28]
+    },
+    {
+     "id": "trial/beacon/solved",
+     "px": [32, 28],
+     "ink": [1, 1, 32, 28]
+    },
+    {
+     "id": "trial/millrace/ready",
+     "px": [32, 28],
+     "ink": [2, 1, 31, 28]
+    },
+    {
+     "id": "trial/millrace/solved",
+     "px": [32, 28],
+     "ink": [2, 1, 31, 28]
+    },
+    {
+     "id": "trial/boatman/ready",
+     "px": [32, 28],
+     "ink": [2, 2, 31, 28]
+    },
+    {
+     "id": "trial/boatman/solved",
+     "px": [32, 28],
+     "ink": [2, 2, 31, 28]
+    },
+    {
+     "id": "trial/quarry/ready",
+     "px": [32, 28],
+     "ink": [1, 10, 31, 28]
+    },
+    {
+     "id": "trial/quarry/solved",
+     "px": [32, 28],
+     "ink": [1, 1, 31, 28]
+    },
+    {
+     "id": "trial/tracks/ready",
+     "px": [32, 28],
+     "ink": [2, 5, 31, 28]
+    },
+    {
+     "id": "trial/tracks/solved",
+     "px": [32, 28],
+     "ink": [2, 5, 31, 28]
+    },
+    {
+     "id": "trial/patrol/ready",
+     "px": [32, 28],
+     "ink": [1, 1, 32, 28]
+    },
+    {
+     "id": "trial/patrol/solved",
+     "px": [32, 28],
+     "ink": [1, 1, 32, 28]
+    },
+    {
+     "id": "trial/clockwork/ready",
+     "px": [32, 28],
+     "ink": [1, 2, 32, 28]
+    },
+    {
+     "id": "trial/clockwork/solved",
+     "px": [32, 28],
+     "ink": [1, 0, 32, 28]
+    },
+    {
+     "id": "clockwork/workshop",
+     "px": [72, 78],
+     "ink": [3, 1, 70, 78]
+    },
+    {
+     "id": "clockwork/bench/0",
+     "px": [160, 72],
+     "ink": [0, 0, 160, 72]
+    },
+    {
+     "id": "clockwork/bench/4",
+     "px": [160, 72],
+     "ink": [0, 0, 160, 72]
+    },
+    {
+     "id": "clockwork/bench/11",
+     "px": [160, 72],
+     "ink": [0, 0, 160, 72]
+    },
+    {
+     "id": "clockwork/bench/24",
+     "px": [160, 72],
+     "ink": [0, 0, 160, 72]
+    }
+   ]
+  },
+  {
+   "purpose": "月铃谷和旅途野兽",
+   "source": "src/client/bestiary-art.ts",
+   "collision": "交战时所在格",
+   "states": "朝右四帧，另有转向、蓄力、破绽和停歇",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "guest/woodbird/0",
+     "px": [20, 17],
+     "ink": [1, 1, 20, 17]
+    },
+    {
+     "id": "guest/woodbird/4",
+     "px": [20, 17],
+     "ink": [1, 1, 20, 17]
+    },
+    {
+     "id": "guest/hedgehog/0",
+     "px": [20, 17],
+     "ink": [2, 3, 19, 17]
+    },
+    {
+     "id": "guest/hedgehog/4",
+     "px": [20, 17],
+     "ink": [2, 4, 19, 17]
+    },
+    {
+     "id": "wild/ram/idle/0",
+     "px": [32, 32],
+     "ink": [1, 5, 27, 27]
+    },
+    {
+     "id": "wild/ram/idle/1",
+     "px": [32, 32],
+     "ink": [1, 6, 27, 27]
+    },
+    {
+     "id": "wild/ram/idle/2",
+     "px": [32, 32],
+     "ink": [1, 5, 27, 27]
+    },
+    {
+     "id": "wild/ram/idle/3",
+     "px": [32, 32],
+     "ink": [1, 5, 27, 27]
+    },
+    {
+     "id": "wild/ram/windup/0",
+     "px": [32, 32],
+     "ink": [1, 9, 27, 27]
+    },
+    {
+     "id": "wild/ram/windup/1",
+     "px": [32, 32],
+     "ink": [1, 10, 27, 27]
+    },
+    {
+     "id": "wild/ram/windup/2",
+     "px": [32, 32],
+     "ink": [1, 9, 27, 27]
+    },
+    {
+     "id": "wild/ram/windup/3",
+     "px": [32, 32],
+     "ink": [1, 9, 27, 27]
+    },
+    {
+     "id": "wild/ram/dazed/0",
+     "px": [32, 32],
+     "ink": [1, 4, 27, 27]
+    },
+    {
+     "id": "wild/ram/dazed/1",
+     "px": [32, 32],
+     "ink": [1, 6, 27, 27]
+    },
+    {
+     "id": "wild/ram/dazed/2",
+     "px": [32, 32],
+     "ink": [1, 4, 27, 27]
+    },
+    {
+     "id": "wild/ram/dazed/3",
+     "px": [32, 32],
+     "ink": [1, 4, 27, 27]
+    },
+    {
+     "id": "wild/ram/rest/0",
+     "px": [32, 32],
+     "ink": [1, 10, 30, 28]
+    },
+    {
+     "id": "wild/ram/rest/1",
+     "px": [32, 32],
+     "ink": [1, 11, 30, 28]
+    },
+    {
+     "id": "wild/ram/rest/2",
+     "px": [32, 32],
+     "ink": [1, 10, 30, 28]
+    },
+    {
+     "id": "wild/ram/rest/3",
+     "px": [32, 32],
+     "ink": [1, 10, 30, 28]
+    },
+    {
+     "id": "wild/crab/idle/0",
+     "px": [32, 32],
+     "ink": [2, 13, 30, 27]
+    },
+    {
+     "id": "wild/crab/idle/1",
+     "px": [32, 32],
+     "ink": [2, 12, 30, 27]
+    },
+    {
+     "id": "wild/crab/idle/2",
+     "px": [32, 32],
+     "ink": [2, 13, 30, 27]
+    },
+    {
+     "id": "wild/crab/idle/3",
+     "px": [32, 32],
+     "ink": [2, 13, 30, 27]
+    },
+    {
+     "id": "wild/crab/windup/0",
+     "px": [32, 32],
+     "ink": [2, 2, 30, 27]
+    },
+    {
+     "id": "wild/crab/windup/1",
+     "px": [32, 32],
+     "ink": [2, 3, 30, 27]
+    },
+    {
+     "id": "wild/crab/windup/2",
+     "px": [32, 32],
+     "ink": [2, 2, 30, 27]
+    },
+    {
+     "id": "wild/crab/windup/3",
+     "px": [32, 32],
+     "ink": [2, 3, 30, 27]
+    },
+    {
+     "id": "wild/crab/dazed/0",
+     "px": [32, 32],
+     "ink": [2, 13, 30, 27]
+    },
+    {
+     "id": "wild/crab/dazed/1",
+     "px": [32, 32],
+     "ink": [2, 12, 30, 27]
+    },
+    {
+     "id": "wild/crab/dazed/2",
+     "px": [32, 32],
+     "ink": [2, 13, 30, 27]
+    },
+    {
+     "id": "wild/crab/dazed/3",
+     "px": [32, 32],
+     "ink": [2, 13, 30, 27]
+    },
+    {
+     "id": "wild/glasswing/idle/0",
+     "px": [32, 32],
+     "ink": [2, 3, 30, 27]
+    },
+    {
+     "id": "wild/glasswing/idle/1",
+     "px": [32, 32],
+     "ink": [5, 2, 27, 27]
+    },
+    {
+     "id": "wild/glasswing/idle/2",
+     "px": [32, 32],
+     "ink": [9, 3, 23, 27]
+    },
+    {
+     "id": "wild/glasswing/idle/3",
+     "px": [32, 32],
+     "ink": [4, 4, 28, 27]
+    },
+    {
+     "id": "wild/glasswing/windup/0",
+     "px": [32, 32],
+     "ink": [2, 3, 30, 27]
+    },
+    {
+     "id": "wild/glasswing/windup/1",
+     "px": [32, 32],
+     "ink": [4, 2, 27, 27]
+    },
+    {
+     "id": "wild/glasswing/windup/2",
+     "px": [32, 32],
+     "ink": [5, 3, 28, 27]
+    },
+    {
+     "id": "wild/glasswing/windup/3",
+     "px": [32, 32],
+     "ink": [4, 4, 29, 27]
+    },
+    {
+     "id": "wild/glasswing/dazed/0",
+     "px": [32, 32],
+     "ink": [9, 8, 23, 27]
+    },
+    {
+     "id": "wild/glasswing/dazed/1",
+     "px": [32, 32],
+     "ink": [9, 7, 23, 27]
+    },
+    {
+     "id": "wild/glasswing/dazed/2",
+     "px": [32, 32],
+     "ink": [9, 8, 23, 27]
+    },
+    {
+     "id": "wild/glasswing/dazed/3",
+     "px": [32, 32],
+     "ink": [9, 9, 23, 27]
+    },
+    {
+     "id": "wild/glasswing/rest/0",
+     "px": [32, 32],
+     "ink": [4, 6, 29, 27]
+    },
+    {
+     "id": "wild/glasswing/rest/1",
+     "px": [32, 32],
+     "ink": [4, 6, 29, 27]
+    },
+    {
+     "id": "wild/glasswing/rest/2",
+     "px": [32, 32],
+     "ink": [4, 6, 29, 27]
+    },
+    {
+     "id": "wild/glasswing/rest/3",
+     "px": [32, 32],
+     "ink": [4, 6, 29, 27]
+    },
+    {
+     "id": "wild/fox/idle/0",
+     "px": [32, 32],
+     "ink": [1, 4, 29, 27]
+    },
+    {
+     "id": "wild/fox/idle/1",
+     "px": [32, 32],
+     "ink": [1, 3, 29, 27]
+    },
+    {
+     "id": "wild/fox/idle/2",
+     "px": [32, 32],
+     "ink": [1, 4, 29, 27]
+    },
+    {
+     "id": "wild/fox/idle/3",
+     "px": [32, 32],
+     "ink": [1, 4, 29, 27]
+    },
+    {
+     "id": "wild/fox/windup/0",
+     "px": [32, 32],
+     "ink": [1, 3, 29, 27]
+    },
+    {
+     "id": "wild/fox/windup/1",
+     "px": [32, 32],
+     "ink": [1, 2, 29, 27]
+    },
+    {
+     "id": "wild/fox/windup/2",
+     "px": [32, 32],
+     "ink": [1, 3, 29, 27]
+    },
+    {
+     "id": "wild/fox/windup/3",
+     "px": [32, 32],
+     "ink": [1, 4, 29, 27]
+    },
+    {
+     "id": "wild/fox/dazed/0",
+     "px": [32, 32],
+     "ink": [1, 6, 29, 27]
+    },
+    {
+     "id": "wild/fox/dazed/1",
+     "px": [32, 32],
+     "ink": [1, 5, 29, 27]
+    },
+    {
+     "id": "wild/fox/dazed/2",
+     "px": [32, 32],
+     "ink": [1, 6, 29, 27]
+    },
+    {
+     "id": "wild/fox/dazed/3",
+     "px": [32, 32],
+     "ink": [1, 7, 29, 27]
+    },
+    {
+     "id": "wild/fox/rest/0",
+     "px": [32, 32],
+     "ink": [1, 11, 29, 28]
+    },
+    {
+     "id": "wild/fox/rest/1",
+     "px": [32, 32],
+     "ink": [1, 10, 29, 28]
+    },
+    {
+     "id": "wild/fox/rest/2",
+     "px": [32, 32],
+     "ink": [1, 11, 29, 28]
+    },
+    {
+     "id": "wild/fox/rest/3",
+     "px": [32, 32],
+     "ink": [1, 12, 29, 28]
+    }
+   ]
+  },
+  {
+   "purpose": "木桥旅店",
+   "source": "src/client/hearth-art.ts",
+   "collision": "室内全景和外墙",
+   "states": "六种经历图案，炉火、窗景、人物和猫按十二帧循环",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "inn/crest/bells",
+     "px": [17, 24],
+     "ink": [0, 0, 17, 24]
+    },
+    {
+     "id": "inn/crest/wheat",
+     "px": [17, 24],
+     "ink": [0, 0, 17, 24]
+    },
+    {
+     "id": "inn/crest/skiff",
+     "px": [17, 24],
+     "ink": [0, 0, 17, 24]
+    },
+    {
+     "id": "inn/crest/lamb",
+     "px": [17, 24],
+     "ink": [0, 0, 17, 24]
+    },
+    {
+     "id": "inn/crest/star",
+     "px": [17, 24],
+     "ink": [0, 0, 17, 24]
+    },
+    {
+     "id": "inn/crest/fern",
+     "px": [17, 24],
+     "ink": [0, 0, 17, 24]
+    },
+    {
+     "id": "inn/evening",
+     "px": [288, 96],
+     "ink": [0, 0, 288, 96]
+    },
+    {
+     "id": "inn/tale/0",
+     "px": [288, 96],
+     "ink": [0, 0, 288, 96]
+    },
+    {
+     "id": "inn/tale/1",
+     "px": [288, 96],
+     "ink": [0, 0, 288, 96]
+    },
+    {
+     "id": "inn/tale/2",
+     "px": [288, 96],
+     "ink": [0, 0, 288, 96]
+    },
+    {
+     "id": "inn/tale/3",
+     "px": [288, 96],
+     "ink": [0, 0, 288, 96]
+    },
+    {
+     "id": "inn/tale/4",
+     "px": [288, 96],
+     "ink": [0, 0, 288, 96]
+    },
+    {
+     "id": "inn/tale/5",
+     "px": [288, 96],
+     "ink": [0, 0, 288, 96]
+    },
+    {
+     "id": "inn/tale/6",
+     "px": [288, 96],
+     "ink": [0, 0, 288, 96]
+    },
+    {
+     "id": "inn/tale/7",
+     "px": [288, 96],
+     "ink": [0, 0, 288, 96]
+    },
+    {
+     "id": "inn/tale/8",
+     "px": [288, 96],
+     "ink": [0, 0, 288, 96]
+    },
+    {
+     "id": "inn/tale/9",
+     "px": [288, 96],
+     "ink": [0, 0, 288, 96]
+    },
+    {
+     "id": "inn/tale/10",
+     "px": [288, 96],
+     "ink": [0, 0, 288, 96]
+    },
+    {
+     "id": "inn/tale/11",
+     "px": [288, 96],
+     "ink": [0, 0, 288, 96]
+    }
+   ]
+  },
+  {
+   "purpose": "三盏归灯",
+   "source": "src/client/river-light-art.ts",
+   "collision": "木桥夜景和随身河灯",
+   "states": "三种纸灯和三份亲历过的故事",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "lights/pack/0",
+     "px": [8, 10],
+     "ink": [0, 0, 7, 10]
+    },
+    {
+     "id": "lights/pack/1",
+     "px": [8, 10],
+     "ink": [0, 0, 7, 10]
+    },
+    {
+     "id": "lights/pack/2",
+     "px": [8, 10],
+     "ink": [0, 0, 7, 10]
+    },
+    {
+     "id": "lights/landing/0",
+     "px": [288, 108],
+     "ink": [0, 0, 288, 108]
+    },
+    {
+     "id": "lights/landing/1",
+     "px": [288, 108],
+     "ink": [0, 0, 288, 108]
+    },
+    {
+     "id": "lights/landing/2",
+     "px": [288, 108],
+     "ink": [0, 0, 288, 108]
+    },
+    {
+     "id": "lights/landing/3",
+     "px": [288, 108],
+     "ink": [0, 0, 288, 108]
+    }
+   ]
+  },
+  {
+   "purpose": "月铃谷与栗米",
+   "source": "src/client/vale-art.ts",
+   "collision": "地标按场景表，随行时不挡路",
+   "states": "铃柱、梨树、归队与两种佩铃",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "vale/pear/false",
+     "px": [80, 80],
+     "ink": [0, 3, 78, 80]
+    },
+    {
+     "id": "vale/post/false/false",
+     "px": [28, 36],
+     "ink": [2, 0, 27, 36]
+    },
+    {
+     "id": "vale/post/true/false",
+     "px": [28, 36],
+     "ink": [2, 0, 27, 36]
+    },
+    {
+     "id": "vale/pear/true",
+     "px": [80, 80],
+     "ink": [0, 3, 78, 80]
+    },
+    {
+     "id": "vale/post/false/true",
+     "px": [28, 36],
+     "ink": [2, 0, 27, 36]
+    },
+    {
+     "id": "vale/post/true/true",
+     "px": [28, 36],
+     "ink": [2, 0, 27, 36]
+    },
+    {
+     "id": "vale/lamb/none/0",
+     "px": [20, 17],
+     "ink": [0, 3, 19, 17]
+    },
+    {
+     "id": "vale/lamb/none/1",
+     "px": [20, 17],
+     "ink": [0, 3, 19, 17]
+    },
+    {
+     "id": "vale/lamb/none/2",
+     "px": [20, 17],
+     "ink": [0, 2, 19, 17]
+    },
+    {
+     "id": "vale/lamb/none/3",
+     "px": [20, 17],
+     "ink": [0, 3, 19, 17]
+    },
+    {
+     "id": "vale/lamb/seek/0",
+     "px": [20, 17],
+     "ink": [0, 3, 19, 17]
+    },
+    {
+     "id": "vale/lamb/seek/1",
+     "px": [20, 17],
+     "ink": [0, 3, 19, 17]
+    },
+    {
+     "id": "vale/lamb/seek/2",
+     "px": [20, 17],
+     "ink": [0, 2, 19, 17]
+    },
+    {
+     "id": "vale/lamb/seek/3",
+     "px": [20, 17],
+     "ink": [0, 3, 19, 17]
+    },
+    {
+     "id": "vale/lamb/shield/0",
+     "px": [20, 17],
+     "ink": [0, 3, 19, 17]
+    },
+    {
+     "id": "vale/lamb/shield/1",
+     "px": [20, 17],
+     "ink": [0, 3, 19, 17]
+    },
+    {
+     "id": "vale/lamb/shield/2",
+     "px": [20, 17],
+     "ink": [0, 2, 19, 17]
+    },
+    {
+     "id": "vale/lamb/shield/3",
+     "px": [20, 17],
+     "ink": [0, 3, 19, 17]
+    },
+    {
+     "id": "vale/shrine/0",
+     "px": [62, 57],
+     "ink": [1, 1, 62, 57]
+    },
+    {
+     "id": "vale/shrine/1",
+     "px": [62, 57],
+     "ink": [1, 1, 62, 57]
+    },
+    {
+     "id": "vale/shrine/2",
+     "px": [62, 57],
+     "ink": [1, 1, 62, 57]
+    },
+    {
+     "id": "vale/shrine/3",
+     "px": [62, 57],
+     "ink": [1, 1, 62, 57]
+    },
+    {
+     "id": "vale/shrine/4",
+     "px": [62, 57],
+     "ink": [1, 1, 62, 57]
+    },
+    {
+     "id": "vale/tent",
+     "px": [58, 41],
+     "ink": [1, 1, 58, 41]
+    }
+   ]
+  },
+  {
+   "purpose": "旅途中的线索",
+   "source": "src/client/clue-art.ts",
+   "collision": "沿用调查点及物件的阻挡格",
+   "states": "依据名称和场景特征选取",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "clue/chest",
+     "px": [24, 26],
+     "ink": [3, 10, 22, 26]
+    },
+    {
+     "id": "clue/ledger",
+     "px": [24, 26],
+     "ink": [2, 6, 22, 26]
+    },
+    {
+     "id": "clue/rack",
+     "px": [24, 26],
+     "ink": [1, 6, 23, 26]
+    },
+    {
+     "id": "clue/sacks",
+     "px": [24, 26],
+     "ink": [3, 9, 22, 26]
+    },
+    {
+     "id": "clue/trail",
+     "px": [24, 26],
+     "ink": [3, 4, 21, 25]
+    },
+    {
+     "id": "clue/planks",
+     "px": [24, 26],
+     "ink": [2, 8, 22, 26]
+    },
+    {
+     "id": "clue/stone",
+     "px": [24, 26],
+     "ink": [3, 10, 22, 26]
+    },
+    {
+     "id": "clue/cloth",
+     "px": [24, 26],
+     "ink": [3, 3, 22, 26]
+    },
+    {
+     "id": "clue/lantern",
+     "px": [24, 26],
+     "ink": [3, 2, 22, 26]
+    },
+    {
+     "id": "clue/rope",
+     "px": [24, 26],
+     "ink": [3, 9, 22, 26]
+    },
+    {
+     "id": "clue/sprig",
+     "px": [24, 26],
+     "ink": [3, 7, 22, 26]
+    },
+    {
+     "id": "clue/handle",
+     "px": [24, 26],
+     "ink": [2, 4, 22, 26]
+    },
+    {
+     "id": "clue/bell",
+     "px": [24, 26],
+     "ink": [3, 2, 22, 26]
+    },
+    {
+     "id": "clue/reeds",
+     "px": [24, 26],
+     "ink": [2, 8, 23, 26]
+    },
+    {
+     "id": "clue/note",
+     "px": [24, 26],
+     "ink": [2, 4, 22, 26]
+    },
+    {
+     "id": "clue/fire",
+     "px": [24, 26],
+     "ink": [1, 6, 24, 26]
+    },
+    {
+     "id": "clue/scale",
+     "px": [24, 26],
+     "ink": [1, 5, 24, 26]
+    },
+    {
+     "id": "clue/notice",
+     "px": [30, 30],
+     "ink": [0, 2, 30, 30]
+    },
+    {
+     "id": "clue/waymark",
+     "px": [24, 27],
+     "ink": [1, 1, 23, 27]
+    },
+    {
+     "id": "clue/coffer",
+     "px": [24, 23],
+     "ink": [1, 3, 24, 23]
+    },
+    {
+     "id": "clue/well",
+     "px": [36, 39],
+     "ink": [1, 2, 35, 39]
+    },
+    {
+     "id": "clue/cauldron",
+     "px": [24, 26],
+     "ink": [1, 3, 23, 26]
+    },
+    {
+     "id": "clue/price",
+     "px": [24, 26],
+     "ink": [2, 6, 23, 26]
+    },
+    {
+     "id": "clue/gauge",
+     "px": [24, 26],
+     "ink": [2, 1, 23, 26]
+    },
+    {
+     "id": "clue/badges",
+     "px": [24, 26],
+     "ink": [1, 4, 23, 26]
+    },
+    {
+     "id": "clue/chock",
+     "px": [24, 26],
+     "ink": [0, 7, 24, 26]
+    },
+    {
+     "id": "clue/pulley",
+     "px": [24, 26],
+     "ink": [1, 2, 23, 26]
+    },
+    {
+     "id": "clue/winch",
+     "px": [24, 26],
+     "ink": [1, 3, 24, 26]
+    },
+    {
+     "id": "clue/root",
+     "px": [24, 26],
+     "ink": [0, 6, 24, 26]
+    },
+    {
+     "id": "clue/horn",
+     "px": [24, 26],
+     "ink": [2, 9, 22, 26]
+    },
+    {
+     "id": "clue/feather",
+     "px": [24, 26],
+     "ink": [3, 3, 22, 26]
+    },
+    {
+     "id": "clue/cart",
+     "px": [24, 26],
+     "ink": [1, 7, 23, 26]
+    },
+    {
+     "id": "clue/window",
+     "px": [42, 43],
+     "ink": [1, 1, 42, 43]
+    },
+    {
+     "id": "clue/frame",
+     "px": [18, 22],
+     "ink": [1, 0, 18, 22]
+    },
+    {
+     "id": "clue/playbill",
+     "px": [24, 29],
+     "ink": [1, 0, 24, 29]
+    },
+    {
+     "id": "clue/mail",
+     "px": [24, 26],
+     "ink": [2, 1, 23, 26]
+    },
+    {
+     "id": "clue/bench",
+     "px": [24, 26],
+     "ink": [1, 3, 23, 26]
+    },
+    {
+     "id": "clue/basket",
+     "px": [24, 26],
+     "ink": [2, 3, 22, 26]
+    },
+    {
+     "id": "clue/track",
+     "px": [24, 26],
+     "ink": [2, 5, 22, 26]
+    },
+    {
+     "id": "clue/hornWest",
+     "px": [34, 30],
+     "ink": [0, 1, 32, 30]
+    },
+    {
+     "id": "clue/hornEast",
+     "px": [34, 30],
+     "ink": [2, 1, 34, 30]
+    },
+    {
+     "id": "clue/kiteBench",
+     "px": [36, 30],
+     "ink": [3, 3, 34, 30]
+    },
+    {
+     "id": "clue/kiteRail",
+     "px": [38, 37],
+     "ink": [2, 1, 37, 37]
+    },
+    {
+     "id": "clue/mailbox",
+     "px": [24, 30],
+     "ink": [2, 1, 23, 30]
+    },
+    {
+     "id": "clue/clips",
+     "px": [50, 34],
+     "ink": [3, 1, 48, 34]
+    },
+    {
+     "id": "clue/worktable",
+     "px": [36, 30],
+     "ink": [3, 3, 34, 30]
+    },
+    {
+     "id": "clue/casement",
+     "px": [42, 40],
+     "ink": [2, 4, 41, 40]
+    },
+    {
+     "id": "clue/valve",
+     "px": [32, 34],
+     "ink": [1, 2, 32, 34]
+    },
+    {
+     "id": "clue/bluepot",
+     "px": [32, 29],
+     "ink": [2, 2, 31, 29]
+    },
+    {
+     "id": "clue/planter",
+     "px": [32, 29],
+     "ink": [2, 2, 31, 29]
+    },
+    {
+     "id": "clue/comb",
+     "px": [23, 27],
+     "ink": [0, 0, 23, 27]
+    },
+    {
+     "id": "clue/echoStone",
+     "px": [22, 18],
+     "ink": [1, 1, 22, 18]
+    },
+    {
+     "id": "clue/sunStone",
+     "px": [22, 18],
+     "ink": [1, 2, 22, 18]
+    },
+    {
+     "id": "clue/apples",
+     "px": [24, 22],
+     "ink": [1, 2, 24, 22]
+    },
+    {
+     "id": "clue/scallions",
+     "px": [24, 25],
+     "ink": [0, 2, 24, 25]
+    },
+    {
+     "id": "clue/oven",
+     "px": [34, 32],
+     "ink": [0, 0, 34, 32]
+    },
+    {
+     "id": "clue/recipe",
+     "px": [26, 22],
+     "ink": [1, 0, 26, 22]
+    },
+    {
+     "id": "clue/shellDoor",
+     "px": [32, 37],
+     "ink": [1, 3, 32, 37]
+    },
+    {
+     "id": "clue/bridgeDrum",
+     "px": [30, 24],
+     "ink": [1, 2, 30, 24]
+    },
+    {
+     "id": "clue/diveBell",
+     "px": [26, 31],
+     "ink": [1, 1, 26, 31]
+    },
+    {
+     "id": "clue/tideStone",
+     "px": [24, 27],
+     "ink": [0, 1, 24, 27]
+    },
+    {
+     "id": "clue/costumes",
+     "px": [28, 23],
+     "ink": [1, 2, 28, 23]
+    },
+    {
+     "id": "clue/blueFlag",
+     "px": [24, 30],
+     "ink": [1, 0, 24, 30]
+    },
+    {
+     "id": "clue/redFlag",
+     "px": [24, 30],
+     "ink": [1, 0, 24, 30]
+    },
+    {
+     "id": "clue/iceStar",
+     "px": [30, 19],
+     "ink": [1, 0, 30, 18]
+    },
+    {
+     "id": "clue/startLine",
+     "px": [40, 12],
+     "ink": [1, 0, 39, 12]
+    }
+   ]
+  },
+  {
+   "purpose": "手艺铺与航路",
+   "source": "src/client/trade-art.ts",
+   "collision": "沿用原有建筑和树丛占地",
+   "states": "按公开地名与职业选择，不读取后续情节",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "facade/post",
+     "px": [70, 64],
+     "ink": [1, 1, 70, 64]
+    },
+    {
+     "id": "facade/pilot",
+     "px": [68, 86],
+     "ink": [1, 1, 68, 86]
+    },
+    {
+     "id": "facade/kite",
+     "px": [70, 64],
+     "ink": [1, 7, 70, 64]
+    },
+    {
+     "id": "facade/glass",
+     "px": [82, 66],
+     "ink": [2, 2, 82, 65]
+    },
+    {
+     "id": "facade/chapel",
+     "px": [68, 72],
+     "ink": [1, 0, 67, 72]
+    },
+    {
+     "id": "facade/belfry",
+     "px": [70, 60],
+     "ink": [1, 0, 68, 60]
+    },
+    {
+     "id": "facade/bakery",
+     "px": [70, 61],
+     "ink": [0, 1, 69, 61]
+    },
+    {
+     "id": "facade/reef",
+     "px": [62, 67],
+     "ink": [2, 1, 62, 67]
+    },
+    {
+     "id": "facade/rink",
+     "px": [58, 49],
+     "ink": [1, 0, 58, 49]
+    },
+    {
+     "id": "facade/net",
+     "px": [56, 49],
+     "ink": [1, 2, 56, 49]
+    },
+    {
+     "id": "facade/boathouse",
+     "px": [56, 49],
+     "ink": [1, 4, 56, 49]
+    },
+    {
+     "id": "facade/wind-gate",
+     "px": [58, 53],
+     "ink": [1, 1, 58, 53]
+    },
+    {
+     "id": "cloister/0/0",
+     "px": [16, 23],
+     "ink": [0, 1, 16, 23]
+    },
+    {
+     "id": "cloister/0/1",
+     "px": [16, 23],
+     "ink": [0, 0, 16, 23]
+    },
+    {
+     "id": "cloister/0/2",
+     "px": [16, 23],
+     "ink": [0, 0, 16, 23]
+    },
+    {
+     "id": "cloister/0/3",
+     "px": [16, 23],
+     "ink": [0, 0, 16, 23]
+    },
+    {
+     "id": "cloister/1/0",
+     "px": [16, 23],
+     "ink": [0, 1, 16, 23]
+    },
+    {
+     "id": "cloister/1/1",
+     "px": [16, 23],
+     "ink": [0, 0, 16, 23]
+    },
+    {
+     "id": "cloister/1/2",
+     "px": [16, 23],
+     "ink": [0, 0, 16, 23]
+    },
+    {
+     "id": "cloister/1/3",
+     "px": [16, 23],
+     "ink": [0, 0, 16, 23]
+    },
+    {
+     "id": "cloister/2/0",
+     "px": [16, 23],
+     "ink": [0, 1, 16, 23]
+    },
+    {
+     "id": "cloister/2/1",
+     "px": [16, 23],
+     "ink": [0, 0, 16, 23]
+    },
+    {
+     "id": "cloister/2/2",
+     "px": [16, 23],
+     "ink": [0, 0, 16, 23]
+    },
+    {
+     "id": "cloister/2/3",
+     "px": [16, 23],
+     "ink": [0, 0, 16, 23]
+    },
+    {
+     "id": "cloister/3/0",
+     "px": [16, 23],
+     "ink": [0, 1, 16, 23]
+    },
+    {
+     "id": "cloister/3/1",
+     "px": [16, 23],
+     "ink": [0, 0, 16, 23]
+    },
+    {
+     "id": "cloister/3/2",
+     "px": [16, 23],
+     "ink": [0, 0, 16, 23]
+    },
+    {
+     "id": "cloister/3/3",
+     "px": [16, 23],
+     "ink": [0, 0, 16, 23]
+    },
+    {
+     "id": "sunlit-gate/false",
+     "px": [16, 23],
+     "ink": [0, 1, 16, 23]
+    },
+    {
+     "id": "sunlit-gate/true",
+     "px": [16, 23],
+     "ink": [0, 1, 16, 21]
+    },
+    {
+     "id": "chimes/quiet",
+     "px": [42, 31],
+     "ink": [0, 1, 42, 31]
+    },
+    {
+     "id": "chimes/0",
+     "px": [42, 31],
+     "ink": [0, 0, 42, 31]
+    },
+    {
+     "id": "chimes/1",
+     "px": [42, 31],
+     "ink": [0, 0, 42, 31]
+    },
+    {
+     "id": "chimes/2",
+     "px": [42, 31],
+     "ink": [0, 0, 42, 31]
+    },
+    {
+     "id": "chimes/3",
+     "px": [42, 31],
+     "ink": [0, 0, 42, 31]
+    },
+    {
+     "id": "chimes/4",
+     "px": [42, 31],
+     "ink": [0, 0, 42, 31]
+    },
+    {
+     "id": "chimes/played",
+     "px": [42, 31],
+     "ink": [0, 1, 42, 31]
+    },
+    {
+     "id": "garden/closed",
+     "px": [32, 34],
+     "ink": [1, 2, 32, 34]
+    },
+    {
+     "id": "garden/covered",
+     "px": [32, 29],
+     "ink": [2, 7, 31, 29]
+    },
+    {
+     "id": "flowers/0",
+     "px": [32, 18],
+     "ink": [0, 1, 32, 18]
+    },
+    {
+     "id": "flowers/1",
+     "px": [32, 18],
+     "ink": [0, 1, 32, 18]
+    },
+    {
+     "id": "flowers/2",
+     "px": [32, 18],
+     "ink": [0, 1, 32, 18]
+    },
+    {
+     "id": "flowers/3",
+     "px": [32, 18],
+     "ink": [0, 1, 32, 18]
+    },
+    {
+     "id": "tender",
+     "px": [31, 19],
+     "ink": [0, 0, 30, 19]
+    },
+    {
+     "id": "kite/0/0",
+     "px": [70, 63],
+     "ink": [0, 9, 57, 63]
+    },
+    {
+     "id": "kite/1/0",
+     "px": [70, 63],
+     "ink": [0, 11, 57, 63]
+    },
+    {
+     "id": "kite/0/1",
+     "px": [70, 63],
+     "ink": [0, 8, 59, 63]
+    },
+    {
+     "id": "kite/1/1",
+     "px": [70, 63],
+     "ink": [0, 10, 59, 63]
+    },
+    {
+     "id": "kite/0/2",
+     "px": [70, 63],
+     "ink": [0, 7, 63, 63]
+    },
+    {
+     "id": "kite/1/2",
+     "px": [70, 63],
+     "ink": [0, 9, 63, 63]
+    },
+    {
+     "id": "kite/0/3",
+     "px": [70, 63],
+     "ink": [0, 5, 66, 63]
+    },
+    {
+     "id": "kite/1/3",
+     "px": [70, 63],
+     "ink": [0, 7, 66, 63]
+    },
+    {
+     "id": "kite/0/4",
+     "px": [70, 63],
+     "ink": [0, 3, 67, 63]
+    },
+    {
+     "id": "kite/1/4",
+     "px": [70, 63],
+     "ink": [0, 5, 67, 63]
+    },
+    {
+     "id": "kite/0/5",
+     "px": [70, 63],
+     "ink": [0, 2, 66, 63]
+    },
+    {
+     "id": "kite/1/5",
+     "px": [70, 63],
+     "ink": [0, 4, 66, 63]
+    },
+    {
+     "id": "kite/0/6",
+     "px": [70, 63],
+     "ink": [0, 1, 64, 63]
+    },
+    {
+     "id": "kite/1/6",
+     "px": [70, 63],
+     "ink": [0, 3, 64, 63]
+    },
+    {
+     "id": "kite/0/7",
+     "px": [70, 63],
+     "ink": [0, 2, 61, 63]
+    },
+    {
+     "id": "kite/1/7",
+     "px": [70, 63],
+     "ink": [0, 4, 61, 63]
+    },
+    {
+     "id": "kite/0/8",
+     "px": [70, 63],
+     "ink": [0, 3, 59, 63]
+    },
+    {
+     "id": "kite/1/8",
+     "px": [70, 63],
+     "ink": [0, 5, 59, 63]
+    },
+    {
+     "id": "kite/0/9",
+     "px": [70, 63],
+     "ink": [0, 5, 57, 63]
+    },
+    {
+     "id": "kite/1/9",
+     "px": [70, 63],
+     "ink": [0, 7, 57, 63]
+    },
+    {
+     "id": "kite/0/10",
+     "px": [70, 63],
+     "ink": [0, 7, 56, 63]
+    },
+    {
+     "id": "kite/1/10",
+     "px": [70, 63],
+     "ink": [0, 9, 56, 63]
+    },
+    {
+     "id": "kite/0/11",
+     "px": [70, 63],
+     "ink": [0, 8, 56, 63]
+    },
+    {
+     "id": "kite/1/11",
+     "px": [70, 63],
+     "ink": [0, 10, 56, 63]
+    }
+   ]
+  },
+  {
+   "purpose": "邮路、山风、船号和花房",
+   "source": "src/client/handwork-art.ts",
+   "collision": "原选择中的可选近景",
+   "states": "对齐图样、弯篾糊帆、控线穿风、辨认回声、触窗和开合管阀",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "join/-1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "join/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "join/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "join/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "join/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "join/4",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "join/5",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "join/6",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "craft/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "craft/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "craft/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "craft/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "pane/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "valve/1/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "valve/0/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "pane/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "valve/1/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "valve/0/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "pane/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "valve/1/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "valve/0/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "pane/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "valve/1/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "valve/0/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "flight/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "flight/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "flight/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "flight/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "flight/4",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "flight/5",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "flight/6",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "horn/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "horn/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    }
+   ]
+  },
+  {
+   "purpose": "刻痕、面包房、沉铃和冰场",
+   "source": "src/client/routine-art.ts、pastry-art.ts、rubbing-art.ts",
+   "collision": "自选动作近景，无碰撞",
+   "states": "两种面包、拉铃、冰上绕圈、交错与谢幕。",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "etching/bronze/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "etching/bronze/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "etching/bronze/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "etching/bronze/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "etching/rock/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "etching/rock/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "etching/rock/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "etching/rock/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "etching/kelp/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "etching/kelp/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "etching/kelp/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "etching/kelp/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/apple/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/apple/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/apple/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/apple/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/apple/4",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/apple/5",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/apple/6",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/scallion/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/scallion/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/scallion/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/scallion/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/scallion/4",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/scallion/5",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/honey/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/honey/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/honey/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/honey/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/honey/4",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/crust/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/crust/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/crust/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/crust/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/crust/4",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/bell/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/bell/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/bell/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/bell/half",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/bell/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/circle/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/circle/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/circle/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/circle/half",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/circle/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/circle/4",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/weave/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/weave/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/weave/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/weave/half",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/weave/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/weave/4",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/weave/5",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/weave/6",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/curtain/0",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/curtain/1",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/curtain/2",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/curtain/3",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    },
+    {
+     "id": "stage/curtain/4",
+     "px": [192, 80],
+     "ink": [0, 0, 192, 80]
+    }
+   ]
+  },
+  {
+   "purpose": "沿岸生意、珊瑚城与冰上戏团",
+   "source": "src/client/reef-art.ts、rink-art.ts、clue-art.ts、bakery-art.ts",
+   "collision": "水下和冰上的演出不占用角色格",
+   "states": "巨蟹寻声抱铃、海豹领滑、前鳍拍冰和谢幕。",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "crab/0/0",
+     "px": [48, 31],
+     "ink": [1, 3, 48, 30]
+    },
+    {
+     "id": "crab/1/0",
+     "px": [48, 31],
+     "ink": [3, 3, 46, 30]
+    },
+    {
+     "id": "seal/right/0",
+     "px": [34, 19],
+     "ink": [2, 2, 29, 19]
+    },
+    {
+     "id": "seal/left/0",
+     "px": [34, 19],
+     "ink": [5, 2, 32, 19]
+    },
+    {
+     "id": "seal/bow/0",
+     "px": [34, 19],
+     "ink": [2, 5, 34, 19]
+    },
+    {
+     "id": "crab/0/1",
+     "px": [48, 31],
+     "ink": [1, 4, 48, 30]
+    },
+    {
+     "id": "crab/1/1",
+     "px": [48, 31],
+     "ink": [3, 4, 46, 30]
+    },
+    {
+     "id": "seal/right/1",
+     "px": [34, 19],
+     "ink": [2, 3, 30, 19]
+    },
+    {
+     "id": "seal/left/1",
+     "px": [34, 19],
+     "ink": [4, 3, 32, 19]
+    },
+    {
+     "id": "seal/bow/1",
+     "px": [34, 19],
+     "ink": [2, 5, 34, 19]
+    },
+    {
+     "id": "crab/0/2",
+     "px": [48, 31],
+     "ink": [1, 3, 48, 30]
+    },
+    {
+     "id": "crab/1/2",
+     "px": [48, 31],
+     "ink": [3, 3, 46, 30]
+    },
+    {
+     "id": "seal/right/2",
+     "px": [34, 19],
+     "ink": [2, 3, 30, 19]
+    },
+    {
+     "id": "seal/left/2",
+     "px": [34, 19],
+     "ink": [4, 3, 32, 19]
+    },
+    {
+     "id": "seal/bow/2",
+     "px": [34, 19],
+     "ink": [2, 5, 34, 19]
+    },
+    {
+     "id": "crab/0/3",
+     "px": [48, 31],
+     "ink": [1, 4, 48, 30]
+    },
+    {
+     "id": "crab/1/3",
+     "px": [48, 31],
+     "ink": [3, 4, 46, 30]
+    },
+    {
+     "id": "seal/right/3",
+     "px": [34, 19],
+     "ink": [2, 2, 29, 19]
+    },
+    {
+     "id": "seal/left/3",
+     "px": [34, 19],
+     "ink": [5, 2, 32, 19]
+    },
+    {
+     "id": "seal/bow/3",
+     "px": [34, 19],
+     "ink": [2, 5, 34, 19]
+    },
+    {
+     "id": "cutter/moored",
+     "px": [62, 39],
+     "ink": [2, 4, 61, 39]
+    },
+    {
+     "id": "sale/full",
+     "px": [24, 26],
+     "ink": [1, 3, 23, 26]
+    },
+    {
+     "id": "sale/empty",
+     "px": [24, 26],
+     "ink": [1, 3, 23, 26]
+    },
+    {
+     "id": "bench/0",
+     "px": [62, 26],
+     "ink": [1, 1, 62, 26]
+    },
+    {
+     "id": "bench/1",
+     "px": [62, 26],
+     "ink": [1, 1, 62, 26]
+    },
+    {
+     "id": "bench/2",
+     "px": [62, 26],
+     "ink": [1, 1, 62, 26]
+    }
+   ]
+  },
+  {
+   "purpose": "水岸、林地及采石场",
+   "source": "src/client/landmarks.ts、border-art.ts",
+   "collision": "地物不增加通行限制",
+   "states": "按地区和光照选取",
+   "anchor": "脚底中点",
+   "assets": [
+    {
+     "id": "site/waterwheel/0",
+     "px": [56, 53],
+     "ink": [3, 2, 54, 52]
+    },
+    {
+     "id": "site/crystals/0",
+     "px": [38, 42],
+     "ink": [1, 5, 38, 42]
+    },
+    {
+     "id": "site/pines/0",
+     "px": [44, 56],
+     "ink": [2, 0, 42, 56]
+    },
+    {
+     "id": "site/gate/0",
+     "px": [64, 57],
+     "ink": [5, 3, 60, 57]
+    },
+    {
+     "id": "site/waterwheel/1",
+     "px": [56, 53],
+     "ink": [3, 2, 54, 52]
+    },
+    {
+     "id": "site/crystals/1",
+     "px": [38, 42],
+     "ink": [1, 3, 38, 42]
+    },
+    {
+     "id": "site/pines/1",
+     "px": [28, 35],
+     "ink": [3, 3, 25, 35]
+    },
+    {
+     "id": "site/gate/1",
+     "px": [64, 57],
+     "ink": [5, 3, 60, 57]
+    },
+    {
+     "id": "site/waterwheel/2",
+     "px": [56, 53],
+     "ink": [3, 1, 54, 52]
+    },
+    {
+     "id": "site/crystals/2",
+     "px": [38, 42],
+     "ink": [1, 15, 38, 42]
+    },
+    {
+     "id": "site/pines/2",
+     "px": [44, 56],
+     "ink": [5, 2, 39, 56]
+    },
+    {
+     "id": "site/gate/2",
+     "px": [64, 57],
+     "ink": [5, 3, 60, 57]
+    },
+    {
+     "id": "site/waterwheel/3",
+     "px": [56, 53],
+     "ink": [3, 1, 54, 52]
+    },
+    {
+     "id": "site/crystals/3",
+     "px": [38, 42],
+     "ink": [1, 6, 38, 42]
+    },
+    {
+     "id": "site/pines/3",
+     "px": [28, 35],
+     "ink": [4, 4, 24, 35]
+    },
+    {
+     "id": "site/gate/3",
+     "px": [64, 57],
+     "ink": [5, 3, 60, 57]
+    },
+    {
+     "id": "site/boat/0",
+     "px": [68, 44],
+     "ink": [2, 4, 66, 44]
+    },
+    {
+     "id": "site/light/0",
+     "px": [18, 22],
+     "ink": [1, 4, 18, 22]
+    },
+    {
+     "id": "site/stall/0",
+     "px": [56, 46],
+     "ink": [3, 3, 54, 46]
+    },
+    {
+     "id": "site/ore/0",
+     "px": [34, 27],
+     "ink": [1, 3, 34, 27]
+    },
+    {
+     "id": "site/boat/1",
+     "px": [68, 44],
+     "ink": [2, 4, 66, 44]
+    },
+    {
+     "id": "site/light/1",
+     "px": [18, 22],
+     "ink": [1, 4, 18, 22]
+    },
+    {
+     "id": "site/stall/1",
+     "px": [56, 46],
+     "ink": [3, 3, 54, 46]
+    },
+    {
+     "id": "site/ore/1",
+     "px": [46, 45],
+     "ink": [1, 3, 46, 45]
+    },
+    {
+     "id": "site/headframe",
+     "px": [64, 66],
+     "ink": [2, 2, 62, 66]
     }
    ]
   },
@@ -2376,6 +5134,656 @@
      "id": "opening/whitebriar-cover",
      "px": [544, 340],
      "ink": [0, 0, 544, 340]
+    }
+   ]
+  },
+  {
+   "purpose": "连星手记",
+   "source": "src/client/star-art.ts",
+   "collision": "无",
+   "states": "每幅收录星图的未点亮与完成状态",
+   "anchor": "画面中央",
+   "assets": [
+    {
+     "id": "star/0/start",
+     "px": [144, 81],
+     "ink": [0, 0, 144, 81]
+    },
+    {
+     "id": "star/0/done",
+     "px": [144, 81],
+     "ink": [0, 0, 144, 81]
+    },
+    {
+     "id": "star/1/start",
+     "px": [144, 81],
+     "ink": [0, 0, 144, 81]
+    },
+    {
+     "id": "star/1/done",
+     "px": [144, 81],
+     "ink": [0, 0, 144, 81]
+    },
+    {
+     "id": "star/2/start",
+     "px": [144, 81],
+     "ink": [0, 0, 144, 81]
+    },
+    {
+     "id": "star/2/done",
+     "px": [144, 81],
+     "ink": [0, 0, 144, 81]
+    },
+    {
+     "id": "star/3/start",
+     "px": [144, 81],
+     "ink": [0, 0, 144, 81]
+    },
+    {
+     "id": "star/3/done",
+     "px": [144, 81],
+     "ink": [0, 0, 144, 81]
+    },
+    {
+     "id": "star/4/start",
+     "px": [144, 81],
+     "ink": [0, 0, 144, 81]
+    },
+    {
+     "id": "star/4/done",
+     "px": [144, 81],
+     "ink": [0, 0, 144, 81]
+    },
+    {
+     "id": "star/5/start",
+     "px": [144, 81],
+     "ink": [0, 0, 144, 81]
+    },
+    {
+     "id": "star/5/done",
+     "px": [144, 81],
+     "ink": [0, 0, 144, 81]
+    },
+    {
+     "id": "star/6/start",
+     "px": [144, 81],
+     "ink": [0, 0, 144, 81]
+    },
+    {
+     "id": "star/6/done",
+     "px": [144, 81],
+     "ink": [0, 0, 144, 81]
+    }
+   ]
+  },
+  {
+   "purpose": "沙海和绿洲",
+   "source": "src/client/oasis-art.ts",
+   "collision": "沿用原地图占位",
+   "states": "布景复用同一地表、光照与遮挡规则",
+   "anchor": "底边中央",
+   "assets": [
+    {
+     "id": "oasis/camel/0",
+     "px": [44, 32],
+     "ink": [1, 2, 43, 32]
+    },
+    {
+     "id": "oasis/camel/1",
+     "px": [44, 32],
+     "ink": [1, 2, 43, 32]
+    },
+    {
+     "id": "oasis/camel/2",
+     "px": [44, 32],
+     "ink": [1, 3, 43, 32]
+    },
+    {
+     "id": "oasis/pine/0",
+     "px": [58, 61],
+     "ink": [0, 13, 47, 61]
+    },
+    {
+     "id": "oasis/pine/1",
+     "px": [58, 61],
+     "ink": [9, 11, 58, 61]
+    },
+    {
+     "id": "oasis/pine/2",
+     "px": [58, 61],
+     "ink": [0, 8, 55, 61]
+    },
+    {
+     "id": "oasis/pine/3",
+     "px": [58, 61],
+     "ink": [4, 5, 57, 61]
+    },
+    {
+     "id": "oasis/oak/0",
+     "px": [58, 61],
+     "ink": [0, 13, 47, 61]
+    },
+    {
+     "id": "oasis/oak/1",
+     "px": [58, 61],
+     "ink": [9, 11, 58, 61]
+    },
+    {
+     "id": "oasis/oak/2",
+     "px": [58, 61],
+     "ink": [0, 8, 55, 61]
+    },
+    {
+     "id": "oasis/oak/3",
+     "px": [58, 61],
+     "ink": [4, 5, 57, 61]
+    },
+    {
+     "id": "oasis/entry-grove/0",
+     "px": [108, 61],
+     "ink": [1, 13, 72, 61]
+    },
+    {
+     "id": "oasis/entry-grove/1",
+     "px": [108, 61],
+     "ink": [0, 11, 84, 61]
+    },
+    {
+     "id": "oasis/entry-grove/2",
+     "px": [108, 61],
+     "ink": [0, 8, 80, 61]
+    },
+    {
+     "id": "oasis/entry-grove/3",
+     "px": [108, 61],
+     "ink": [0, 5, 82, 61]
+    },
+    {
+     "id": "oasis/shelter-grove/0",
+     "px": [58, 61],
+     "ink": [0, 13, 47, 61]
+    },
+    {
+     "id": "oasis/shelter-grove/1",
+     "px": [58, 61],
+     "ink": [9, 11, 58, 61]
+    },
+    {
+     "id": "oasis/shelter-grove/2",
+     "px": [58, 61],
+     "ink": [0, 8, 55, 61]
+    },
+    {
+     "id": "oasis/shelter-grove/3",
+     "px": [58, 61],
+     "ink": [4, 5, 57, 61]
+    },
+    {
+     "id": "oasis/roadside-grove/0",
+     "px": [58, 61],
+     "ink": [0, 13, 47, 61]
+    },
+    {
+     "id": "oasis/roadside-grove/1",
+     "px": [58, 61],
+     "ink": [9, 11, 58, 61]
+    },
+    {
+     "id": "oasis/roadside-grove/2",
+     "px": [58, 61],
+     "ink": [0, 8, 55, 61]
+    },
+    {
+     "id": "oasis/roadside-grove/3",
+     "px": [58, 61],
+     "ink": [4, 5, 57, 61]
+    },
+    {
+     "id": "oasis/well/0",
+     "px": [36, 39],
+     "ink": [1, 2, 35, 39]
+    },
+    {
+     "id": "oasis/rock/0",
+     "px": [38, 26],
+     "ink": [4, 10, 31, 25]
+    },
+    {
+     "id": "oasis/rock/1",
+     "px": [38, 26],
+     "ink": [4, 8, 31, 25]
+    },
+    {
+     "id": "oasis/rock/2",
+     "px": [38, 26],
+     "ink": [4, 6, 31, 25]
+    },
+    {
+     "id": "oasis/rock/3",
+     "px": [38, 26],
+     "ink": [4, 4, 31, 25]
+    },
+    {
+     "id": "oasis/barrel/0",
+     "px": [30, 23],
+     "ink": [3, 2, 29, 23]
+    },
+    {
+     "id": "oasis/barrel/1",
+     "px": [30, 23],
+     "ink": [3, 2, 29, 23]
+    },
+    {
+     "id": "oasis/log/0",
+     "px": [30, 23],
+     "ink": [3, 2, 29, 23]
+    },
+    {
+     "id": "oasis/log/1",
+     "px": [30, 23],
+     "ink": [3, 2, 29, 23]
+    },
+    {
+     "id": "oasis/ruin/0",
+     "px": [74, 66],
+     "ink": [2, 0, 73, 66]
+    },
+    {
+     "id": "oasis/ruin/1",
+     "px": [74, 66],
+     "ink": [2, 0, 73, 66]
+    },
+    {
+     "id": "oasis/verge/0",
+     "px": [20, 16],
+     "ink": [2, 1, 19, 16]
+    },
+    {
+     "id": "oasis/verge/1",
+     "px": [20, 16],
+     "ink": [2, 1, 19, 16]
+    },
+    {
+     "id": "oasis/verge/2",
+     "px": [20, 16],
+     "ink": [2, 1, 19, 16]
+    },
+    {
+     "id": "oasis/verge/3",
+     "px": [20, 16],
+     "ink": [2, 1, 19, 16]
+    }
+   ]
+  },
+  {
+   "purpose": "伊芙的路引图章",
+   "source": "src/client/road-stamps.ts",
+   "collision": "无",
+   "states": "首站意向，共六枚",
+   "anchor": "图标中央",
+   "assets": [
+    {
+     "id": "road/adventure",
+     "px": [16, 16],
+     "ink": [2, 0, 13, 15]
+    },
+    {
+     "id": "road/investigation",
+     "px": [16, 16],
+     "ink": [1, 0, 15, 15]
+    },
+    {
+     "id": "road/music",
+     "px": [16, 16],
+     "ink": [1, 0, 15, 15]
+    },
+    {
+     "id": "road/outdoors",
+     "px": [16, 16],
+     "ink": [0, 0, 16, 15]
+    },
+    {
+     "id": "road/craft",
+     "px": [16, 16],
+     "ink": [1, 0, 14, 15]
+    },
+    {
+     "id": "road/own",
+     "px": [16, 16],
+     "ink": [1, 0, 15, 16]
+    }
+   ]
+  },
+  {
+   "purpose": "鱼影簿",
+   "source": "src/client/fish-art.ts",
+   "collision": "仅在沿岸写生时显示",
+   "states": "十四种游鱼，每种四帧",
+   "anchor": "鱼身中央",
+   "assets": [
+    {
+     "id": "fish/paper/0",
+     "px": [44, 28],
+     "ink": [2, 6, 40, 23]
+    },
+    {
+     "id": "fish/paper/1",
+     "px": [44, 28],
+     "ink": [2, 7, 40, 24]
+    },
+    {
+     "id": "fish/paper/2",
+     "px": [44, 28],
+     "ink": [2, 6, 40, 23]
+    },
+    {
+     "id": "fish/paper/3",
+     "px": [44, 28],
+     "ink": [2, 5, 40, 22]
+    },
+    {
+     "id": "fish/poppy/0",
+     "px": [44, 28],
+     "ink": [1, 4, 40, 25]
+    },
+    {
+     "id": "fish/poppy/1",
+     "px": [44, 28],
+     "ink": [1, 5, 40, 26]
+    },
+    {
+     "id": "fish/poppy/2",
+     "px": [44, 28],
+     "ink": [1, 4, 40, 25]
+    },
+    {
+     "id": "fish/poppy/3",
+     "px": [44, 28],
+     "ink": [1, 3, 40, 24]
+    },
+    {
+     "id": "fish/crescent/0",
+     "px": [44, 28],
+     "ink": [2, 3, 40, 26]
+    },
+    {
+     "id": "fish/crescent/1",
+     "px": [44, 28],
+     "ink": [2, 4, 40, 27]
+    },
+    {
+     "id": "fish/crescent/2",
+     "px": [44, 28],
+     "ink": [2, 3, 40, 26]
+    },
+    {
+     "id": "fish/crescent/3",
+     "px": [44, 28],
+     "ink": [2, 2, 40, 25]
+    },
+    {
+     "id": "fish/plum/0",
+     "px": [44, 28],
+     "ink": [1, 2, 40, 27]
+    },
+    {
+     "id": "fish/plum/1",
+     "px": [44, 28],
+     "ink": [1, 3, 40, 28]
+    },
+    {
+     "id": "fish/plum/2",
+     "px": [44, 28],
+     "ink": [1, 2, 40, 27]
+    },
+    {
+     "id": "fish/plum/3",
+     "px": [44, 28],
+     "ink": [1, 1, 40, 27]
+    },
+    {
+     "id": "fish/honey/0",
+     "px": [44, 28],
+     "ink": [2, 4, 43, 25]
+    },
+    {
+     "id": "fish/honey/1",
+     "px": [44, 28],
+     "ink": [2, 5, 43, 26]
+    },
+    {
+     "id": "fish/honey/2",
+     "px": [44, 28],
+     "ink": [2, 4, 43, 25]
+    },
+    {
+     "id": "fish/honey/3",
+     "px": [44, 28],
+     "ink": [2, 3, 43, 24]
+    },
+    {
+     "id": "fish/scoop/0",
+     "px": [44, 28],
+     "ink": [1, 5, 43, 24]
+    },
+    {
+     "id": "fish/scoop/1",
+     "px": [44, 28],
+     "ink": [1, 6, 43, 26]
+    },
+    {
+     "id": "fish/scoop/2",
+     "px": [44, 28],
+     "ink": [1, 5, 43, 24]
+    },
+    {
+     "id": "fish/scoop/3",
+     "px": [44, 28],
+     "ink": [1, 3, 43, 23]
+    },
+    {
+     "id": "fish/torch/0",
+     "px": [44, 28],
+     "ink": [2, 1, 40, 27]
+    },
+    {
+     "id": "fish/torch/1",
+     "px": [44, 28],
+     "ink": [2, 2, 40, 28]
+    },
+    {
+     "id": "fish/torch/2",
+     "px": [44, 28],
+     "ink": [2, 1, 40, 27]
+    },
+    {
+     "id": "fish/torch/3",
+     "px": [44, 28],
+     "ink": [2, 0, 40, 27]
+    },
+    {
+     "id": "fish/sail/0",
+     "px": [44, 28],
+     "ink": [2, 1, 40, 27]
+    },
+    {
+     "id": "fish/sail/1",
+     "px": [44, 28],
+     "ink": [2, 1, 40, 28]
+    },
+    {
+     "id": "fish/sail/2",
+     "px": [44, 28],
+     "ink": [2, 1, 40, 27]
+    },
+    {
+     "id": "fish/sail/3",
+     "px": [44, 28],
+     "ink": [2, 1, 40, 27]
+    },
+    {
+     "id": "fish/opal/0",
+     "px": [44, 28],
+     "ink": [2, 6, 40, 23]
+    },
+    {
+     "id": "fish/opal/1",
+     "px": [44, 28],
+     "ink": [2, 7, 40, 24]
+    },
+    {
+     "id": "fish/opal/2",
+     "px": [44, 28],
+     "ink": [2, 6, 40, 23]
+    },
+    {
+     "id": "fish/opal/3",
+     "px": [44, 28],
+     "ink": [2, 5, 40, 22]
+    },
+    {
+     "id": "fish/eel/0",
+     "px": [44, 28],
+     "ink": [1, 5, 41, 21]
+    },
+    {
+     "id": "fish/eel/1",
+     "px": [44, 28],
+     "ink": [1, 3, 41, 22]
+    },
+    {
+     "id": "fish/eel/2",
+     "px": [44, 28],
+     "ink": [1, 5, 41, 21]
+    },
+    {
+     "id": "fish/eel/3",
+     "px": [44, 28],
+     "ink": [1, 6, 41, 20]
+    },
+    {
+     "id": "fish/fern/0",
+     "px": [44, 28],
+     "ink": [2, 2, 40, 25]
+    },
+    {
+     "id": "fish/fern/1",
+     "px": [44, 28],
+     "ink": [2, 2, 40, 26]
+    },
+    {
+     "id": "fish/fern/2",
+     "px": [44, 28],
+     "ink": [2, 2, 40, 25]
+    },
+    {
+     "id": "fish/fern/3",
+     "px": [44, 28],
+     "ink": [2, 2, 40, 24]
+    },
+    {
+     "id": "fish/owl/0",
+     "px": [44, 28],
+     "ink": [2, 2, 40, 27]
+    },
+    {
+     "id": "fish/owl/1",
+     "px": [44, 28],
+     "ink": [2, 2, 40, 28]
+    },
+    {
+     "id": "fish/owl/2",
+     "px": [44, 28],
+     "ink": [2, 2, 40, 27]
+    },
+    {
+     "id": "fish/owl/3",
+     "px": [44, 28],
+     "ink": [2, 2, 40, 26]
+    },
+    {
+     "id": "fish/mirror/0",
+     "px": [44, 28],
+     "ink": [2, 2, 40, 27]
+    },
+    {
+     "id": "fish/mirror/1",
+     "px": [44, 28],
+     "ink": [2, 3, 40, 28]
+    },
+    {
+     "id": "fish/mirror/2",
+     "px": [44, 28],
+     "ink": [2, 2, 40, 27]
+    },
+    {
+     "id": "fish/mirror/3",
+     "px": [44, 28],
+     "ink": [2, 1, 40, 27]
+    },
+    {
+     "id": "fish/swallow/0",
+     "px": [44, 28],
+     "ink": [1, 3, 40, 26]
+    },
+    {
+     "id": "fish/swallow/1",
+     "px": [44, 28],
+     "ink": [1, 3, 40, 26]
+    },
+    {
+     "id": "fish/swallow/2",
+     "px": [44, 28],
+     "ink": [1, 3, 40, 26]
+    },
+    {
+     "id": "fish/swallow/3",
+     "px": [44, 28],
+     "ink": [1, 3, 40, 26]
+    }
+   ]
+  },
+  {
+   "purpose": "水边写生",
+   "source": "src/client/fish-art.ts",
+   "collision": "取景画面",
+   "states": "浅河、月湖、磨渠、潮港、矿泉、林潭和绿洲",
+   "anchor": "画面中央",
+   "assets": [
+    {
+     "id": "shore/river",
+     "px": [256, 100],
+     "ink": [0, 0, 256, 100]
+    },
+    {
+     "id": "shore/tarn",
+     "px": [256, 100],
+     "ink": [0, 0, 256, 100]
+    },
+    {
+     "id": "shore/mill",
+     "px": [256, 100],
+     "ink": [0, 0, 256, 100]
+    },
+    {
+     "id": "shore/tide",
+     "px": [256, 100],
+     "ink": [0, 0, 256, 100]
+    },
+    {
+     "id": "shore/cave",
+     "px": [256, 100],
+     "ink": [0, 0, 256, 100]
+    },
+    {
+     "id": "shore/grove",
+     "px": [256, 100],
+     "ink": [0, 0, 256, 100]
+    },
+    {
+     "id": "shore/oasis",
+     "px": [256, 100],
+     "ink": [0, 0, 256, 100]
     }
    ]
   }

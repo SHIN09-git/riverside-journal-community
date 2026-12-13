@@ -1,3 +1,4 @@
+import {speech} from './recordings';
 import {white,type WhiteOpening} from '../contracts/whitebriar';
 import type {RegionCatalog} from '../../content/seed/regions';
 import {openingAnswerLimit,openingWordLimit} from '../contracts/opening-interview';
@@ -8,17 +9,22 @@ import {inscriptionBody,inscriptionRecordId} from '../world/readings';
 import {breadPlacement,canDiscussBread,canPreparePass,canPullWardenBell,gateOrder,gateRelease,ivyRecount,returnedBaker,villageClear,wardenBellAvailable} from '../world/whitebriar';
 import {composeReply,dialogue,type Dialogue} from './dialogue';
 import {btn} from './panels';
+import {valeDialogue} from './vale-dialogue';
+import {vale} from '../contracts/moon-vale';
 import {canGuideOpeningActivity,firstStopSite,hasOpeningInterview,openingRoutes} from '../world/opening-interview';
 import {packSaddleDialogue} from './pack-saddle';
 import {watchSignalsDialogue} from './watch-signals';
+import {boatDialogue,tobyDialogue} from './bridge-run';
+import {caches} from '../contracts/bridge-run';
+import {travelStamps} from '../world/travel-pins';
+import {lightStories} from '../world/river-lights';
 
 function openingDialogue(talk:Dialogue,w:WhiteOpening,gate:boolean) {
   const draft=w.interview?.draft;
   if(w.interview?.farewell) {
     if(w.destination) {
       talk.lines.push(gate?'路引写好了。等路也准备好，你就能从这里出发。':
-        '好，路引交给我。等断旗关打开、路也准备好，你就能出发。');
-      if(!gate) talk.voiceByPage={[talk.lines.length-1]:'destination'};
+        speech.route.text);
       talk.notes.push('你的第一站：「'+w.destination.words+'」');
       talk.waybill=true;
       talk.replies.push(btn('close','收好路引',true),btn('opening-progress','查看新地图进度'));
@@ -30,7 +36,8 @@ function openingDialogue(talk:Dialogue,w:WhiteOpening,gate:boolean) {
   }
   if(!draft) {
     talk.lines.push(gate?'断旗关开了。出关后，你最想做什么？':
-      '要出村？我叫伊芙，替来往的人认路。你想做什么？说来听听，我帮你找第一站。');
+      speech.ivy.text);
+    talk.replies.push(btn('opening:interest:coast','去海边给老柯烤面包'));
     for(const [id,route] of Object.entries(openingRoutes)) talk.replies.push(btn('opening:interest:'+id,route.label));
     talk.replies.push(btn('opening:interest:own','我有自己的打算'));
   } else if(draft.step==='detail') {
@@ -72,13 +79,13 @@ function rowanGreeting(w:WhiteOpening) {
     bell==='rowan'?'我敲过军钟了。接着看锤头，等它收招再靠近。':'军钟已经响过一次。接着看锤头，等它收招再靠近。';
   if(w.used) return '伤口包好了？能站稳就进关。先看脚下，别急着出剑。';
   if(w.medicine==='kept') return '药收好。别站在锤印上，等它砸下去再靠近。';
-  return '肩膀抬不起来。给我包上药，我还能从梯子上墙敲钟。你也可以把药带进关，受伤时自己用。';
+  return speech.rowan.text;
 }
 
 function maraDialogue(talk:Dialogue,s:World,w:WhiteOpening) {
   const bread=w.breadSack,delivery=bread?.decision?.to;
   if(w.alarm && !w.sword) {
-    talk.lines.push('孩子们都进屋了。柜台下有把短剑，你肯去村东马车旁，把那两副盔甲赶走吗？');
+    talk.lines.push(speech.alarm.text);
     talk.replies.push(btn('white:sword','接下这件事，拿上短剑',true));
     return;
   }
@@ -99,7 +106,7 @@ function maraDialogue(talk:Dialogue,s:World,w:WhiteOpening) {
     talk.lines.push('听，轮子又响起来了。我把第一炉照原来的货单装上车。老驿站还得等车过去。');
   } else if(canDiscussBread(w)) {
     if(bread) {
-      const evidence=bread.testimonyEvent?'托比没来装，头炉还在这儿。':w.breadShelfSeenEvent?
+      const evidence=w.bridgeRun?.landings[2]?'托比还在晾衣服呢，头炉还在这儿。':bread.testimonyEvent?'托比没来装，头炉还在这儿。':w.breadShelfSeenEvent?
         '木签和袋口都有红线，是同一炉。布袋落在路上，面包还在这儿。':
         '布袋原来落在路上了。托比还没来装，第一炉面包还在架上。';
       talk.lines.push(evidence+'修屋顶的人在老驿站等着，村里也有几户没吃上饭。下炉得等麦车，这一炉先给谁？');
@@ -115,11 +122,22 @@ function maraDialogue(talk:Dialogue,s:World,w:WhiteOpening) {
 
 export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
   const w=s.whitebriar;
+  const valley=valeDialogue(s,person,catalog);
+  if(valley) return valley;
+  const index=w?.bridgeRun?.finds?.length ?? 0,cache=caches[index];
+  if(w?.bridgeRun?.landings[0] && cache?.id===person) {
+    const talk=dialogue();
+    talk.lines.push(cache.find);
+    talk.replies.push(btn('white:boat-dig',['取出盒底的铜币','解下哨子上的小包','给船长戴上蓝帽'][index],true),btn('close','先放回去'));
+    return talk;
+  }
   if(!w || ![white.ivy,white.mara,white.rowan,white.wagon,white.breadSack,white.breadShelf,white.inscription,white.seal,white.gate,
     white.ropeTrace,white.bellRope,white.breadNeighbor,white.breadGuest,white.postReceiver,white.villageTrail,white.postTag,white.rowanNote,
     white.passCrank,white.passScreen,white.passSignal,white.breadRest,white.ivyWaymark,white.saddle,white.watchSignals,
-    white.watchFirstArrival,white.watchSecondArrival].some(id=>id===person)) return;
+    white.boat,white.toby,white.watchFirstArrival,white.watchSecondArrival].some(id=>id===person)) return;
   const talk=dialogue(),bread=w.breadSack,delivery=bread?.decision?.to;
+  if(person===white.boat) return boatDialogue(talk,w);
+  if(person===white.toby) return tobyDialogue(talk,w);
   if(person===white.saddle) {
     packSaddleDialogue(talk,s);
     return talk;
@@ -134,9 +152,28 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
     talk.lines.push('车轮绕开了路心的碎石，药已经卸在墙根。那株给你的草药，留着路上用。');
   } else if(person===white.mara) {
     maraDialogue(talk,s,w);
+    const songs=w.victory && travelStamps(s);
+    if(songs && (!delivery || bread?.receiptEvent)) {
+      // Keep the bread receipt and the new invitation on one page. A pending
+      // delivery, however, still gets the innkeeper's full attention.
+      const receipt=talk.lines.pop();
+      if(receipt && delivery)talk.notes.push(receipt);
+      talk.lines.push(speech.home.text);
+    }
+    if(catalog && songs && songs>=3 && lightStories(s,catalog).length>=3)
+      talk.replies.push(btn('lights:enter',w.riverLight?'再去桥头放一次灯':'去桥头放河灯 · 三盏归灯'));
+    if(w.victory) talk.replies.push(btn('box:open','转一转窗台上的回声匣'),btn('inn:enter','进屋烤火 · 可以留宿'));
+    if(villageClear(w) && bread?.decision?.to!=='village')
+      talk.replies.push(btn('sky:page','请玛菈教我看星图'));
+    if(w.bridgeRun?.landings[2] && !songs) {
+      talk.lines.unshift(w.bridgeRun.bell?.to==='inn'?'我只摇了一下铃，门口就排了三只鸡。你说，我还得给它们留个座？':
+        '托比回来了，连人带鸡湿得跟刚洗过似的。多亏你！炉子边挂着两只靴子，进门别碰着头。');
+    } else if(canGuideOpeningActivity(s,catalog,white.boat)) {
+      talk.replies.push(btn('news-activity:'+white.boat,'桥下谁在喊救命？去看看'));
+    }
   } else if(person===white.ivy || person===white.gate && w.victory) {
     const gate=person===white.gate;
-    if(hasOpeningInterview(w,person)) {
+    if(hasOpeningInterview(w,person,s.activePackages)) {
       openingDialogue(talk,w,gate);
       return talk;
     }
@@ -161,14 +198,19 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
           talk.replies.push(btn('news-activity:'+white.watchSignals,'看看南边号台的来信'));
       } else if(gate) talk.lines.push(gateRelease);
       if(gate && !s.abilities?.learned) talk.notes.push('想在出关前学一项招式，可以去关门西北边找洛安。');
+      if(gate && w.victory && !w.vale?.bond && catalog?.locate(vale.trail))
+        talk.replies.push(btn('map-person:'+vale.trail,w.vale?'回月铃谷找羊':'南墙下怎么有羊叫？'));
     }
   } else if(person===white.rowan) {
     talk.lines.push(rowanGreeting(w));
+    if(w.bridgeRun?.landings[0]) talk.notes.push(!cache?'洛安朝蓝帽子敬礼：“队长好！” 船长一脚踩在他靴子上。':
+      w.victory?'洛安郑重地向船长行了个礼。':
+      '洛安指着船长说：“你出第一剑，它就帮你啄掉一枚甲钉。它比我升得快啊。”');
     if(villageClear(w) && !w.victory && w.medicine==='undecided' && !w.used) {
       talk.replies.push(btn('white:give','用伤药替洛安包扎'),btn('white:keep','留下伤药，自己带进关'));
     }
     if(rowanCanTeach(s)) {
-      talk.lines.push(w.victory?'门外的路还长。想带一招走，我可以陪你练。':
+      talk.lines.push(w.victory?speech.wall.text:
         '那把锤子一抬，你就得给自己留个办法。看看这两招，合手的再学。');
       talk.notes.push('侧步最多迈两格。格挡能减轻正面的重击，脚下的震击要走开。两招都可以试，选一招带走。');
       talk.replies.push(btn('white:try-quick-step','试试侧步'),btn('white:try-brace','试试格挡'),btn('white:learn-quick-step','学快速侧步'),btn('white:learn-brace','学稳住格挡'));
@@ -231,6 +273,10 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
   } else if(person===white.breadRest) {
     talk.lines.push(bread?.restEvent?'长凳上剩着一块盖篮子的布。':
       w.alarm && !villageClear(w)?'门里还有人在避难。等村口安静了再坐下歇息。':'玛菈把长凳拖到了门边。篮子里有一份留给你的面包。');
+    if(villageClear(w)){
+      talk.lines.push('木头背面有一串小孔。透过它们，几颗星正好落在村子的屋顶上。');
+      talk.replies.push(btn('sky:page','把长凳上的星图拓进手记'));
+    }
     if(!bread?.restEvent && (!w.alarm || villageClear(w))) {
       if(s.player.hp<6) talk.replies.push(btn('white:bread-rest','坐下吃面包，恢复最多 3 点体力',true));
       else talk.notes.push('现在体力充沛，受伤后可以回来吃。');
@@ -271,6 +317,12 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
   } else talk.lines.push(w.victory?'商人重新绑紧了车轴，拉车的马正等着套上缰绳。':
     villageClear(w)?'马终于肯吃料了。村外的关门仍关着。':'车轮压着一支折断的旗杆，马在原地踏步。');
   if(person===white.wagon) {
+    if(w.victory) talk.replies.push(btn('supply-cart','看看车上的粮食和草药'));
+    if(canGuideOpeningActivity(s,catalog,white.boat)) {
+      talk.notes.push(w.bridgeRun?.landings[0]?'桥洞里还有人！你那只鸡一直在往回看。':
+        '车夫侧耳听了一会儿。“托比在喊救命！快去旅店西边，桥头拴着一条小艇。”');
+      talk.replies.push(btn('news-activity:'+white.boat,w.bridgeRun?'回桥头接着救人':'去桥下救船长',true));
+    }
     if(villageClear(w) && !w.victory) {
       if(!w.passApproach?.stampEvent) {
         talk.lines.push('两串靴印都朝着车上的印记。车轮下面还卡着件东西。');

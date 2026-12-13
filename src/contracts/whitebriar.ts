@@ -4,11 +4,13 @@ import {abilityId} from './abilities';
 import {openingInterview,openingWords} from './opening-interview';
 import {packSaddleSchema,type PackSaddleAction} from './pack-saddle';
 import {watchSignalsSchema,type WatchSignalsAction} from './watch-signals';
+import {bridgeRunSchema,type BoatAction} from './bridge-run';
+import {moonVale,type ValeAction} from './moon-vale';
 
 export type CombatPresentation =
   | {kind:'bell'|'signal'|'alarm'|'phase'|'opening'|'victory'|'rune'|'brace'; regionId:string; tile:Point; text?:string}
   | {kind:'quick-step'; regionId:string; tile:Point; from:Point}
-  | {kind:'attack'; regionId:string; actionId?:string; attackKind:'player_slash'|'soldier_slash'|'creature_strike'|'warden_slam'|'warden_echo'|'landing_shock';
+  | {kind:'attack'; regionId:string; actionId?:string; attackKind:'player_slash'|'soldier_slash'|'creature_strike'|'warden_slam'|'warden_echo'|'landing_shock'|'antler_rush'|'wing_ring'|'wing_bloom'|'fox_print';
      phase:'telegraph'|'resolve'; sourceId:string; sourceTile:Point; facing:Direction;
      dangerTiles:Point[]; impactTile?:Point; text?:string;
      outcomes:{targetId:string; targetTile:Point; result:'hit'|'blocked'|'evaded'; damage?:number; rescued?:boolean}[]};
@@ -25,11 +27,12 @@ export const white = {
   breadGuest:'seed/white/bread-guest', postReceiver:'seed/white/post-receiver', villageTrail:'seed/white/village-trail',
   postTag:'seed/white/post-tag', rowanNote:'seed/white/rowan-note', breadRest:'seed/white/bread-rest', ivyWaymark:'seed/white/ivy-waymark',
   passCrank:'seed/white/pass-crank', passScreen:'seed/white/pass-screen', passSignal:'seed/white/pass-signal',
+  boat:'seed/white/boat', toby:'seed/white/toby',
   saddle:'seed/white/saddle', watchSignals:'seed/white/watch-signals',
   watchFirstArrival:'seed/white/watch-first-arrival', watchSecondArrival:'seed/white/watch-second-arrival',
   soldiers:['seed/white/soldier-1','seed/white/soldier-2']
 } as const;
-export const openingActivityId=z.enum([white.saddle,white.watchSignals]);
+export const openingActivityId=z.enum([white.saddle,white.watchSignals,white.boat]);
 export type OpeningActivityId=z.infer<typeof openingActivityId>;
 export const firstStops = [
   '去边境城的冒险者公会，接一次真正的悬赏。',
@@ -63,7 +66,14 @@ const warden=z.union([
 type Warden=z.infer<typeof warden>;
 export const wardenRule=(boss:Warden)=>wardenRules[boss.rulesVersion ?? 1];
 export const wardenSecondPhase=(boss:Warden)=>boss.rulesVersion===2?boss.phase==='second':boss.hp<=wardenRules[1].phaseHp;
+export const travelPin=z.enum(['wheat','wind','lamp']);
+export type TravelPin=z.infer<typeof travelPin>;
+export const innCrest=z.enum(['bells','wheat','skiff','lamb','star','fern']);
+export type InnCrest=z.infer<typeof innCrest>;
 export const whiteOpening=z.object({
+  hearth:z.strictObject({crest:innCrest,stamps:n,night:n.positive()}).optional(),
+  wornPin:travelPin.optional(),
+  riverLight:z.strictObject({eventId:eventRef,tone:z.union([z.literal(0),z.literal(1),z.literal(2)]),lit:z.boolean()}).optional(),
   alarm:z.boolean(), sword:z.boolean(), medicine:z.enum(['undecided','kept','given']), used:z.boolean(),
   inscription:z.boolean(), seal:z.boolean(), deferred:z.boolean(), evaded:z.boolean().optional(), victory:z.string().optional(),
   destination:destination.optional(), firstDestination:destination.optional(), ivyReturnEvent:eventRef.optional(),
@@ -72,6 +82,7 @@ export const whiteOpening=z.object({
   }).optional()}).optional(),
   interview:openingInterview.optional(),
   packSaddle:packSaddleSchema.optional(), watchSignals:watchSignalsSchema.optional(),
+  bridgeRun:bridgeRunSchema.optional(),vale:moonVale.optional(),
   breadShelfSeenEvent:z.string().min(1).optional(),
   breadSack:z.object({
     foundEvent:z.string().min(1).optional(), testimonyEvent:z.string().min(1).optional(),
@@ -87,7 +98,7 @@ export const whiteOpening=z.object({
 });
 export type WhiteOpening=z.infer<typeof whiteOpening>;
 export const villageClear=(w:WhiteOpening)=>w.alarm && w.soldiers.every(s=>s.hp===0);
-export type WhiteAction=PackSaddleAction|WatchSignalsAction|'sword'|'keep'|'give'|'use'|'read'|'seal'|'later'|
+export type WhiteAction=BoatAction|PackSaddleAction|WatchSignalsAction|ValeAction|'sword'|'keep'|'give'|'use'|'read'|'seal'|'later'|
   'bread-find'|'bread-shelf'|'bread-ask'|'bread-ask-missing'|'bread-village'|'bread-old-post'|'bread-receipt'|'bread-followup'|'bread-inspect'|'bread-rest'|'bread-post-gift'|
   'pass-stamp'|'pass-prepare-screen'|'pass-signal-crown'|'pass-prepare-signal'|'ivy-return'|
   'rope-trace'|'bell-rope'|'rowan-followup'|'rowan-note'|

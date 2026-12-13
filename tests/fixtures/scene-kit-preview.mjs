@@ -1,7 +1,7 @@
 import {white} from '../../src/contracts/whitebriar.ts';
 
 export function kitPreview(request,kitId,variant) {
-  const station=kitId.includes('roadside');
+  const station=!kitId.includes('inn');
   const stage={slot:'stage',id:'stage',name:'木台的琴架',text:'琴架朝着台下的空地。',role:'sign',persona:null,
     fixture:{kind:'music-stage',initial:'playing',changes:[]}};
   const person={slot:station?'reception':'musician',id:station?'host':'artist',name:station?'守驿人周玲':'乐手秦舟',

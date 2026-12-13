@@ -74,7 +74,8 @@ export function describeEpisode(draft, world) {
   function shape(id) {
     if (seen.has(id)) return seen.get(id);
     const n = moments.find(n=>n.id===id);
-    const operation=n.on==='work'?workFamily(n.at):n.on;
+    const operation=n.trial ?? (n.on==='work'?workFamily(n.at):n.on);
+    if(n.trial) constraints.add('trial-'+n.trial);
     const siteId=n.on==='work'?workPlace(n.at):n.at;
     const routeEnds=n.on==='traverse'?new Set(n.choices.map(c=>authoredDestination(draft.episode,world,n.at,c.via))):undefined;
     const routeKind=routeEnds && (routeEnds.size>1?'diverging-roads':n.choices.length>1?'parallel-roads':'specific-road');
@@ -142,7 +143,7 @@ export function describeEpisode(draft, world) {
     const nearSpawn=y>=Math.floor(site.height/2),edge=x<3 || x>=site.width-3;
     return behavior+'-'+(nearSpawn?'near':'far')+'-'+(edge?'edge':'inside');
   }).sort();
-  const actions=moments.map(n=>n.on==='work'?workFamily(n.at):n.on);
+  const actions=moments.map(n=>n.trial ?? (n.on==='work'?workFamily(n.at):n.on));
   const decision=novelty.decision;
   const limits=distinct([...constraints,...encounterShape,...(connection?[connection]:[])]);
   novelty.experience={goal,actions,constraints:limits.slice(0,20),decision,space,results:distinct([...results]).slice(0,20),

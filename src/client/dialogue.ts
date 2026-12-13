@@ -1,3 +1,4 @@
+import {paperPicture} from './ui-ink';
 import { SUPPLIES, type Place } from '../../content/seed/regions';
 import { elderRoutes } from '../contracts/story';
 import { outcomeText, type World } from '../world/store';
@@ -6,6 +7,7 @@ import { personArt } from './characters';
 import { btn, choices, say } from './panels';
 import { escapeHtml } from './text';
 import {personSkin} from '../../content/seed/people';
+import {roadStamp} from './road-stamps';
 import {consignments,type CargoKind} from '../contracts/water-day';
 import {cargoBalance,deliveredCargo} from '../world/freight';
 import {river} from '../../content/seed/water-day';
@@ -13,6 +15,36 @@ import {serviceOpen} from '../world/patches';
 import {waterLabels} from '../world/water-day';
 
 // Authored text stays plain. Only the controls contain markup from the game.
+// Keep all options discoverable on short windows and at the largest text
+// size. The cue occupies its own row; it never overlays a reply.
+export function followReadingScroll(dialog:HTMLDialogElement) {
+  const body=dialog.querySelector<HTMLElement>('#dialog-body')!;
+  const cue=dialog.querySelector<HTMLButtonElement>('#read-scroll')!;
+  let frame=0;
+  const measure=()=>{
+    frame=0;
+    const visible=dialog.open && dialog.dataset.layout==='conversation' && body.clientHeight>0;
+    const below=body.scrollHeight-body.clientHeight;
+    const needs=visible && below>cue.offsetHeight+4;
+    if(cue.hidden===needs)cue.hidden=!needs;
+    if(!needs)return;
+    const tail=body.scrollTop+4>=below;
+    const label=tail?'回到上面 ↑':'向下翻看 ↓';
+    if(cue.textContent!==label)cue.textContent=label;
+  };
+  const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};
+  const observer=new ResizeObserver(schedule);
+  observer.observe(body);
+  new MutationObserver(schedule).observe(body,{childList:true,subtree:true,characterData:true});
+  body.addEventListener('scroll',schedule,{passive:true});
+  body.addEventListener('toggle',schedule,true);
+  cue.addEventListener('click',()=>{
+    const step=Math.max(48,body.clientHeight-48);
+    body.scrollTop=body.scrollTop+4>=body.scrollHeight-body.clientHeight ? 0 : body.scrollTop+step;
+    measure();
+  });
+}
+
 export type Dialogue = {
   lines: string[];
   notes: string[];
@@ -22,7 +54,7 @@ export type Dialogue = {
   composer?: string;
   waybill?: boolean;
   context?: string;
-  voiceByPage?: Partial<Record<number, 'destination'>>;
+  retelling?: string;
   shop?: { title: string; goods: string };
 };
 export const dialogue = (): Dialogue => ({ lines: [], notes: [], replies: [], moreReplies:[], memories:[] });
@@ -140,11 +172,12 @@ export function renderDialogue(body: HTMLElement, name: string, skin: Skin | und
     body.innerHTML =
       '<section class="talk-reading" tabindex="0" aria-labelledby="talk-speaker">' +
       '<div class="talk-portrait"><img alt=""></div>' +
-      '<div class="talk-text"><small id="talk-context" hidden></small><h2 id="talk-speaker">' + escapeHtml(name) + '</h2>' +
+      '<div class="talk-text"><small id="talk-context" hidden></small><div class="talk-heading"><h2 id="talk-speaker">' + escapeHtml(name) + '</h2>' +
+      '<button type="button" id="listen-line" data-act="listen-line" hidden>听这句</button></div>' +
       '<div id="talk-lines" aria-label="人物台词" aria-live="polite"></div><aside id="talk-notes" aria-label="剧情与任务提示"></aside></div></section>' +
       '<div id="talk-update" class="talk-update" role="status"></div>' +
       '<div id="waybill-progress" class="talk-update" role="status" hidden></div>' +
-      '<div id="talk-pages" class="talk-pages"></div>' +
+      '<div id="talk-pages" class="talk-pages"></div><div id="talk-invitation"></div>' +
       '<section class="talk-interaction" aria-label="交谈操作">' +
       '<div class="talk-controls"><div id="talk-options"></div><div id="talk-compose"></div><div id="talk-shop"></div>'+
       '<details class="talk-disclosure" hidden><summary>询问其他事情</summary><div id="talk-more"></div></details>'+
@@ -153,7 +186,7 @@ export function renderDialogue(body: HTMLElement, name: string, skin: Skin | und
   if (!portrait && skin) {
     portrait=portraits.get(skin);
     if(!portrait) {
-      portrait=(isWhitePerson(skin) ? whitePortrait(skin) : personArt(skin)).toDataURL();
+      portrait=paperPicture(isWhitePerson(skin) ? whitePortrait(skin) : personArt(skin));
       portraits.set(skin,portrait);
     }
   }
@@ -177,7 +210,16 @@ export function renderDialogue(body: HTMLElement, name: string, skin: Skin | und
     (pages.last?'':btn('reading-next','继续阅读',true)) : '');
   const controls=body.querySelector<HTMLElement>('.talk-interaction')!;
   controls.hidden=!pages.last;
-  fill(slot('talk-options'),talk.replies.join(''));
+  const options=slot('talk-options');
+  fill(options,talk.replies.join(''));
+  const suggestions=options.querySelectorAll<HTMLButtonElement>('button[data-act^="opening:interest:"]');
+  options.toggleAttribute('data-itineraries',!!suggestions.length);
+  for(const button of suggestions) {
+    const stamp=roadStamp(button.dataset.act!.split(':')[2]);
+    if(stamp && !button.style.getPropertyValue('--stamp'))button.style.setProperty('--stamp','url('+stamp+')');
+  }
+  options.toggleAttribute('data-paired',!suggestions.length && !talk.composer && !talk.shop && options.childElementCount>=2 &&
+    [...options.children].every(option=>(option.textContent?.length??0)<=22));
   for(const [key,html] of [['talk-more',talk.moreReplies.join('')],['talk-memories',talk.memories.join('')]]) {
     const content=slot(key),details=content.parentElement as HTMLDetailsElement;
     details.hidden=!html;

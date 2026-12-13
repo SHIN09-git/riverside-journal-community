@@ -4,6 +4,7 @@ import { terrainArt } from './terrain-art';
 import {villageGround, legacyVillageGround, legacyVillageGroundKey, legacyVillageGroundUrl} from './village-ground';
 import {assetCatalog,assetGap,LEGACY_PRESENTATION,presentationKey,type AssetRecord} from '../contracts/assets';
 import {decodeSharedImage,sharedKey} from './presentation';
+import {inkCanvas} from './world-ink';
 
 export class AssetLoadingScene extends Phaser.Scene {
   private awake!: () => void;
@@ -120,6 +121,14 @@ export class AssetLoadingScene extends Phaser.Scene {
           this.load.start();
         });
       const land = textureKey(hash, 'terrain');
+      if(pack.region.presentationProfile!==LEGACY_PRESENTATION) for(const key of keys) {
+        const img=this.textures.get(key).getSourceImage() as HTMLImageElement;
+        const canvas=document.createElement('canvas');
+        canvas.width=img.width;canvas.height=img.height;
+        canvas.getContext('2d')!.drawImage(img,0,0);
+        this.textures.remove(key);
+        this.textures.addCanvas(key,inkCanvas(canvas))!.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      }
       if (!this.textures.exists(land)) {
         const legacy=pack.region.presentationProfile===LEGACY_PRESENTATION;
         const key=legacy?legacyVillageGroundKey:sharedKey('ground',pack.region);

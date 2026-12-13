@@ -8,6 +8,7 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {checkDescriptor,checkPayload} from '../src/contracts/content.ts';
 import {white} from '../src/contracts/whitebriar.ts';
 import {currentChapter} from '../src/world/chapters.ts';
+import {departureNote,nextStopPage} from '../src/client/upcoming-plan.ts';
 import {authorExperiences,authorWorld,factsForCandidate} from '../src/world/episodes.ts';
 import {newAdventure,WorldStore} from '../src/world/store.ts';
 import {forkWorld} from '../src/world/versions.ts';
@@ -88,6 +89,7 @@ test('下一站私有准备跨重启保留预算，改意隔离旧稿，晋升�
   const music='去旅店听一场乐队演出';
   assert.equal((await world.perform(d=>d.reserveUpcomingPlan(music,white.ivy))).ok,true);
   const chosen=world.state.upcomingPlan;
+  assert.equal(departureNote(world.state,world.catalog),undefined);
   assert.equal((await world.perform(d=>d.reserveUpcomingPlan('假借尚未见到的现场线索',white.ivy,'accepted-early-lead'))).ok,false);
   assert.equal((await world.perform(d=>d.reserveUpcomingPlan(music,white.ivy))).ok,true);
   assert.equal(world.state.upcomingPlan.selectedAtEventId,chosen.selectedAtEventId);
@@ -153,7 +155,40 @@ test('下一站私有准备跨重启保留预算，改意隔离旧稿，晋升�
   assert.equal(abandoned.ok,true);
   const ended=currentChapter(world.state);
   assert.equal(ended.result.state,'abandoned');
+  for(const state of ['completed','abandoned','failed']) {
+    const after=structuredClone(world.state);
+    const result=currentChapter(after).result;
+    result.state=state;
+    delete result.nextGoals;
+    for(const status of [undefined,'cancelled']) {
+      after.upcomingPlan=status?{...world.state.upcomingPlan,status}:undefined;
+      const page=nextStopPage(after,world.catalog,undefined,white.ivy);
+      assert.match(page,/id="chapter-intent"/);
+      assert.ok(page.includes('data-origin="'+white.ivy+'"'));
+      assert.match(page,/定下新目标/);
+      assert.doesNotMatch(page,/upcoming-save|upcoming-retry/);
+    }
+  }
+  assert.doesNotMatch(nextStopPage(world.state,world.catalog),/chapter-custom/,'正在接入的路引不能被普通表单误替换');
+  const note=departureNote(world.state,world.catalog);
+  assert.equal(note.canAsk,true);
+  assert.ok(note.location.includes('木桥村'));
+  assert.match(nextStopPage(world.state,world.catalog),/我现在想出发/);
+  const failed={...world.state.upcomingPlan,status:'failed',generation:{canResume:true,canRecheck:true}};
+  const failedPage=nextStopPage(world.state,world.catalog,failed);
+    assert.match(nextStopPage(world.state,world.catalog,{...failed,generation:{canResume:true,finalReview:true}}),/修正文字，再审一次/);
+  for(const label of ['用新版重新检查原稿','另选去处','撤回这份路引']) assert.ok(failedPage.includes(label));
+  assert.ok(!nextStopPage(world.state,world.catalog,{...failed,revision:failed.revision-1}).includes('upcoming-retry'));
+  assert.ok(!nextStopPage(world.state,world.catalog,{...failed,generation:{...failed.generation,budget:{remainingProductionMs:0}}}).includes('upcoming-retry'));
+  const reading={canResume:true,retryReading:true,budget:{remainingProductionMs:0,initialLimitMs:60000}};
+  const extra=nextStopPage(world.state,world.catalog,{...failed,generation:reading});
+  assert.match(extra,/upcoming-extend/);
+  assert.match(extra,/追加 60 秒，只重试审读/);
+  assert.doesNotMatch(extra,/upcoming-retry/);
+  assert.ok(!failedPage.includes('我现在想出发'));
   assert.equal((await world.perform(d=>d.requestUpcomingDeparture())).ok,true);
+  assert.equal(departureNote(world.state,world.catalog).canAsk,false);
+  assert.doesNotMatch(nextStopPage(world.state,world.catalog),/我现在想出发/);
   const binding=world.state.upcomingPlan;
   assert.equal((await world.perform(d=>d.requestUpcomingDeparture())).ok,true);
   assert.equal(world.state.upcomingPlan.departureEventId,binding.departureEventId);

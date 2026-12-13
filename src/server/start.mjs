@@ -15,6 +15,7 @@ try {
 register();
 const { observationBodyLimit } = await import('../contracts/observation.ts');
 const { ObservationProtocolError, receiveSnapshotPage, restorePagedObservation } = await import('./observation-pages.mjs');
+const { receiveMark } = await import('./continuity.mjs');
 const { receiveActions } = await import('./observations.mjs');
 const { ZodError } = await import('zod');
 const { runtimeDir, offersFor, activationReceipt, packageFile, marketSource, packCandidate, publishBuilt } =
@@ -114,6 +115,7 @@ const server = createServer(async (req, res) => {
       return end(ready ? 200 : 503, JSON.stringify({
         app: 'riverside-journal', instanceId, pid:process.pid, status: ready ? 'ok' : 'starting',
         buildId: identity?.buildId, authorRuntimeRevision:runtimeRevision,
+        trips:process.env.RIVERSIDE_TRIPS!=='off',
         stage: 'M3', agent: authorRoute().id, autonomy: process.env.RIVERSIDE_AUTONOMY !== 'off'
       }));
     }
@@ -139,6 +141,7 @@ const server = createServer(async (req, res) => {
           '/api/deliveries/north-fair',
           '/api/deliveries/tide-granary',
           '/api/journey/start',
+          '/api/journey/measure',
           '/api/journey/prepare',
           '/api/journey/leave',
           '/api/journey/event',
@@ -200,6 +203,7 @@ const server = createServer(async (req, res) => {
           return end(200,JSON.stringify(result));
         }
         if (route.startsWith('/api/journey/')) {
+          if (route.endsWith('/measure')) { await receiveMark(value);return end(204); }
           if (route.endsWith('/actions')) {
             const ack=await receiveActions(value);
             res.setHeader('Content-Type',types['.json']);

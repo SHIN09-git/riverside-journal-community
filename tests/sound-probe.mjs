@@ -2,7 +2,10 @@
 export function installSoundProbe(recordMedia=false) {
   const probe=window.riversideSoundProbe={contexts:0,voices:[],themes:[]},Native=window.AudioContext,edges=new WeakMap(),records=new WeakMap();
   const samples=recordMedia==='samples',performanceCheck=recordMedia==='performance';
-  const metering=samples || performanceCheck || recordMedia==='meters',loops=new Map();
+  const metering=samples || performanceCheck || recordMedia==='meters' || recordMedia==='audio',loops=new Map();
+  const tracks=new Set();
+  if(metering) probe.playingThemes=()=>[...tracks].filter(element=>element.currentSrc&&!element.paused&&!element.ended)
+    .map(element=>({url:new URL(element.currentSrc).pathname,position:element.currentTime,duration:element.duration}));
   let capture,recorder,chunks,meter;
   const record=(stream,mimeType)=>{
     recorder=new MediaRecorder(stream,{mimeType});
@@ -43,6 +46,7 @@ export function installSoundProbe(recordMedia=false) {
     }
     createMediaElementSource(element) {
       const source=super.createMediaElementSource(element);
+      if(metering) tracks.add(element);
       const url=element.src;
       for(const event of ['playing','pause','error']) element.addEventListener(event,()=>{
         probe.themes.push({event,url:new URL(url).pathname,at:Date.now(),position:element.currentTime,seconds:element.duration});
@@ -58,7 +62,7 @@ export function installSoundProbe(recordMedia=false) {
       let destination=this;
       for(let hop=0;hop<8 && edges.has(destination);hop++) destination=edges.get(destination);
       let energy=0;for(let i=0;i<b.length;i+=8) energy+=b[i]*b[i];
-      const voice={ms:Math.round(this.buffer.duration*1000),at:performance.now(),loop:this.loop,rms:Math.sqrt(energy/Math.ceil(b.length/8)),
+      const voice={ms:Math.round(this.buffer.duration*1000),at:performance.now(),offset:args[1]??0,loop:this.loop,rms:Math.sqrt(energy/Math.ceil(b.length/8)),
         connected:destination===this.context.destination,state:this.context.state,stopped:false};
       probe.voices.push(voice);records.set(this,voice);
       if(performanceCheck && this.loop) voice.buffer={sampleRate:this.buffer.sampleRate,length:b.length,

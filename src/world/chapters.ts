@@ -1,8 +1,10 @@
+import type {InvitationLink,InvitationRecord} from '../contracts/chapter';
+import {offeredTrip} from '../contracts/coast';
 import type {RegionCatalog} from '../../content/seed/regions';
 import {chapterIntentActor,upcomingIdentity,upcomingIntentActor,type JourneyChapter} from '../contracts/chapter';
 import {episodeState} from '../contracts/episode';
 import {white} from '../contracts/whitebriar';
-import {eventIdAt,appendEvent} from './events';
+import {containsEvent,eventIdAt,appendEvent} from './events';
 import {routeTo} from './navigation';
 import type {PlayerEventV2} from '../contracts/observation';
 import type {World} from './store';
@@ -45,12 +47,68 @@ export function chapterPlace(s:World,catalog:RegionCatalog,anchorId?:string) {
 }
 
 export const normalizeChapterGoal=(words:string)=>words.normalize('NFKC').replace(/[\p{P}\p{Z}]/gu,'');
+// Re-read the signed region and the player's actual choice each time. A saved
+// invitation is a bookmark, never a source of words, permission or rewards.
+export function chapterInvitation(s:World,catalog:RegionCatalog,trigger?:string) {
+  const chapter=currentChapter(s);
+  if(!chapter || chapter.result && chapter.result.state!=='completed')return;
+  const prior=trigger?s.invitations?.find(i=>i.triggerEventId===trigger):undefined;
+  if(prior && prior.parentIntentEventId!==chapter.intentEventId)return;
+  const region=catalog.all[prior?.regionId??s.player.region],lead=region?.earlyLead;
+  if(!region?.episode || !lead || !chapterRegions(s,catalog,chapter).some(ref=>ref.id===region.id))return;
+  const step=episodeState(region.episode,s.decisions?.[region.id]).steps.find(({node,choice})=>
+    node.on==='choice' && node.id===lead.after.nodeId && node.choices.indexOf(choice)===lead.after.choiceIndex);
+  const spot=chapterPlace(s,catalog,lead.anchorId);
+  if(!step || !spot || !region.contentHash)return;
+  const ledger=Object.values(s.experienceLedger??{}).filter(e=>e.regionId===region.id && e.contentHash===region.contentHash);
+  const proof=ledger.find(e=>e.nodeId===step.node.id && (e.state==='engaged'||e.state==='resolved'));
+  if(!proof || !containsEvent(s,proof.eventId) || trigger && proof.eventId!==trigger || ledger.some(e=>e.state==='declined'))return;
+  const issuerId=step.node.at.includes('/')?step.node.at:region.id.slice(0,region.id.lastIndexOf('/')+1)+step.node.at;
+  const speaker=catalog.locate(issuerId);
+  // A local speaker or signed notice knows its own offer. A note carried
+  // through a gate is not dialogue attributed to a stranger at the dock.
+  if(!speaker || !s.facts.visited.includes(speaker.region.id))return;
+  const link:InvitationLink={triggerEventId:proof.eventId,contentHash:region.contentHash,regionId:region.id,issuerId,
+    anchorId:lead.anchorId,parentIntentEventId:chapter.intentEventId};
+  const record=prior??s.invitations?.find(i=>i.triggerEventId===proof.eventId);
+  if(record && (Object.entries(link).some(([k,v])=>record[k as keyof InvitationLink]!==v) ||
+      !containsEvent(s,record.seenEventId) || record.answerEventId && !containsEvent(s,record.answerEventId)))return;
+  if(chapter.result && !record)return;
+  const words=normalizeChapterGoal(lead.words);
+  if(!words || (s.chapters??[chapter]).some(c=>[c.goal,...(c.goalHistory??[])].some(w=>normalizeChapterGoal(w)===words)) ||
+     (s.chapters??[]).some(c=>c.refusedGoals?.some(i=>normalizeChapterGoal(c.result?.nextGoals?.[i]?.words??'')===words)))return;
+  const trip=offeredTrip(chapter.goal,step.node.id,step.node.at,lead.words);
+  return {link,record,lead,speaker,spot,trip};
+}
+export type Invitation=NonNullable<ReturnType<typeof chapterInvitation>>;
+export function openOffer(i:Invitation|undefined):i is Invitation {
+  return !!i && (!i.record || i.record.state==='seen'||i.record.state==='later');
+}
+export function seenInvitations(s:World,catalog:RegionCatalog) {
+  const chapter=currentChapter(s);
+  return (s.invitations??[]).filter(i=>i.parentIntentEventId===chapter?.intentEventId)
+    .map(i=>chapterInvitation(s,catalog,i.triggerEventId)).filter(openOffer);
+}
 export function chapterEarlyLead(s:World,catalog:RegionCatalog) {
-  const chapter=currentChapter(s),region=catalog.get(s.player.region),lead=region.earlyLead;
-  if(!chapter || chapter.result || !region.episode || !lead || !chapterRegions(s,catalog,chapter).some(ref=>ref.id===region.id)) return;
-  const steps=episodeState(region.episode,s.decisions?.[region.id]).steps;
-  if(steps.some(({node,choice})=>node.id===lead.after.nodeId && node.choices.indexOf(choice)===lead.after.choiceIndex) &&
-    chapterPlace(s,catalog,lead.anchorId)) return lead;
+  if(currentChapter(s)?.result)return;
+  const i=chapterInvitation(s,catalog);
+  if(openOffer(i))return i.lead;
+}
+export function answerInvitation(s:World,invitation:Invitation,state:InvitationRecord['state'],eventId:string) {
+  const record=s.invitations?.find(i=>i.triggerEventId===invitation.link.triggerEventId);
+  if(record) {
+    record.state=state;
+    record.answerEventId=eventId;
+  }else if(state==='seen') (s.invitations??=[]).push({...invitation.link,version:1,state,seenEventId:eventId});
+}
+export function expireInvitations(s:World,catalog:RegionCatalog,events?:PlayerEventV2[]) {
+  for(const i of s.invitations??[]) {
+    if(!['seen','later'].includes(i.state)||chapterInvitation(s,catalog,i.triggerEventId))continue;
+    const {version,seenEventId,answerEventId,state,...link}=i;
+    i.state='expired';
+    i.answerEventId=appendEvent(s,s,'quest','这张路条已不再适用。',{kind:'invitation_changed',
+      targetIds:[i.issuerId],causeEventIds:[seenEventId],payload:{...link,state:'expired'}},'system',events);
+  }
 }
 
 export function chapterStartPlace(s:World,catalog:RegionCatalog,words:string,anchorId?:string) {
@@ -100,6 +158,12 @@ export function settleChapter(s:World,catalog:RegionCatalog,events?:PlayerEventV
       const offer=previous.result?.nextGoals?.[index];
       return offer ? [normalizeChapterGoal(offer.words)] : [];
     }));
+    // Keep the regular ending. De-duplicate the early offer, including silent,
+    // refused or now invalid repeats. A seen live offer keeps its own provenance.
+    for(const regionId of ids) {
+      const clue=catalog.get(regionId).earlyLead;
+      if(clue) refused.add(normalizeChapterGoal(clue.words));
+    }
     const nextGoals=ending?.nextGoals?.map(goal=>({...goal,
       anchorId:goal.anchorId.includes('/')?goal.anchorId:id.slice(0,id.lastIndexOf('/')+1)+goal.anchorId
     })).filter(goal=>!refused.has(normalizeChapterGoal(goal.words)) && chapterPlace(s,catalog,goal.anchorId));

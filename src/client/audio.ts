@@ -1,3 +1,6 @@
+import {speech,type Recording} from './recordings';
+import type {SoundMark} from '../contracts/handwork';
+import {playhouse} from '../contracts/venue';
 import soundCatalog from '../../content/presentation/sound-v1.json';
 import {sha256} from '../contracts/content';
 import {distance,geometry,same,type Region} from '../../content/seed/regions';
@@ -10,6 +13,7 @@ import {canPullWardenBell,wardenEngaged} from '../world/whitebriar';
 import {conversationGain,OpeningSoundscape,soundLocation,type SoundLocation,type ListeningMode} from './opening-soundscape';
 import {random} from './pixels';
 import {marketReel} from './market-music';
+import type {AlbumTrack} from './box-letters';
 
 function performing(region:Region) {
   if(region.episode?.site?.music!=='market-reel') return false;
@@ -35,10 +39,6 @@ function percent(value:unknown, fallback:number) {
   return typeof value==='number' && Number.isFinite(value) ? Math.max(0,Math.min(100,Math.round(value))) : fallback;
 }
 const preference='riverside.sound.v1';
-const openingVoice={
-  destination:new URL('./assets/ivy-first-stop.mp3',import.meta.url)
-};
-type OpeningVoice=keyof typeof openingVoice;
 const duration:Record<SyntheticSound,number>={grass:.09,sand:.13,wood:.1,stone:.085,confirm:.13,inventory:.26,gate:.33,water:2.8,wind:4.8,hearth:3.7,banner:3.2,'world-ready':.46,'rope-ready':.27,danger:.23,hit:.17,fail:.19,bell:1.85,hammer:.57,echo:.74,armor:.25,'seal-break':1.02,rune:.76};
 function sampleCue(ctx:AudioContext,cue:SyntheticSound) {
   const length=duration[cue],buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*length),ctx.sampleRate),out=buffer.getChannelData(0);
@@ -81,6 +81,7 @@ function sampleCue(ctx:AudioContext,cue:SyntheticSound) {
 }
 function surface(here:Region,p:World['player']):Sound {
   const ground=geometry(here,p.x,p.y),tile=here.grid?.terrain[p.y]?.[p.x];
+  if((tile==='g'||tile==='p') && playhouse(here)?.quay)return 'wood';
   return ground==='bridge' || tile==='b'?'wood':ground==='sand'?'sand':tile==='c'?'stone':'grass';
 }
 function combatCues(event:CombatPresentationEvent): Sound[] {
@@ -95,7 +96,13 @@ function combatCues(event:CombatPresentationEvent): Sound[] {
       case 'brace': return ['stone'];
     }
   }
-  if(event.phase==='telegraph') return event.attackKind==='landing_shock'?['rune','danger']:['danger'];
+  if(event.phase==='telegraph') {
+    if(event.attackKind==='fox_print')return ['rune'];
+    if(event.attackKind==='antler_rush') return ['sand','danger'];
+    if(event.attackKind==='wing_ring') return ['rune'];
+    if(event.attackKind==='wing_bloom') return ['rune','echo'];
+    return event.attackKind==='landing_shock'?['rune','danger']:['danger'];
+  }
   const hit=event.outcomes.some(outcome=>outcome.result==='hit');
   const guarded=event.outcomes.some(outcome=>outcome.result==='blocked' && outcome.targetId==='player');
   if(guarded) return ['armor'];
@@ -103,6 +110,9 @@ function combatCues(event:CombatPresentationEvent): Sound[] {
     if(hit) return ['slash','contact'];
     return event.outcomes.some(outcome=>outcome.result==='blocked')?['slash','armor']:['slash'];
   }
+  if(event.attackKind==='fox_print')return hit?['sand','hit']:['sand','echo'];
+  if(event.attackKind==='antler_rush') return hit?['stone','hit']:['stone','sand'];
+  if(event.attackKind==='wing_ring' || event.attackKind==='wing_bloom') return hit?['echo','hit']:['echo'];
   if(event.attackKind==='warden_slam') return hit?['hammer','hit']:['hammer'];
   if(event.attackKind==='warden_echo' || event.attackKind==='landing_shock') return hit?['echo','hit']:['echo'];
   return hit?['hit']:[];
@@ -125,12 +135,15 @@ export class GameAudio {
   private buses = new Map<SoundGroup,GainNode>();
   private soundscape?:OpeningSoundscape;
   private location:SoundLocation;
+  private musicBox?:AlbumTrack | 'quiet';
   private listening:ListeningMode='away';
   private readyCue=false;
-  private marketBand?:{source:AudioBufferSourceNode;gain:GainNode;level:number};
+  private marketBand?:{source:AudioBufferSourceNode;gain:GainNode;level:number;start:number};
+  private bandPosition=0;
   private bandBuffer?:AudioBuffer;
   private atPerformance=false;
-  private voiceBuffers=new Map<OpeningVoice,Promise<AudioBuffer|undefined>>();
+  private voiceBuffers=new Map<Recording,Promise<AudioBuffer|undefined>>();
+  private voiceDone?:(failed:boolean)=>void;
   private activeVoice?: AudioBufferSourceNode;
   private voiceRequest = 0;
   private buffers=new Map<SyntheticSound,AudioBuffer>();
@@ -140,6 +153,7 @@ export class GameAudio {
   private activeSamples=new Map<SampleSound,Set<AudioBufferSourceNode>>();
   private effectEpoch=0;
   private activeCombat=new Set<AudioBufferSourceNode>();
+  private horns=new Set<OscillatorNode>();
   private lastCombatRevision=0;
   private consumedCombat=new Set<string>();
   constructor(world:WorldStore) {
@@ -171,7 +185,7 @@ export class GameAudio {
         return ep?.anchor===white.gate && ep.site && episodeState(ep,state.decisions?.[p.regionId]).open;
       })) this.readyCue=true;
       if(before.player.region!==state.player.region) {
-        this.skipWarden();this.stopEffects();
+        this.stopVoice();this.stopEffects();
       }
       if(presentation.length) {
         for(const event of presentation) {
@@ -193,18 +207,100 @@ export class GameAudio {
       if(cue) this.play(cue);
       else if(moved) this.play(surface(here,state.player));
     });
-    const blur=()=>{this.frame(false);this.skipWarden();this.stopEffects();this.level();};
+    const blur=()=>{this.frame(false);this.stopVoice();this.stopEffects();this.level();};
     const focus=()=>this.level();
     const visibility=()=>{if(document.hidden) blur();else focus();};
     window.addEventListener('blur',blur);
     window.addEventListener('focus',focus);
     document.addEventListener('visibilitychange',visibility);
     window.addEventListener('pagehide',()=>{
-      stop();window.removeEventListener('blur',blur);window.removeEventListener('focus',focus);this.frame(false);this.skipWarden();this.stopEffects();
+      stop();window.removeEventListener('blur',blur);window.removeEventListener('focus',focus);this.frame(false);this.stopVoice();this.stopEffects();
       document.removeEventListener('visibilitychange',visibility);
       this.soundscape?.close();
       if(this.context) void this.context.close().catch(()=>{});
     },{once:true});
+  }
+  knock(pitch:number,echo:boolean,material:'wood'|'rail'|'stone'='wood') {
+    const ctx=this.context,bus=this.buses.get('effects');
+    if(!ctx||!bus||!this.effectsAudible())return;
+    const stone=material==='stone';
+    const t=ctx.currentTime,hz=(stone?(echo?349:311):echo?476:material==='rail'?218:296)*(pitch?1.14:1);
+    // A short reflection from the shaft, quiet enough to keep the next tap distinct.
+    const partials=stone?[[1,.26,.23,0],[2.64,.115,.10,0],[4.23,.085,.07,0],[.5,.12,.36,.053],[1,.05,.31,.097]]:
+      [[1,.37,.155,0],[1.67,.15,.085,0],[3.94,.075,.042,0]];
+    for(const [ratio,level,life,lag] of partials){
+      const start=t+lag;
+      const osc=ctx.createOscillator(),env=ctx.createGain();
+      osc.frequency.setValueAtTime(hz*ratio*(stone?1.042:1.12),start);
+      osc.frequency.exponentialRampToValueAtTime(hz*ratio,start+.015);
+      env.gain.setValueAtTime(.001,start);
+      env.gain.linearRampToValueAtTime(level,start+.002);
+      env.gain.exponentialRampToValueAtTime(.0001,start+life);
+      osc.connect(env);env.connect(bus);osc.start(start);osc.stop(start+life+.01);
+      osc.onended=()=>{osc.disconnect();env.disconnect();};
+    }
+  }
+  // The metal cup colours the note, the wall returns a much softer copy.
+  // Use the effects mixer so mute, focus loss and skipping all stop the horn.
+  signal(mark:SoundMark) {
+    const ctx=this.context,bus=this.buses.get('effects');
+    if(!ctx||!bus||!this.effectsAudible())return;
+    const tick=mark.kind==='tick',cover=mark.kind==='haze',low=mark.side==='west';
+    const hz=tick?1138:cover?165:low?147:294,span=mark.ms/1000;
+    const level=(mark.soft?.26:1)*(cover?.86:1);
+    const partials=tick?[[1,.16],[2.61,.072],[4.2,.02]]:
+      [[1,.20],[2.004,.115],[2.991,low?.052:.035],[3.975,.026],[6.05,.008]];
+    const pan=ctx.createStereoPanner();
+    pan.pan.value=tick?0:cover?-.24:low?-.45:.45;
+    pan.connect(bus);
+    let count=partials.length;
+    for(const [ratio,weight]of partials){
+      const osc=ctx.createOscillator(),volume=ctx.createGain(),t=ctx.currentTime;
+      osc.frequency.setValueAtTime(hz*ratio*(tick?1.08:.95),t);
+      osc.frequency.linearRampToValueAtTime(hz*ratio,t+(tick?.005:.064));
+      osc.frequency.linearRampToValueAtTime(hz*ratio*(tick?.92:.989),t+span);
+      volume.gain.setValueAtTime(0,t);
+      volume.gain.linearRampToValueAtTime(weight*level,t+(tick?.003:.052));
+      if(!tick)volume.gain.linearRampToValueAtTime(weight*level*.85,t+span*.72);
+      volume.gain.exponentialRampToValueAtTime(.0001,t+span);
+      osc.connect(volume);volume.connect(pan);
+      osc.onended=()=>{
+        osc.disconnect();volume.disconnect();this.horns.delete(osc);
+        if(!--count)pan.disconnect();
+      };
+      osc.start(t);osc.stop(t+span+.01);this.horns.add(osc);
+    }
+  }
+  silenceSignal(){
+    for(const o of this.horns)o.stop();
+    this.horns.clear();
+  }
+  chime(pitch:number) {
+    const ctx=this.context,bus=this.buses.get('effects');
+    if(!ctx||!bus||this.settings.muted||document.hidden||!Number.isInteger(pitch)||pitch<0||pitch>4) return;
+    const t=ctx.currentTime,f=440*2**((62+[0,2,4,7,9][pitch]-69)/12);
+    // A soft hum one octave below the strike, followed by a brief bronze edge.
+    for(const [ratio,volume,span] of [[.5,.041,1.68],[1,.154,1.49],[1.003,.036,1.2],[1.497,.064,.94],[2.406,.046,.58],[3.77,.025,.21],[5.16,.012,.066]]) {
+      const osc=ctx.createOscillator(),env=ctx.createGain();
+      osc.frequency.value=ratio*f;
+      env.gain.setValueAtTime(0,t);
+      env.gain.linearRampToValueAtTime(volume,t+.006);
+      env.gain.exponentialRampToValueAtTime(.0001,t+span);
+      osc.connect(env);env.connect(bus);osc.start(t);osc.stop(t+span+.01);
+      osc.onended=()=>{osc.disconnect();env.disconnect();};
+    }
+  }
+  note(pitch:number,root=67) {
+    const ctx=this.context,bus=this.buses.get('effects');
+    if(!ctx||!bus||this.settings.muted||document.hidden) return;
+    const osc=ctx.createOscillator(),env=ctx.createGain(),t=ctx.currentTime;
+    osc.frequency.value=440*2**((root+[0,2,4,7,9][pitch]-69)/12);
+    osc.type='triangle';
+    env.gain.setValueAtTime(.001,t);
+    env.gain.exponentialRampToValueAtTime(.22,t+.018);
+    env.gain.exponentialRampToValueAtTime(.001,t+.46);
+    osc.connect(env);env.connect(bus);osc.start(t);osc.stop(t+.48);
+    osc.onended=()=>{osc.disconnect();env.disconnect();};
   }
   unlock() {
     if(!globalThis.AudioContext) return;
@@ -234,7 +330,7 @@ export class GameAudio {
     this.settings={...settings,volume:percent(settings.volume,55)};
     try {localStorage.setItem(preference,JSON.stringify(this.settings));} catch { /* Keep the in-memory preference. */ }
     this.level();this.mixField();
-    if(settings.muted || settings.volume===0 || !settings.groups.voice) this.skipWarden();
+    if(settings.muted || settings.volume===0 || !settings.groups.voice) this.stopVoice();
     if(settings.muted || !settings.volume || !settings.groups.effects) this.stopEffects();
   }
   setGroup(group:SoundGroup,value:number) {
@@ -278,6 +374,7 @@ export class GameAudio {
   }
   private stopEffects() {
     this.effectEpoch++;
+    this.silenceSignal();
     for(const sources of this.activeSamples.values()) for(const source of sources) source.stop();
     this.activeSamples.clear();
     this.stopCombat();
@@ -323,36 +420,49 @@ export class GameAudio {
     source.onended=()=>{active.delete(source);source.disconnect();level.disconnect();};
     this.startCue(source,combat);
   }
-  speakOpening(voice:OpeningVoice) {
-    if(!this.settings.autoVoice) return;
-    const ctx=this.context, master=this.buses.get('voice');
-    if(!ctx || !master || this.settings.muted || !this.settings.volume || !this.settings.groups.voice) return;
-    this.skipWarden();
+  get voiceEnabled() {
+    return !this.settings.muted && this.settings.volume>0 && this.settings.groups.voice>0;
+  }
+  get speaking() { return !!this.voiceDone; }
+  speak(voice:Recording,done:(failed:boolean)=>void) {
+    this.stopVoice();
+    const ctx=this.context,master=this.buses.get('voice');
+    if(!ctx || !master || !this.voiceEnabled) {done(true);return;}
     const request=this.voiceRequest;
+    this.voiceDone=done;
     let pending=this.voiceBuffers.get(voice);
     if(!pending) {
-      pending=fetch(openingVoice[voice])
-        .then(response=>response.ok ? response.arrayBuffer() : undefined)
+      pending=fetch(speech[voice].url)
+        .then(response=>response.ok?response.arrayBuffer():undefined)
         .then(bytes=>bytes && ctx.decodeAudioData(bytes))
         .catch(()=>undefined);
       this.voiceBuffers.set(voice,pending);
     }
     void pending.then(buffer=>{
-      if(!buffer || ctx.state!=='running' || request!==this.voiceRequest || document.hidden || !document.hasFocus()) return;
-      const source=ctx.createBufferSource(), level=ctx.createGain();
-      source.buffer=buffer; level.gain.value=.74; source.connect(level); level.connect(master);
-      this.activeVoice=source;
+      if(!buffer && this.voiceBuffers.get(voice)===pending)this.voiceBuffers.delete(voice);
+      if(request!==this.voiceRequest)return;
+      if(!buffer || ctx.state!=='running' || document.hidden || !document.hasFocus()) {
+        this.stopVoice(!buffer);return;
+      }
+      const source=ctx.createBufferSource(),level=ctx.createGain();
+      source.buffer=buffer;level.gain.value=.85;source.connect(level);level.connect(master);
       source.onended=()=>{
         source.disconnect();level.disconnect();
-        if(this.activeVoice===source) this.activeVoice=undefined;
+        if(this.activeVoice===source) {
+          this.activeVoice=undefined;
+          this.stopVoice();
+        }
       };
       source.start();
-    });
+      this.activeVoice=source;
+    }).catch(()=>{if(request===this.voiceRequest)this.stopVoice(true);});
   }
-  skipWarden() {
+  stopVoice(failed=false) {
     this.voiceRequest++;
     this.activeVoice?.stop();
     this.activeVoice=undefined;
+    const done=this.voiceDone;this.voiceDone=undefined;
+    done?.(failed);
   }
   frame(playing:boolean,mode:ListeningMode=playing?'field':'away') {
     const next=document.hidden || !document.hasFocus()?'away':mode;
@@ -361,19 +471,39 @@ export class GameAudio {
     if(!playing) this.stopCombat();
     this.mixField();
   }
+  get customVillage(){return this.soundscape?.customVillage;}
+  albumTime(theme:AlbumTrack) {
+    if(theme!==this.musicBox)return;
+    if(theme!=='reel')return this.soundscape?.playhead(theme);
+    const band=this.marketBand;
+    if(band)return band.source.context.currentTime-band.start;
+  }
+  listenAgain(theme?:AlbumTrack|'quiet') {
+    if(this.musicBox===theme)return;
+    this.musicBox=theme;
+    this.mixField();
+  }
   private mixField() {
     const enabled=this.context?.state==='running' && !this.settings.muted && this.settings.volume>0 &&
       !document.hidden && document.hasFocus();
     const music=enabled && this.settings.groups.music>0;
-    const performance=music && this.atPerformance && (this.listening==='field' || this.listening==='conversation');
-    this.soundscape?.update(this.location,this.listening,enabled && this.settings.groups.ambience>0,
+    const box=this.listening==='conversation' && this.musicBox;
+    const performance=music && (box?box==='reel':
+      this.atPerformance && (this.listening==='field' || this.listening==='conversation'));
+    const here=box?{...this.location,theme:box==='quiet'||box==='reel'?undefined:box,musicLevel:.9,
+      beds:box==='lights'?{water:.58,wind:.1,hearth:0,banner:0}:box==='hearth'?{water:0,wind:.035,hearth:.53,banner:0}:this.location.beds}:this.location;
+    this.soundscape?.update(here,this.listening,enabled && this.settings.groups.ambience>0,
       music,performance);
     this.playMarketMusic(performance);
   }
   private playMarketMusic(audible:boolean) {
     const ctx=this.context,bus=this.buses.get('music');
     if(!audible || !ctx || !bus) {
-      this.marketBand?.source.stop();
+      if(this.marketBand) {
+        const {source,start}=this.marketBand;
+        this.bandPosition=Math.max(0,source.context.currentTime-start)%source.buffer!.duration;
+        source.stop();
+      }
       this.marketBand=undefined;
       return;
     }
@@ -391,7 +521,8 @@ export class GameAudio {
     gain.gain.value=level;
     source.connect(gain);gain.connect(bus);
     source.onended=()=>{source.disconnect();gain.disconnect();};
-    source.start();
-    this.marketBand={source,gain,level};
+    const start=ctx.currentTime-this.bandPosition;
+    source.start(0,this.bandPosition);
+    this.marketBand={source,gain,level,start};
   }
 }

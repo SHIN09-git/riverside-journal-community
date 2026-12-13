@@ -1,5 +1,5 @@
 import {choiceChanges,EpisodeCheckError} from '../contracts/episode.ts';
-import {experienceTarget} from '../contracts/scene-authoring.ts';
+import {experienceTarget,earlyChoice} from '../contracts/scene-authoring.ts';
 
 const key=({nodeId,choiceIndex})=>nodeId+'/'+choiceIndex;
 const matches=(a,b)=>a.nodeId===b.nodeId && a.choiceIndex===b.choiceIndex;
@@ -19,6 +19,57 @@ function hasPayoff(episode,step,node,choice) {
   }
 }
 
+// Derive from the checked acyclic graph. Merge suffixes by ending and length:
+// even twelve consecutive four-way forks never require enumerating 4^12 paths.
+function traceRoutes(episode,plan,nodes,start,ends,exits) {
+  const memo=new Map();
+  function visit(id) {
+    if(memo.has(id)) return memo.get(id);
+    const node=nodes.get(id),paths=new Map();
+    node.choices.forEach((choice,choiceIndex)=>{
+      const step={nodeId:id,choiceIndex},at=key(step);
+      if(!choice.next && ends.get(at)!=='completed') {
+        if(!exits.has(at)) throw Error('未说明结尾 '+at+'。请列为完整路线、自愿离开或失败。');
+        return;
+      }
+      const payoff=!!node.trial || ['fixture','land','visitor','evidence','witness','resource','open','action']
+        .some(effect=>hasPayoff(episode,{...step,effect},node,choice));
+      // Reading and action estimates only. No waiting, walking or replay time.
+      const chars=(node.text+choice.label+choice.outcome).length;
+      const action=node.trial?[15,85]:node.on==='evade'||node.on==='victory'?[3,24]:[0,0];
+      const cost=budget(action,[Math.ceil(chars/14),Math.ceil(chars/5)]);
+      const tails=choice.next?visit(choice.next).values():[
+        {end:at,stepCount:0,count:1,allPaid:false,lead:false,estimateSeconds:[0,0]}];
+      for(const tail of tails) {
+        const group=tail.end+'/'+(tail.stepCount+1);
+        const path={end:tail.end,stepCount:tail.stepCount+1,count:tail.count,
+          allPaid:payoff||tail.allPaid,lead:tail.lead||matches(step,plan.earlyLead.after),
+          estimateSeconds:budget(cost,tail.estimateSeconds)};
+        const old=paths.get(group);
+        if(old) {
+          path.count+=old.count;
+          path.allPaid &&= old.allPaid;
+          path.lead ||= old.lead;
+          path.estimateSeconds=[Math.min(path.estimateSeconds[0],old.estimateSeconds[0]),
+            Math.max(path.estimateSeconds[1],old.estimateSeconds[1])];
+        }
+        paths.set(group,path);
+      }
+    });
+    memo.set(id,paths);
+    return paths;
+  }
+  const results=[...visit(start).values()];
+  if(!results.length || results.some(p=>!p.allPaid))
+    throw Error('每条成功路线都须兑现一次玩家操作、现场证据或可核验的世界变化。');
+  if(!results.some(p=>p.lead)) throw Error('下一站线索必须出现在可以完成的路线前段。');
+  return {scope:plan.scope,status:'designed',durationSource:'design_estimate',humanObservedSeconds:null,
+    targetSeconds:experienceTarget,routeSource:'graph',pathCount:results.reduce((n,p)=>n+p.count,0),
+    routes:results.map(({end,stepCount,count,estimateSeconds},i)=>({
+      id:'route-'+(i+1),kind:i?'alternate':'main',end,stepCount,count,estimateSeconds
+    }))};
+}
+
 export function checkExperiencePlan(episode,plan,scope,world) {
   if (!plan && !scope) return;
   if (!plan || scope && scope!==plan.scope) throw Error('请求的交付范围为 '+scope+'，请返回对应的 experiencePlan。');
@@ -29,13 +80,11 @@ export function checkExperiencePlan(episode,plan,scope,world) {
   const ends=new Map(chapterEnds.map(end=>[key(end),end.state ?? 'completed']));
   const lead=plan.earlyLead;
   if(lead) {
-    const node=nodes.get(lead.after.nodeId),first=nodes.get(start);
-    const earlyIds=new Set([start,...first.choices.map(c=>c.next)]);
     const local=episode.site?.people.find(person=>person.id===lead.anchorId.replace(/^local\//,''));
     const anchor=local ?? world.places.find(place=>place.id===lead.anchorId);
-    if(node?.on!=='choice' || !near(lead.after)?.next || !earlyIds.has(node.id) ||
+    if(!earlyChoice(episode.moments,lead.after) ||
        !anchor || ['grain','herb'].includes(local?.role ?? anchor.kind))
-      throw Error('提前线索要绑定前两项中的现场选择，选择后继续当前活动，并指向已有可交互的出发点。');
+      throw Error('提前线索要绑定前两项玩家操作中的现场选择（自动抵达不计），选择后继续当前活动，并指向已有可交互的出发点。');
   }
   if(plan.scope==='entry_fragment') {
     if([...ends.values()].includes('completed') || !near(plan.firstAction) || nodes.get(plan.firstAction.nodeId).on==='enter')
@@ -53,6 +102,7 @@ export function checkExperiencePlan(episode,plan,scope,world) {
         ['episode','playContract','chapterEnds',chapterEnds.findLastIndex(end=>matches(exit,end))]);
     exits.set(id,exit.state);
   }
+  if(plan.routes===null) return traceRoutes(episode,plan,nodes,start,ends,exits);
   if(plan.routes.filter(r=>r.kind==='main').length!==1 || new Set(plan.routes.map(r=>r.id)).size!==plan.routes.length)
     throw Error('完整活动需要一条主路线，所有路线使用不同 id。');
 
@@ -74,8 +124,8 @@ export function checkExperiencePlan(episode,plan,scope,world) {
     signatures.add(signature);
     const offer=route.segments.map(s=>s.estimateSeconds);
     const estimateSeconds=offer.reduce(budget,[0,0]);
-    if(offer.some(([low,high])=>low>high) || estimateSeconds[0]<experienceTarget.min)
-      throw Error('路线 '+route.id+' 的设计预算不足 '+experienceTarget.min+' 秒，需补足实质活动。');
+    if(offer.some(([low,high])=>low>high))
+      throw Error('路线 '+route.id+' 的估时区间上下限颠倒。');
     return {id:route.id,kind:route.kind,estimateSeconds,stepCount:path.length};
   });
   // Count every completion path in the checked DAG without expanding all choice sequences.

@@ -5,9 +5,10 @@ import path from 'node:path';
 import {z} from 'zod';
 import {assetCatalog, assetVersions} from '../contracts/assets.ts';
 import {canonical} from '../contracts/content.ts';
-import {EpisodeCheckError, sceneEpisodeDraft, episodeSchema, momentTargetReferences} from '../contracts/episode.ts';
+import {EpisodeCheckError, sceneEpisodeDraft, episodeSchema, maxEpisodeMoments, momentTargetReferences} from '../contracts/episode.ts';
 import {ChapterEndBindingError, PromiseBindingError, chapterEndLocation, chapterEndTargets, playContract} from '../contracts/play-contract.ts';
 import {completeScenePlan} from '../contracts/scene-authoring.ts';
+import {playbookText,submittedPlaybook} from './playbooks.mjs';
 import {replaceSnapshot} from './local.mjs';
 
 export const draftSchemaVersion = 'riverside-author-draft-v1';
@@ -15,10 +16,115 @@ export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 export const hashJSON = value => digest(canonical(JSON.parse(JSON.stringify(value))));
 
 const validationFiles = ['../contracts/episode.ts','../contracts/episode-work.ts','../contracts/play-contract.ts',
-  '../contracts/content.ts','../contracts/assets.ts','./destination.mjs','./episode-author.mjs','./experience-plan.mjs','./gameplay.mjs',
+  '../contracts/content.ts','../contracts/assets.ts','../contracts/candidate.ts','./candidates.mjs','./destination.mjs','./episode-author.mjs','./experience-plan.mjs','./gameplay.mjs',
   './mechanic-author.mjs','./packages.mjs','./rule-compiler.mjs','./verify-mechanic.mjs','./story-review.mjs',
-  './player-text.mjs','./generation-recovery.mjs'];
+  './player-text.mjs','./generation-recovery.mjs','./site-scenery.mjs','./playbooks.mjs',
+  '../contracts/site-fixtures.ts','../contracts/scene-authoring.ts','../contracts/scenery.ts','../contracts/landscape.ts','../contracts/field-trial.ts',
+  '../contracts/coast.ts','../contracts/chapter.ts','../contracts/shore-work.ts','./coast.mjs','./coast-scenes.mjs',
+  './coast-sites.mjs','./coast-continuity.mjs','./blueprints.mjs','./upcoming-plans.mjs',
+  '../contracts/wayfarer-puzzles.ts','../../content/authoring/scene-kits.mjs','../../content/authoring/districts.mjs'];
 const validatorVersion = hashJSON(validationFiles.map(name => digest(readFileSync(new URL(name, import.meta.url)))));
+
+// Permit a player-initiated recheck of an intact draft after a compiler upgrade.
+// Reuse the original artifact, never a rejected rewrite. The dependency check
+// consumes this chance, even when the new validator rejects the draft again.
+export function canRecheckGameplay(checkpoint,reviewed=[]) {
+  const {artifact,pendingRepair:repair,dependencies}=checkpoint;
+  return !!(dependencies?.validatorVersion && dependencies.validatorVersion!==validatorVersion &&
+    artifact?.complete && !artifact.internal && artifact.kind==='draft' && !checkpoint.recoveredOutput &&
+    repair && !repair.mergedArtifact && repair.baseDraftHash===artifact.sha256 && repair.errors?.length &&
+    (repair.kind==='patch' && !repair.rejected && !repair.reviewAttemptId &&
+       repair.errors.every(e=>e.code==='unrecognized_keys' && e.oldValue===null && e.expected==='absent' &&
+          /^\/proposal\/content\/episode\/moments\/\d+\/reading$/.test(e.pointer)) ||
+    repair.kind==='full' && (repair.errors.every(e=>e.code==='gameplay') ||
+      repair.errors.length===1 && momentOverflow(repair.errors[0]) && repair.errors[0].received.length<=maxEpisodeMoments ||
+      reviewed.length===repair.errors.length && reviewed.every((issue,i)=>
+        issue.path && issue.quote && issue.replacement && issue.path===repair.errors[i].pointer &&
+        issue.kind===repair.errors[i].code && issue.fix===repair.errors[i].message &&
+        (['consequence','intent','meaning','knowledge','repetition','language'].includes(issue.kind) ||
+          issue.kind==='unbound_promise' && /^episode\.moments\[\d+\]\.choices\[\d+\]\.label$/.test(issue.path))))));
+}
+
+function momentOverflow(issue) {
+  return issue.code==='too_big' && issue.pointer==='/proposal/content/episode/moments' &&
+    issue.received?.type==='array' && Number.isSafeInteger(issue.received.length) && issue.received.length>0;
+}
+
+// A first submission that never fit the transport schema has no approved
+// event graph. Asking for a length-preserving edit here is unsatisfiable.
+// Never give a revision of a previous, possibly reviewed graph this freedom.
+export function oversizeSubmission(artifact,raw,errors) {
+  const nodes=raw?.proposal?.kind==='episode' && raw.proposal.content?.episode?.moments;
+  if (artifact.kind!=='draft' || artifact.internal || artifact.parentArtifactHash || artifact.draftRevision!==1 ||
+    !Array.isArray(nodes) || errors.length!==1 || !momentOverflow(errors[0]) ||
+    errors[0].received.length!==nodes.length || nodes.length<=maxEpisodeMoments) return;
+  return {kind:'regenerate',baseDraftHash:artifact.sha256,errors,
+    report:'首稿有 '+nodes.length+' 个事件，超过 '+maxEpisodeMoments+' 个的上限。按同一路引重新提交较短的完整一站。合并过场和连句，保留事实、操作、不同选项的后果和可回访的结尾。'};
+}
+
+// Older builds confused playbook copy ("next") with a graph edge. Only
+// revisit a complete child of this exact draft on an explicit upgrade retry.
+export function playbookRetryCandidate(checkpoint,last) {
+  const {artifact,dependencies,pendingRepair:repair}=checkpoint,child=last?.artifact;
+  if(!dependencies?.validatorVersion || dependencies.validatorVersion===validatorVersion ||
+    checkpoint.recoveredOutput || repair?.kind!=='full' || repair.mergedArtifact || !repair.errors?.length ||
+    last?.kind!=='repair' || last.error!=='完整修订改动了原稿中的剧情连边。' ||
+    !artifact?.complete || artifact.internal || artifact.kind!=='draft' || repair.baseDraftHash!==artifact.sha256 ||
+    !child?.complete || child.internal || child.kind!=='draft' || child.parentArtifactHash!==artifact.sha256) return;
+  return child;
+}
+
+export function checkPlaybookRetry(original,revision,shape) {
+  if(!submittedPlaybook(original) || !shape.safeParse(original).success || !shape.safeParse(revision).success)
+    throw Error('当前任务无法沿用保存的简稿。');
+  assertBoundedRevision(original,revision);
+}
+
+// Local capability checks happen after a turn is reserved but before it is
+// submitted. Never refund an accepted, uncertain or partially written turn.
+export function preflightFailure(attempt, error) {
+  const phase=attempt.providerCalls?.at(-1)?.phase;
+  const turn=phase==='reviewing' ? attempt.storyReview : attempt;
+  if (!turn || turn.turnSubmitted || turn.turnStarted || turn.providerTurnId || turn.firstDelta ||
+      turn.usage || turn.artifact || turn.patch || turn.turnCompleted) return;
+  if (attempt.providerCalls?.at(-1)?.notSubmitted) return 'cancel_before_dispatch';
+  if (error?.authorEvent==='waiting_auth') return 'author_login';
+  if (error?.code==='author_connection_changed') return 'author_changed';
+  if (['effort_capability_unknown','unsupported_effort'].includes(error?.code)) return 'author_settings';
+  // beginProviderTurn checks the world limit before reserving a call. Keep
+  // the stop in the history, but never count it as a rejected design.
+  if (!attempt.providerCalls?.length && !attempt.storyReview && !attempt.sessionId &&
+      (error?.budgetExhausted || !error && (attempt.preflight==='author_quota' ||
+        attempt.validation?.complete && attempt.validation.kind==='validation' &&
+        attempt.error==='本次旅程的创作额度已用完。'))) return 'author_quota';
+  if (error) return;
+  if (['author_login','author_settings','author_changed'].includes(attempt.preflight)) return attempt.preflight;
+  if (phase && attempt.validation?.complete && attempt.validation.kind==='validation' &&
+      attempt.error==='原作者的连接配置已更改。请用当前作者设置继续保留的草稿。') return 'author_changed';
+  // Pre-0.11 clients wrote this diagnostic without a machine-readable code.
+  if (attempt.runIdentity?.effortRequested && !attempt.runIdentity.effortApplied &&
+      !attempt.runIdentity.modelReported && attempt.error?.startsWith('当前作者无法为 ') &&
+      attempt.error.endsWith('请选择支持的档位或使用默认设置。')) return 'author_settings';
+}
+
+// A lost connection says nothing about the design of a level. Keep this
+// separate from a partial/invalid reply and from unconfirmed remote work.
+export function authorTransportIssue(error) {
+  if(!error || error.candidate || error.draftDiagnosed || error.draftPath)return;
+  const status=Number(error.status ?? error.statusCode ?? error.cause?.status);
+  const code=String(error.code ?? error.cause?.code ?? '');
+  const text=String(error.message??'');
+  if(status===429 || /\b(?:HTTP(?: error)?\s*429|429 Too Many Requests|rate[ -]?limit(?:ed| exceeded)?)\b|请求过于频繁/iu.test(text))
+    return 'author_busy';
+  if([502,503,504].includes(status) || /^(?:ECONNRESET|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EHOSTUNREACH|ENETUNREACH|UND_ERR_(?:SOCKET|CONNECT_TIMEOUT))$/u.test(code) ||
+    /(?:\bHTTP\s*50[234]\b|\b(?:ECONNRESET|ETIMEDOUT|fetch failed|network error|socket hang up|connection (?:reset|refused|lost)|stream disconnected)\b|连接中断|网络连接失败|无法连接到作者)/iu.test(text))
+    return 'author_connection';
+}
+
+export function consumesAuthorAttempt(attempt) {
+  return !['revalidate','local_basis','local_copy'].includes(attempt.kind) &&
+    (attempt.providerCalls?.at(-1)?.phase==='reviewing' || !preflightFailure(attempt));
+}
 
 export function validationDependencies(request, shape, buildId) {
   return {schemaVersion: draftSchemaVersion, schemaHash: hashJSON(z.toJSONSchema(shape)), validatorVersion,
@@ -629,7 +735,9 @@ export function applyDraftPatch(base, raw, patch, allowedPaths, diagnostics = []
       continue;
     }
     const link = invalidLinks.get(path);
-    if (keys.includes('next') && (!scope || !link)) throw patchError(path,'这个剧情连边没有获得修稿许可。');
+    const lead=path==='/proposal/content/next' && submittedPlaybook(raw) && op==='replace' &&
+      scope?.valueType==='string' && issue.quote===oldValue && issue.oldValue===oldValue;
+    if (keys.includes('next') && !lead && (!scope || !link)) throw patchError(path,'这个剧情连边没有获得修稿许可。');
     for (const permission of [scope,link]) {
       if (permission && (!permission.operations.includes(op) || permission.valueType && typeof value!==permission.valueType ||
           permission.candidateReferences && !permission.candidateReferences.some(candidate=>candidate.value===value)))
@@ -734,6 +842,18 @@ export function momentTargetPatch(base, raw, shape, world) {
 // Compare the parts a wider revision cannot rewrite. A missing malformed field
 // may be filled, but an existing valid identity or cost may never be replaced.
 export function assertBoundedRevision(original, revised) {
+  // A playbook's next is prose, not an episode choice edge. Only the five
+  // lines of player-facing copy may vary. Protect even the actor and basis.
+  if (submittedPlaybook(original)) {
+    if (!submittedPlaybook(revised)) throw Error('请按原来简稿的格式修订。');
+    const identity=raw=>{
+      const result=structuredClone(raw);
+      for(const field of playbookText) delete result.proposal.content[field];
+      return canonical(result);
+    };
+    if(identity(original)!==identity(revised)) throw Error('简稿修订改动了玩法、人物、地点或事实依据。');
+    return;
+  }
   function verify(before, after, keys = []) {
     const key = keys.at(-1), parent = keys.at(-2);
     if (key==='next') {

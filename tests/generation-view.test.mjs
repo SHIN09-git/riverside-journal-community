@@ -4,6 +4,18 @@ import {generationProgress,firstStopProgress,hostProgress,productionReadout} fro
 import {generationTiming} from '../src/server/generation-timing.mjs';
 import {composeSite} from '../src/server/site-scenery.mjs';
 import {Director} from '../src/runtime/director.ts';
+
+test('制作时间只显示已用的整秒，换连接时说明下一次行动，本机限额不冒充故事结局',()=>{
+  const job={stage:'running',productionStatus:'authoring',budget:{productionBudgetUsedMs:133881}};
+  const info=()=>productionReadout(job,false,false);
+  assert.match(info().detail,/已用制作时间 2 分钟 13 秒/);
+  job.budget.productionBudgetUsedMs=60000;
+  assert.match(info().detail,/已用制作时间 1 分钟。/);
+  job.stage='failed';job.authorChanged=true;
+  assert.match(info().title,/确认/);assert.match(info().detail,/连接/);
+  const stopped=generationProgress({stage:'budget_exhausted'},undefined,undefined,false,true,false);
+  assert.match(stopped.detail,/本机/);assert.match(stopped.detail,/路引已保留/);
+});
 import {newAdventure,WorldStore} from '../src/world/store.ts';
 
 test('旧观察回执不能吃掉玩家在等待回执期间发起的章节重试',async t=>{
@@ -57,6 +69,9 @@ test('作者估时只用同一模式、模型和任务类型的完成记录；�
     assert.ok(view.detail.length>0);
   }
   assert.equal(show('published',6000,'staged').step,3);
+  assert.match(show('published',6000,'failed').detail,/重新载入地图/);
+  assert.doesNotMatch(show('published',6000,'stale').detail,/重新载入/);
+  assert.doesNotMatch(generationProgress({...done,deliveryState:'withdrawn'},estimate,'failed',false,true,false).detail,/重新载入/);
   assert.equal(show('published',6000,'active').step,4);
   assert.equal(generationProgress(job,estimate,undefined,false,false,false).step,undefined);
 });

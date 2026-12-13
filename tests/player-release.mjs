@@ -44,9 +44,14 @@ try{
  await page.goto(pathToFileURL(path.join(root,'开始游玩.html')).href);
  const gameName='无名旅人拒绝终章';
  assert.equal(await page.locator('h1').innerText(),gameName);
+ await page.locator('.opening-art canvas').waitFor();
+ const version=JSON.parse(await readFile(path.join(root,'package.json'),'utf8')).version;
+ assert.equal(await page.locator('#version').innerText(),'v'+version);
+ await page.screenshot({path:'output/public-invitation.png'});
  const prompt=await page.locator('#prompt').inputValue();
  assert.ok(prompt.includes('《'+gameName+'》') && prompt.includes('PLAY.md') && prompt.includes(path.basename(root)));
  assert.ok(prompt.includes('当前选中的项目文件夹') && prompt.includes('当前模型和思考档位'));
+ assert.ok(prompt.includes('--from-player') && prompt.includes('本地玩家包 v'+version));
  assert.deepEqual(await readFile(path.join(root,'PLAY.md')),await readFile(new URL('../PLAY.md',import.meta.url)));
  await page.locator('#copy').click();await until(()=>page.locator('#status').innerText(),'没有复制反馈',6500);
  await page.goto(base,{waitUntil:'domcontentloaded'});

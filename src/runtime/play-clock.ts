@@ -1,14 +1,15 @@
+import type {ScreenTotals} from '../contracts/continuity';
 import {playReading,type PlayReading} from '../contracts/observation';
 import type {PackTarget} from '../contracts/content';
 
-export type PlayScreen='field'|'dialogue'|'menu'|'away'|'tutorial'|'readback'|'wait';
+export type PlayScreen=keyof ScreenTotals|'away';
 
 // This clock measures visible, focused screens. Enjoyment and attention cannot be inferred from it.
 export class PlayClock {
   private screen:PlayScreen='away';
   private since=performance.now();
   private readonly startedAt=Date.now();
-  private totals={field:0,dialogue:0,menu:0,tutorial:0,readback:0,wait:0};
+  private totals:ScreenTotals={field:0,dialogue:0,instrument:0,menu:0,tutorial:0,readback:0,wait:0};
   private savedTotal=-1;
   private sequence=0;
   private closed=false;
@@ -29,6 +30,12 @@ export class PlayClock {
     this.screen=screen;
     this.since=now;
   }
+  sample():ScreenTotals {
+    this.show(this.screen);
+    const t=this.totals;
+    return {field:Math.round(t.field),dialogue:Math.round(t.dialogue),instrument:Math.round(t.instrument),
+      menu:Math.round(t.menu),tutorial:Math.round(t.tutorial),readback:Math.round(t.readback),wait:Math.round(t.wait)};
+  }
   checkpoint(force=false,closing=false) {
     if(this.closed) return;
     this.show(this.screen);
@@ -36,7 +43,7 @@ export class PlayClock {
     if(!closing && (total===this.savedTotal || !force && total-this.savedTotal<6000)) return;
     this.closed=closing;
     const reading={pageId:this.pageId,sequence:++this.sequence,startedAt:this.startedAt,sampledAt:Date.now(),
-      fieldMs:Math.round(this.totals.field),dialogueMs:Math.round(this.totals.dialogue+this.totals.tutorial+this.totals.readback+this.totals.wait),
+      fieldMs:Math.round(this.totals.field),dialogueMs:Math.round(this.totals.dialogue+this.totals.instrument+this.totals.tutorial+this.totals.readback+this.totals.wait),
       menuMs:Math.round(this.totals.menu),tutorialMs:Math.round(this.totals.tutorial),
       readbackMs:Math.round(this.totals.readback),waitMs:Math.round(this.totals.wait),closed:closing};
     this.savedTotal=total;

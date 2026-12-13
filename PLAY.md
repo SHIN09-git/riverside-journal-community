@@ -4,13 +4,20 @@
 
 ## 在所选文件夹安装或续玩
 
-1. 如果所选项目或其 `riverside-journal` 子目录已有本游戏（`package.json` 中的 `name` 为 `riverside-journal`，且有 `scripts/play.mjs`），直接使用那份安装。分享页面附带的包或源码地址只说明从哪里取游戏。只有玩家明确要求在其他目录运行时，才改用那个目录。早于 v0.9.2 的试玩包需先升级才能使用下面的作者参数。要使用开发版原图，请将 v0.9.3 或更早的试玩包按下文升级到 v0.9.4 或更新版本。
-2. 首次安装需要 Node.js 22.12 或更高版本以及 npm。把[安装器](https://raw.githubusercontent.com/SHIN09-git/riverside-journal-community/main/scripts/install-player.mjs)保存到临时目录后运行下面的命令。将参数换成真实的工作区绝对路径。安装器在该目录下载[正式版玩家包](https://github.com/SHIN09-git/riverside-journal-community/releases/latest)、核对 SHA-256 并解压。空目录直接安装；已有其他文件时装在其 `riverside-journal` 子目录。使用安装器输出的游戏目录。
+1. 如果所选项目或其 `riverside-journal` 子目录已有本游戏（`package.json` 中的 `name` 为 `riverside-journal`，且有 `scripts/play.mjs`），直接使用这份安装。只有玩家明确要求升级时才替换文件。早于 v0.9.2 的试玩包需先升级才能使用下文的作者参数。
+2. 首次安装需要 Node.js 22.12 或更高版本以及 npm。将命令中的工作区路径换成当前项目的绝对路径。空目录直接安装，有其他文件时装在其 `riverside-journal` 子目录。只选一种来源，使用安装器输出的实际游戏目录。
 
-   ```text
-   node "<安装器路径>" --workspace "<当前项目绝对路径>"
-   ```
-3. 进入游戏目录，在首次安装或依赖缺失时执行 `npm ci --include=dev`。已有包的 `runtime/` 存着作者任务和已生成地图。后续启动均沿用同一游戏目录、运行目录、端口及浏览器。
+   - 游玩指令给出了本地玩家包路径时，用这份已解压的包安装。把命令中的玩家包路径换成含 `player-files.json` 的目录。安装器按文件清单核对并复制，不会带入其他人的存档。若检查失败，请告知玩家并保留现场。
+
+     ```text
+     node "<玩家包路径>/scripts/install-player.mjs" --from-player --workspace "<当前项目绝对路径>"
+     ```
+   - 从公开仓库或网页首次安装时，把[安装器](https://raw.githubusercontent.com/SHIN09-git/riverside-journal-community/main/scripts/install-player.mjs)保存到临时目录。运行下列命令下载[正式版玩家包](https://github.com/SHIN09-git/riverside-journal-community/releases/latest)并核对 SHA-256。
+
+     ```text
+     node "<安装器路径>" --workspace "<当前项目绝对路径>"
+     ```
+3. 进入游戏目录，首次安装或依赖缺失时执行 `npm ci --include=dev`。如果使用完整源码且缺少 `build/build.json`，再执行 `npm run build`。已有包的 `runtime/` 存着作者任务和已生成地图。续玩时沿用同一游戏目录、运行目录、端口及浏览器。
 
 ## 登记本次作者并打开游戏
 

@@ -26,7 +26,8 @@ export async function verifyRouteChoice({page,btn,saved,whenState,travel,until,o
   assert.equal(start.decisions?.[id],undefined);
   const ridgeHud=await page.locator('#quest').innerText();
   for(const choice of ridge.region.episode.moments[0].choices) assert.ok(ridgeHud.includes(choice.label));
-  await page.keyboard.press('m');await page.locator('[data-act="map-node:'+id+'"]').click();
+  await page.keyboard.press('m');await page.locator('[data-atlas="world"]').click();
+  await page.locator('[data-act="map-node:'+id+'"]').click();
   await page.screenshot({path:path.join(art,'route-choice-map.png')});await dismiss();
   await page.keyboard.press('Escape');await btn('保存游戏').click();
   await page.getByText('游戏已保存。可以在「读取游戏」中找回这一刻。',{exact:true}).waitFor();await dismiss();

@@ -4,14 +4,14 @@ import {journeyMap,upcomingPlanBinding} from './chapter';
 import { candidateEnvelope, contentDigest, worldTarget } from './candidate';
 import { port } from './connections';
 import {checkBinding,mechanicBinding} from './interaction';
-import {encounterDesign} from './encounter';
+import {encounterDesign,encounterRange} from './encounter';
 import {appearanceId,persona} from './people';
 import {isPerson,personSkin} from '../../content/seed/people';
 import { errandSchema, storyOrigin, type SceneStory } from './story.ts';
 import { checkEpisode, episodeSchema, fixtureTransitions, inArea, paintLand } from './episode.ts';
 import { ADVENTURE_PRESENTATION, characterBundle, grovePieces, LEGACY_PRESENTATION, presentationDependenciesSchema, presentationKey, resolvePresentation } from './assets';
 import {propKinds} from './scenery';
-import {deliveryScope,earlyLead,sceneAuthoringContract} from './scene-authoring';
+import {deliveryScope,earlyChoice,earlyLead,sceneAuthoringContract} from './scene-authoring';
 import {
   NORTH_GATE,
   FERRY_DOCK,
@@ -401,10 +401,8 @@ export function prepareMap(descriptor: Descriptor, files: PackFiles) {
       throw Error('地图的章节结果与交付范围不符。');
     if(data.earlyLead) {
       const {anchorId,after}=data.earlyLead;
-      const node=data.episode.moments.find(n=>n.id===after.nodeId),first=data.episode.moments[0];
       const local=anchorId.startsWith(m.packageId+'/');
-      if(!data.deliveryScope || node?.on!=='choice' || !node.choices[after.choiceIndex]?.next ||
-         node!==first && !first.choices.some(c=>c.next===node.id) ||
+      if(!data.deliveryScope || !earlyChoice(data.episode.moments,after) ||
          local && !places.some(p=>p.id===anchorId && !['grain','herb'].includes(p.kind)))
         throw Error('提前线索需要绑定早期的现场选择和已登记的出发点。');
     }
@@ -498,37 +496,57 @@ export function prepareMap(descriptor: Descriptor, files: PackFiles) {
     const open=new Set(ids.map(id=>m.packageId+'/'+id)),r=map.get(region.id);
     return new RegionCatalog({...map.all,[r.id]:{...r,places:r.places.map(p=>open.has(p.id)?{...p,walkThrough:true}:p)}},map.connections);
   }
-  const checkRoutes = (map: RegionCatalog) => {
+  const checkSafety = (map: RegionCatalog) => {
     for(const e of encounters) {
-      if(!map.walkable(region.id,e) || distance(spawn,e)<=(e.behavior==='mark'?3:5) ||
+      if(!map.walkable(region.id,e) || distance(spawn,e)<=encounterRange(e.behavior) ||
          exits.some(p=>distance(p,e)<=1) || encounters.some(q=>q!==e && same(q,e)) ||
          !map.route(region.id,spawn,p=>distance(p,e)===1,encounters)) throw Error('遭遇需要独立、可接近的落脚点，并避开出生点与返回口。');
     }
     const safe=map.route(region.id,spawn,p=>same(p,exits[0]),encounters);
     if (!map.walkable(region.id, spawn) || !safe)
       throw Error('出生点或南边的返回出口不可达，移开这两点附近的地物和水面。');
-    const unlocked=withOpenDoors(map,doors);
-    const stranded = places.find(o => !unlocked.route(region.id, spawn, p => distance(p,o) === 1,encounters));
-    if (stranded) throw Error('从出生点走不到「' + stranded.name + '」旁边，请留下可走的路。');
   };
-  checkRoutes(catalog);
-  if (data.episode && (doors.length || data.episode.moments.some(n => n.on === 'reach'))) {
-    checkEpisode(data.episode,undefined,undefined,(p,changes,openDoors,adjacent) => {
-      const current = changes.reduce((map,patch) => map.changeLand(region.id,patch),withOpenDoors(catalog,openDoors));
-      if(adjacent) return !!current.route(region.id,spawn,q=>distance(q,p)===1,encounters);
-      if (current.route(region.id,spawn,q => inArea(q,p))) return true;
-      const near = Array.from({ length: width * height }, (_, i) => ({ x:i % width, y:Math.floor(i / width) }))
-        .sort((a,b) => distance(p,a) - distance(p,b))
-        .filter(q => distance(p,q) <= 4 && current.walkable(region.id,q) && current.route(region.id,spawn,t => same(t,q))).slice(0,4);
-      throw Error('reach 坐标 ' + JSON.stringify(p) + ' 无法从入口步行抵达。桥面和通路请留空，人物、路牌、树和建筑会挡路。附近实际可达的坐标为 ' + JSON.stringify(near) + '。');
+  checkSafety(catalog);
+  // A far bank can be inaccessible until the player builds a bridge. Each
+  // interaction must be reachable on every path leading to it, and every
+  // optional location has to be reachable in at least one attainable state.
+  const beside=(map:RegionCatalog,o:typeof places[number])=>
+    !!map.route(region.id,spawn,p=>distance(p,o)===1,encounters);
+  const pending=new Set(places.filter(o=>!beside(catalog,o)));
+  const landscape=ep?.moments.flatMap(n=>n.choices.flatMap(c=>c.land?[c.land]:[]))??[];
+  if (ep && (doors.length || landscape.length || ep.moments.some(n=>n.on==='reach'))) {
+    const stateAt=(changes:typeof landscape,openDoors:string[])=>changes.reduce(
+      (map,patch)=>map.changeLand(region.id,patch),withOpenDoors(catalog,openDoors));
+    checkEpisode(ep,undefined,undefined,{
+      reveal(changes,openDoors) {
+        if(!pending.size)return;
+        const current=stateAt(changes,openDoors);
+        for(const o of pending)if(beside(current,o))pending.delete(o);
+      },
+      beside(id,changes,openDoors) {
+        const o=places.find(p=>p.id===m.packageId+'/'+id);
+        return !!o && beside(stateAt(changes,openDoors),o);
+      },
+      reach(p,changes,openDoors) {
+        const current=stateAt(changes,openDoors);
+        if (current.route(region.id,spawn,q => inArea(q,p))) return true;
+        const near = Array.from({ length: width * height }, (_, i) => ({ x:i % width, y:Math.floor(i / width) }))
+          .sort((a,b) => distance(p,a) - distance(p,b))
+          .filter(q => distance(p,q) <= 4 && current.walkable(region.id,q) && current.route(region.id,spawn,t => same(t,q))).slice(0,4);
+        throw Error('reach 坐标 ' + JSON.stringify(p) + ' 无法从入口步行抵达。桥面和通路请留空，人物、路牌、树和建筑会挡路。附近实际可达的坐标为 ' + JSON.stringify(near) + '。');
+      }
     });
   }
-  const water = data.episode?.moments.flatMap(n => n.choices.flatMap(c => c.land?.tile === 'w' ? [c.land] : []));
-  if (water?.length) {
+  const water=landscape.filter(p=>p.tile==='w');
+  if (water.length) {
     const flooded = terrain.slice();
     for (const p of water) paintLand(flooded,p);
-    checkRoutes(new RegionCatalog({[region.id]:{...region,grid:{width,height,blocked,terrain:flooded}}}));
+    const highTide=new RegionCatalog({[region.id]:{...region,grid:{width,height,blocked,terrain:flooded}}});
+    checkSafety(highTide);
+    const unlocked=withOpenDoors(highTide,doors);
+    for(const o of places)if(!beside(unlocked,o))pending.add(o);
   }
+  for(const stranded of pending)throw Error('从出生点走不到「' + stranded.name + '」旁边，请留下可走的路。');
   return {
     descriptor,
     region,

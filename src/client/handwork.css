@@ -1,0 +1,51 @@
+#dialog[data-layout="conversation"]:has(.handwork) {
+  --talk-inset:clamp(14px,2.6vw,38px);
+  width:min(96%,max(970px,48rem));max-height:94dvh;
+}
+#dialog[data-layout="conversation"]:has(.handwork) .talk-controls {
+  font-size:var(--work-size);
+}
+#dialog #talk-compose .handwork {
+  gap:.95em;
+  padding:.7em;
+  justify-content:flex-start;
+  color:#ffedbf;
+  box-shadow:inset 0 0 0 2px #d67b59,0 0 0 2px #c78054,0 .25em #231927;
+}
+#dialog .handwork .paper-view{flex:0 1 576px;min-width:0}
+#dialog .handwork canvas{display:block;width:100%;max-width:100%;height:auto;image-rendering:pixelated;cursor:default}
+#dialog .handwork:is(.join,.pane) canvas{cursor:pointer}
+#dialog .handwork.rub canvas{cursor:grab;touch-action:none;user-select:none}
+#dialog .handwork.rub canvas:active{cursor:grabbing}
+.handwork .surface-rub{position:relative;container-type:inline-size}
+.handwork .surface-rub strong{
+  pointer-events:none;position:absolute;inset:50% auto auto 50%;
+  transform:translate(-50%,-50%);font-size:5cqw;line-height:1.12;letter-spacing:.035em;
+  white-space:nowrap;color:#503332;text-shadow:0 2px #ffda76
+}
+.handwork .paper-keys{display:flex;gap:.27em;margin-top:.45em}
+#dialog #talk-compose .paper-keys button{
+  font:inherit;font-size:max(16px,.94em);flex:1;line-height:1.3;min-width:0;min-height:2.35em;
+  text-align:center;padding:.15em .1em;border:2px solid #ffbf60;background:#843449;
+  color:#fff5da;cursor:pointer;box-shadow:0 .13em #392039;
+}
+#dialog .paper-keys button span{color:#ffda76}
+#dialog #talk-compose .paper-keys button[data-solved=true]{background:#70273a;color:#ffedbf}
+#dialog #talk-compose .paper-keys button:hover{border-color:#ffda76;background:#87333f}
+#dialog #talk-compose .paper-keys button:focus-visible{outline:2px solid #fff5da;outline-offset:2px}
+#dialog #talk-compose .paper-keys button[data-current=true]{
+  background:#ffda76;color:#231927;border-color:#fff5da;outline:2px solid #c78054;
+}
+#dialog .paper-keys button[data-current=true] span{color:#722438}
+#dialog .handwork .paper-message{flex:1 0 9.2em;min-width:0;overflow-wrap:anywhere;line-height:1.46}
+#dialog .handwork .paper-message b{font-size:1.05em;letter-spacing:.025em}
+#dialog .handwork .paper-message p{margin:.38em 0;min-height:2.95em}
+#dialog .handwork .paper-message small{font-size:max(16px,.88em)}
+@media (max-width:1050px),(max-height:800px){
+  #dialog .handwork .paper-view{flex-basis:384px}
+  #dialog #talk-compose .handwork{gap:.7em;padding:.55em}
+  #dialog .handwork .paper-message{min-width:8em}
+}
+@media (max-width:675px){
+  #dialog .handwork .paper-view{flex:1 1 384px}
+}

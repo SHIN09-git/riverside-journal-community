@@ -30,7 +30,10 @@ export function mountAuthorSettings(details:HTMLDetailsElement) {
       const route=select('作者',box),preference=select('制作偏好',box),phase=select('阶段',box),model=select('模型',box),effort=select('思考程度',box);
       const status=document.createElement('p'),probe=document.createElement('button'),save=document.createElement('button');
       probe.textContent='检查本机接入';save.textContent='保存以后任务的设置';
-      status.setAttribute('role','status');box.append(status,probe,save);
+      probe.className='action';save.className='action primary';
+      const controls=document.createElement('div');
+      controls.className='generation-controls';controls.append(probe,save);
+      status.setAttribute('role','status');box.append(status,controls);
       options(route,config.routes.map(r=>[r.id,r.label]),config.route);
       options(preference,[['fast','尽快可玩'],['balanced','平衡'],['careful','精心设计']],config.preference);
       options(phase,[['author','写首稿'],['prepare','准备'],['repair','修稿'],['review','复核']],'author');

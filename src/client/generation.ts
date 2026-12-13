@@ -2,6 +2,12 @@ import {generationFailure} from '../contracts/generation-feedback';
 import type {Project} from '../runtime/director';
 
 type Timing = {samples:number; lowMs?:number; highMs?:number; mockWriteMs?:number};
+function spentTime(ms:number) {
+  const seconds=Math.floor(ms/1000);
+  if(seconds<1) return '不足 1 秒';
+  if(seconds<60) return seconds+' 秒';
+  return Math.floor(seconds/60)+' 分钟'+(seconds%60?' '+seconds%60+' 秒':'');
+}
 const duration = (ms:number) => {
   const seconds = Math.max(1,Math.ceil(ms/1000));
   return seconds < 90 ? seconds+' 秒' : Math.ceil(seconds/60)+' 分钟';
@@ -26,6 +32,7 @@ export function hostProgress(job:Project) {
     (job.cancelState==='local_delivery_revoked'?'外面的助手是否已经停下，目前还没收到确认。':'');
 }
 function stageTitle(job:Project) {
+  if(job.authorChanged) return '请确认接手的作者';
   const status=job.productionStatus ?? '';
   if(status==='stop_unknown') {
     if(job.remoteRun?.state==='running') return '作者仍在制作';
@@ -48,13 +55,13 @@ export function productionReadout(job:Project,gateLocked:boolean,active:boolean,
     timing?.samples && timing.lowMs && timing.highMs && elapsed<timing.highMs && job.productionStatus==='authoring'?
       '依照 '+timing.samples+' 次同类交付，估计还需 '+duration(Math.max(0,timing.lowMs-elapsed))+' 至 '+duration(timing.highMs-elapsed)+'。':
       ['authoring','repairing'].includes(job.productionStatus ?? '')?'现有记录还不能估计剩余时间。':'';
-  const time=budget?'已用制作时间 '+(elapsed<1000?'不足 1 秒':duration(elapsed))+'。'+
+  const time=budget?'已用制作时间 '+spentTime(elapsed)+'。'+
     (budget.softExceeded?'已经过了通常的准备时间。':''):'正在取得制作时间。';
   const progress=job.hostActivity==='awaiting_claim' && authorWait.has(job.productionStatus ?? '') ? waitingForChat :
     pct===10 && job.productionStatus==='authoring'?'已核对这次去处。作者还在写第一份完整草稿。':'';
   const blocker=job.cancelState==='unknown' ? (job.error ?? '作者还没有确认这一轮已经停工。')+
     (job.remoteRun && job.remoteRun.providerUsage==null?'这轮在作者服务中的用量还未取到。':'') : '';
-  const failure=generationFailure(job.stage,job.checkpoint?.errors);
+  const failure=generationFailure(job.stage,job.checkpoint?.errors,job);
   return {title:stageTitle(job) ?? '正在核对制作进展',
     detail:blocker ? time+blocker : failure ? failure+time : time+progress+expected,
     percent:typeof pct==='number' && pct>=0 && pct<=100?pct:undefined,entry:available,
@@ -66,18 +73,22 @@ export function generationProgress(job:Project|undefined|null, timing:Timing|und
   if (!connected) return result('尚未取得作者状态','正在联系本机作者，暂时无法估时。');
   if (!job) return paused ? result('主动开发已暂停','写下目的地可以重新开始。') :
     result('当前没有生成任务','当你定下去处，或在旅途中做出新的行动，作者会收到线索。');
+  if(job.authorChanged) return result('请确认接手的作者',generationFailure(job.stage,job.checkpoint?.errors,job)!);
+  if(job.retryReading || job.draftExhausted) return result(job.retryReading?'审读中断，原稿已保留':'这份草稿已停工',
+    generationFailure(job.stage,job.checkpoint?.errors,job)!);
   if (job.cancelState==='local_delivery_revoked') return result(job.stage==='suspended'?'本次制作已暂停':'本次交付已撤回',
     '这次交回的旧稿不会再接入游戏。');
   if (job.stage==='published') {
     if (delivery==='active') return result(gateLocked?'地图已接入，关门尚未打开':'已接入游戏',
       gateLocked?'打通断旗关后即可按路引出发。':(job.story?'可以到路引的入口出发。':'回到游戏，旅途见闻里可以查看去处。'),4);
-    if (delivery==='failed' || delivery==='stale' || ['declined','stale','withdrawn','cancel_pending_client_ack'].includes(job.deliveryState ?? ''))
-      return result('这次内容未接入','这份内容已失效或未能载入，可以重新选择去处。');
+    if (delivery==='stale' || ['declined','stale','withdrawn','cancel_pending_client_ack'].includes(job.deliveryState ?? ''))
+      return result('这次内容未接入','这份路引已失效，可以重新选择去处。');
+    if (delivery==='failed') return result('地图暂时没能载入','作者已交稿。可以重新载入地图，也可以先在这里游玩。');
     return result(delivery==='staged'?'地图已备好':'正在接入游戏',
       delivery==='staged'?'回到游戏继续行走或问路，地图会在安全时接入。':'作者已经交稿，游戏正在接收地图。',3);
   }
   if (job.productionStatus==='stop_unknown') return result(stageTitle(job),'请打开「新地图进度」查看作者状态。');
-  const failure=generationFailure(job.stage,job.checkpoint?.errors);
+  const failure=generationFailure(job.stage,job.checkpoint?.errors,job);
   if (failure) return result(endedTitles[job.stage],failure);
   if (job.stage==='queued' || job.productionStatus==='queued') return result('已排队','作者接手这份路引后才会开始准备。',0);
   if (job.productionStatus==='preparing') return result('路引已受理','正在核对去哪儿和需要的素材。',0);
@@ -89,7 +100,7 @@ export function generationProgress(job:Project|undefined|null, timing:Timing|und
   if (job.stage==='publishing') return result('正在发布地图','检查已通过，正在把地图交给游戏。',3);
   if (job.stage==='running') {
     const elapsed = Math.max(0,now-(job.times?.started ?? job.times?.submitted ?? now));
-    const spent = elapsed<1000?'刚刚开始。':'已用 '+duration(elapsed)+'。';
+    const spent = elapsed<1000?'刚刚开始。':'已用 '+spentTime(elapsed)+'。';
     let estimate = '同类任务的用时还不足以估算。';
     if (timing?.samples && timing.highMs && timing.lowMs) {
       if (elapsed < timing.highMs) {
@@ -113,7 +124,9 @@ export function firstStopProgress({job,delivery,place,connected,enabled,gateOpen
   if(paused) return {title:'这份路引已暂停',detail:'去处还在。可以继续村里的故事，也可以在进度里改写路引。'};
   if(!connected) return {title:'第一站已保存',detail:'暂时连不上作者。连接恢复后会再查询这份路引。'};
   if(enabled===false) return {title:'地图制作未开启',detail:'第一站已保存。你可以先玩村里的故事，在进度里查看作者设置。'};
-  if(!job && budgetExhausted) return {title:'创作额度已用完',detail:'第一站的路引已保存。你可以继续村里的故事。'};
+  if(budgetExhausted && !job) return {title:'创作额度已用完',detail:'第一站的路引已保存。你可以继续村里的故事。'};
+  if(budgetExhausted && job && ['failed','suspended','interrupted','timed_out'].includes(job.stage))
+    return {title:stageTitle(job) ?? '生成失败',detail:'这次制作没能交付。当前创作额度已用完，路引仍在。'};
   if(!job && waitingForAuthorSlot) return {title:'第一站正在排队',detail:'作者正在处理这份安装里另一局的路引。轮到这局后会开始写作。'};
   if(!job) return {title:'第一站已保存',detail:'路引已记下，等作者接手。'};
   const view=generationProgress(job,undefined,delivery,false,true,!gateOpen);

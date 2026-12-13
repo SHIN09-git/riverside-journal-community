@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {trialKinds} from './field-trial';
 import {chapterContext} from './chapter';
 import { allocation } from './water-day';
 import { isOwnRoad, port, roadDestination, roadView, routePlan } from './connections';
@@ -14,7 +15,8 @@ import {choiceActionContract,fixtureAction,fixtureActionKind,fixtureActionLabel,
   type FixtureAction,type FixtureTransition,type FixtureView} from './site-fixtures';
 import {authoredPlayContract,checkPlayContract,playContract,promiseRecord} from './play-contract';
 import {propKinds,siteRecipeIds,siteSoundscapes} from './scenery';
-import {completeScenePlan,customScene,entryFragmentPlan,experiencePlan,kitSlot,sceneKitPlan,type DeliveryScope} from './scene-authoring';
+import {completeScenePlan,customScene,entryFragmentPlan,experiencePlan,kitSlot,maxEpisodeMoments,sceneKitPlan,type DeliveryScope} from './scene-authoring';
+export {maxEpisodeMoments};
 
 const word = z.string().trim().min(1).max(100);
 const prose = z.string().trim().min(1).max(300);
@@ -63,6 +65,7 @@ export const authoredReading = z.strictObject({
   title:word.max(32), paragraphs:z.array(memory).min(1).max(5)
 });
 const moment = z.strictObject({
+  trial:z.enum(trialKinds).optional(),
   id: slug, at: ref, on: z.enum(['choice','enter','reach','harvest','victory','evade','rest','buy','sell','work','traverse']), tile:goal.nullable().optional(),
   item:goods.nullable().optional(),
   text: prose, reading:authoredReading.nullable().optional(), choices: z.array(choice).min(1).max(4)
@@ -73,7 +76,7 @@ export const episodeSchema = z.strictObject({
   changes:z.array(worldPatch).max(8).optional(),
   fixtureActions:z.array(fixtureAction).max(48).optional(),
   choiceContract:choiceContract.optional(),
-  anchor: ref, site: site.nullable(), moments: z.array(moment).min(1).max(12)
+  anchor: ref, site: site.nullable(), moments: z.array(moment).min(1).max(maxEpisodeMoments)
 });
 const scenery = z.enum(['courtyard','woodland','quay',...siteRecipeIds]).nullable();
 const authorActor=actor.omit({propView:true});
@@ -88,7 +91,7 @@ const authoredFixtureChoice = authoredPlainChoice.omit({label:true,outcome:true,
   .extend({action:fixtureChoiceAction,flavor:prose.nullable()});
 const authoredEpisode = episodeSchema.extend({site:authoredSite.nullable(), moments: z.array(moment.extend({
   choices: z.array(z.union([authoredPlainChoice,authoredPlainChoice.extend({action:conversationAction}),authoredFixtureChoice])).min(1).max(4)
-})).min(1).max(12) });
+})).min(1).max(maxEpisodeMoments) });
 export const episodeDraft = z.strictObject({
   name: word.max(24), english: word.max(45), arrival: narration, basisIndex: z.number().int().min(0).max(11),
   possibility: word, episode: authoredEpisode, editorial:editorialNote.nullable().optional()
@@ -103,6 +106,9 @@ export const worldContext = z.strictObject({
   frontier:z.strictObject({destination:word.nullable(),sword:z.boolean(),medicine:z.enum(['undecided','kept','given']),
     used:z.boolean(),guardEvent:ref.optional(),inscription:z.boolean(),seal:z.boolean(),passport:z.boolean(),victory:ref.optional(),firstSite:ref.optional(),
     breadShelfSeenEvent:ref.optional(), ropeTraceEvent:ref.optional(), bell:militaryBell.optional(),
+    companion:z.strictObject({name:z.literal('栗米'),bell:z.enum(['seek','shield']),found:z.number().int().nonnegative(),bond:ref}).optional(),
+    riverRescue:z.strictObject({captain:ref,chicks:ref.optional(),toby:ref.optional(),shipBell:ref.optional(),patrolCap:ref.optional(),
+      hung:z.strictObject({to:z.enum(['inn','captain']),event:ref}).optional()}).optional(),
     breadSack:z.strictObject({
       foundEvent:ref.optional(),testimonyEvent:ref.optional(),
       decision:z.strictObject({to:z.enum(['village','old-post']),eventId:ref}).optional(),
@@ -170,29 +176,45 @@ export function episodeShapeFor(world: WorldContext, structuredOutput=false, sha
     witness:z.strictObject({at:actorRef,text:prose}).nullable(),
     visitor:visitor.extend({near:actorRef,persona:profileSlot}).nullable()
   });
-  const base = moment.omit({item:true,reading:true});
+  // One all-or-nothing short form for choices without effects. Never permit a
+  // partial payment, visitor or terrain patch to disappear into this branch.
+  const compact=structuredOutput && structuredChoices && !!scope;
+  const common=moment.omit({item:true,reading:true,trial:true});
+  const base=compact?common.extend({reading:z.null().optional()}):common;
+  const brief=reply.pick({label:true,outcome:true,next:true});
+  const fullAuto=reply.extend({pay:z.null()});
   const automatic = base.extend({
     on:z.literal('enter'), at:area,
-    choices:z.array(reply.extend({pay:z.null()})).length(1)
+    choices:z.array(compact?z.union([brief,fullAuto]):fullAuto).length(1)
   });
   const arrival = automatic.extend({tile:z.null()});
   const withGoods = arrival.extend({on:z.enum(['harvest','buy','sell']),item:goods.nullable()});
   const reach = automatic.extend({on:z.literal('reach'),at:z.literal('site'),tile:goal});
   const landmark = automatic.extend({on:z.literal('reach'),at:anchors,tile:z.null()});
-  const manualReply = structuredChoices ? z.union([reply.extend({action:conversationAction}),
+  const manualReply = structuredChoices ? z.union([
+    ...(compact?[brief.extend({action:conversationAction})]:[]),reply.extend({action:conversationAction}),
     reply.omit({label:true,outcome:true,pay:true,gain:true}).extend({flavor:prose.nullable(),
       action:structuredOutput ? fixtureChoiceAction.extend({from:fixtureSource.nullable(),cost:fixtureCost.nullable(),
         followup:fixtureFollowup.nullable()}) : fixtureChoiceAction})]) : reply;
   const manual = base.extend({on:z.literal('choice'), at:actorRef,tile:z.null(),
     reading:structuredOutput?authoredReading.nullable():authoredReading.nullable().optional(), choices:z.array(manualReply).min(1).max(4)});
+  // A full story can borrow one instrument without inheriting a playbook's
+  // plot. A failed attempt never spends money or commits the consequence.
+  const instrumentAction=z.strictObject({kind:z.literal('decision')});
+  const prize=fullAuto.extend({action:instrumentAction});
+  const instrument=structuredChoices?[manual.extend({
+    at:z.string().regex(/^local\/[a-z][a-z0-9-]{0,35}$/),trial:z.enum(trialKinds),
+    choices:z.array(compact?z.union([brief.extend({action:instrumentAction}),prize]):prize).length(1)
+  })]:[];
   const sleep = arrival.extend({on:z.literal('rest'),at:z.literal('town')});
   const challenge = arrival.extend({on:z.enum(['victory','evade'])});
   const workIds=[...(world.work ?? []),...(world.workAfterOpening ?? [])].map(w=>w.id);
   const field=workIds.length?[arrival.extend({on:z.literal('work'),at:z.enum(workIds)})]:[];
   const paths=world.roads?.filter(r=>r.open).map(r=>r.id) ?? [];
   if(world.roads && ports.length>=2) paths.push('own-a','own-b');
+  const via=z.enum(paths),crossing=fullAuto.extend({via});
   const walking=paths.length?[base.extend({on:z.literal('traverse'),at:area,tile:z.null(),
-    choices:z.array(reply.extend({via:z.enum(paths),pay:z.null()})).min(1).max(4)})]:[];
+    choices:z.array(compact?z.union([brief.extend({via}),crossing]):crossing).min(1).max(4)})]:[];
   const fact=factIds?.length?z.enum(factIds):undefined;
   const authoredContract=fact?authoredPlayContract.extend({intentEventRefs:z.array(fact).max(6),factsUsed:z.array(fact).max(8)}):authoredPlayContract;
   const editorial=fact?editorialNote.extend({sourceEventIds:z.array(fact).min(1).max(4)}):editorialNote;
@@ -205,10 +227,10 @@ export function episodeShapeFor(world: WorldContext, structuredOutput=false, sha
     encounters:structuredOutput?z.array(encounterSlots.extend({assetId:encounterSlots.shape.assetId.unwrap()})).max(4):siteEncounters.optional(),
     props:structuredOutput?z.array(propSlots.extend({assetId:propSlots.shape.assetId.unwrap()})).max(48):site.shape.props,
     people:z.array(authorActor.extend({persona:profileSlot,fixture:structuredOutput?fixtureSchema.nullable():actor.shape.fixture})).max(12)}),route,changes,anchor:anchors,
-    moments:z.array(z.union([manual,arrival,sleep,challenge,reach,landmark,withGoods,...field,...walking])).min(1).max(12)});
+    moments:z.array(z.union([manual,...instrument,arrival,sleep,challenge,reach,landmark,withGoods,...field,...walking])).min(1).max(maxEpisodeMoments)});
   const inOldWorld = authoredShape.extend({playContract:contract,site:z.null(),route,changes,anchor:anchors,
     moments:z.array(z.union([manual,arrival.extend({at:oldArea}),sleep,challenge.extend({at:oldArea}),landmark,withGoods.extend({at:oldArea}),...field,
-      ...walking.map(node=>node.extend({at:oldArea}))])).min(1).max(12)});
+      ...walking.map(node=>node.extend({at:oldArea}))])).min(1).max(maxEpisodeMoments)});
   const draft=episodeDraft.extend({editorial:structuredOutput?editorial.nullable():editorial.nullable().optional()});
   if(!scope) return draft.extend({episode:z.union([withSite,inOldWorld])});
   const scoped=draft.extend({experiencePlan:scope==='complete_scene'?completeScenePlan:entryFragmentPlan});
@@ -454,8 +476,13 @@ export class EpisodeCheckError extends Error {
     readonly designScope?: {nodeIds:string[]; choiceIndexes?:number[]; promiseId?:string}) { super(message); }
 }
 
+type EpisodeRoutes={
+  beside(id:string,patches:Land[],doors:string[]):boolean;
+  reach(area:Pick<Land,'x'|'y'|'w'|'h'>,patches:Land[],doors:string[]):boolean;
+  reveal?(patches:Land[],doors:string[]):void;
+};
 export function checkEpisode(e: Episode, places?: WorldContext['places'], areas?: WorldContext['areas'],
-  reachable?: (target: Pick<Land,'x'|'y'|'w'|'h'>, patches: Land[], openDoors:string[],adjacent?:boolean) => boolean, work?:WorldContext['work'],
+  routes?:EpisodeRoutes, work?:WorldContext['work'],
   world?:Pick<WorldContext,'roads'|'ports'|'valley'|'workAfterOpening'>) {
   checkChoiceActions(e);
   checkFixtureActions(e,places);
@@ -520,7 +547,7 @@ export function checkEpisode(e: Episode, places?: WorldContext['places'], areas?
     const n=e.moments.find(n=>n.id===patch.node);
     // An on-site sign can record a witnessed crossing, harvest or fight at that site.
     const localRecord=patch.kind==='evidence' && local.has(patch.at) && n?.at==='site' &&
-      ['reach','harvest','victory'].includes(n.on);
+      ['reach','harvest','victory','evade'].includes(n.on);
     if(!n || !n.choices[patch.option] || !localRecord && !['choice','work','traverse'].includes(n.on))
       throw Error('改变旧世界需要绑定现场选项或确实完成的操作。');
     if(patch.kind==='move-resident' && places && !places.some(p=>p.id===patch.person && p.region===patch.from && personKind(p.kind)))
@@ -530,7 +557,7 @@ export function checkEpisode(e: Episode, places?: WorldContext['places'], areas?
   }
   if(e.route && (e.route.from===e.route.to || !scene && !e.moments.some(n=>n.choices.some(c=>c.open))))
     throw Error('新路需要两处不同的路口。在旧地图连路时，至少有一个现场选择真正开路。');
-  const hasWalk = e.moments.some(n => n.on === 'reach');
+  const hasWalk = e.moments.some(n => n.on === 'reach' || n.choices.some(c=>c.land));
   const once=e.moments.filter(n=>n.on==='work' && singleUseWork(n.at));
   const doors=scene?.people.filter(p=>p.fixture?.kind==='barred-door') ?? [];
   const initialFixtures=new Map((scene?.people ?? []).flatMap(p=>p.fixture?[[p.id,p.fixture.initial] as const]:[]));
@@ -539,6 +566,9 @@ export function checkEpisode(e: Episode, places?: WorldContext['places'], areas?
     const openDoors=doors.filter(p=>states.get(p.id)==='open').map(p=>p.id);
     const key = id + ':' + opened + ':' + [...residents].sort().join(',') + (hasWalk || doors.length ? JSON.stringify(changes) : '')+consumed.join('|')+':'+[...states.values()].join(',');
     if (visited.has(key)) return;
+    // Bound distinct changes to doors, visitors and terrain, not the number
+    // of paths that reconverge without affecting the world.
+    if(visited.size>=4096)throw Error('这段故事产生了太多互相独立的现场变化。请让分支汇合后再改动地点。');
     const n = e.moments.find(m => m.id === id);
     if (!n) throw Error('next=' + id + ' 找不到，已有节点为 ' + [...ids].join('、') + '。若分支结束请填 null。');
     const nodePath = ['episode','moments',e.moments.indexOf(n)];
@@ -584,11 +614,13 @@ export function checkEpisode(e: Episode, places?: WorldContext['places'], areas?
       throw invalidTarget('该分支尚未打开通道，无法抵达下一事件。','unreachable_reference');
     if (approach && n.tile) throw Error('走近已有地标时直接用它的 id，tile 填 null。');
     const nearby=n.on==='choice' && local.get(n.at);
-    if(doors.length && nearby && reachable && !reachable({...nearby,w:1,h:1},changes,openDoors,true))
+    if(n.trial && (!nearby || nearby.role!=='sign'|| nearby.fixture || n.choices.length!==1 || e.choiceContract!==choiceActionContract || n.choices[0].action?.kind!=='decision' || n.choices[0].pay))
+      throw Error('现场小游戏只能绑定当地一个可自由尝试、无入场费的决定。');
+    if(nearby && routes && !routes.beside(nearby.id,changes,openDoors))
       throw invalidTarget('这条路还没打开，走不到「'+nearby.name+'」旁边。','unreachable_reference');
     if (n.on === 'reach' && !approach) {
       const area = reachArea(n.tile,changes);
-      if (n.at !== 'site' || !area || !within(area,area.w,area.h) || (reachable && !reachable(area,changes,openDoors)))
+      if (n.at !== 'site' || !area || !within(area,area.w,area.h) || (routes && !routes.reach(area,changes,openDoors)))
         throw new EpisodeCheckError('节点 ' + n.id + ' 的 reach 目标 ' + JSON.stringify(n.tile) +
           ' 必须可步行抵达。走上刚铺的地形用 changed-land，前一步要有 land。','unreachable_target',[...nodePath,'tile']);
     }
@@ -616,6 +648,11 @@ export function checkEpisode(e: Episode, places?: WorldContext['places'], areas?
         throw Error('节点 '+n.id+' 约定开路，但到这一步时通道已经打开。');
       if (c.land && !scene) throw Error('site=null 时没有本段地形，所有 land 必须为 null。用 visitor、witness 或物资表达旧场所的变化。');
       if (c.land && !within(c.land,c.land.w,c.land.h)) throw Error('land 矩形越界：' + JSON.stringify(c.land) + '，本图为 ' + scene!.width + '×' + scene!.height);
+      const nextStates=fixtureChanges.length?new Map(states):states;
+      if(nextStates instanceof Map && fixtureChanges.length) for(const {at,state} of fixtureChanges) nextStates.set(at,state);
+      const nextChanges=c.land?[...changes,c.land]:changes;
+      if(c.land || fixtureChanges.some(f=>f.state==='open'))
+        routes?.reveal?.(nextChanges,doors.filter(p=>nextStates.get(p.id)==='open').map(p=>p.id));
       if (c.witness && !isActor(c.witness.at) && !arrivals.has(c.witness.at)) {
         const readable = [...local.values()].filter(p=>p.role!=='grain' && p.role!=='herb').map(p=>'local/'+p.id);
         throw new EpisodeCheckError('节点 '+n.id+' 的「'+c.label+'」把证词写到了 '+c.witness.at+'，那里不能阅读。'+
@@ -638,10 +675,7 @@ export function checkEpisode(e: Episode, places?: WorldContext['places'], areas?
           n.on === 'choice' || approach ? places?.find(p => p.id === n.at)?.region : n.at;
         if (places && following?.on === 'enter' && following.at === here)
           throw Error('玩家已在 ' + here + '，这个 enter 会逼人出图再原路回来。走到本地既有地标用 reach、at=它的 id、tile=null；走上刚改的地形用 reach、at=site、tile="changed-land"。事情已办完则 next=null。');
-        const nextStates=fixtureChanges.length?new Map(states):states;
-        if(nextStates instanceof Map && fixtureChanges.length) for(const {at,state} of fixtureChanges) nextStates.set(at,state);
-        visit(c.next, opened || c.open, new Set([...path, id]), arrivals, c.land ? [...changes,c.land] : changes,
-          nextStates);
+        visit(c.next, opened || c.open, new Set([...path, id]), arrivals, nextChanges,nextStates);
       }
     }
     if (!distinctChoiceResults(e,n,world))

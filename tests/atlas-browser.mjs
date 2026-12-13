@@ -21,6 +21,16 @@ const page=await ctx.newPage();const video=page.video();
 try{
   await page.goto('http://127.0.0.1:'+server.address().port);await page.locator('[data-atlas=world]').click();await page.locator('.valley-node').first().waitFor();
   const pos=()=>page.locator('.valley-node').evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>[n.dataset.act,[n.style.left,n.style.top]])));
+  const maps=await page.evaluate(()=>{
+    const measure=q=>{
+      const c=document.querySelector(q),pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      return [c.width,c.height,new Set(new Uint32Array(pixels.buffer)).size];
+    };
+    return [measure('.atlas-terrain canvas'),measure('.atlas-viewport .chart-paper-map'),measure('.valley-node canvas')];
+  });
+  assert.ok(maps.every(([, ,colors])=>colors>5),'实地、地区和图标应分别绘制');
+  assert.deepEqual(maps[1].slice(0,2),[400,184]);
+  assert.deepEqual(maps[2].slice(0,2),[54,36]);
   const select=async id=>{const search=page.getByLabel('搜索已知地区');await search.fill('第'+id+'站');await page.locator('.atlas-results button').click();};
   const delay=()=>page.waitForTimeout(600);
   await page.locator('[data-atlas="fit"]').click();await select(4);await delay();

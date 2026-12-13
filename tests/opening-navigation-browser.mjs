@@ -1,3 +1,4 @@
+import {inspectInterface} from './inspect-interface.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -11,12 +12,16 @@ import {clickTile,enterGame,revealReply} from './game-input.mjs';
 import {readPlayWorld} from './play-world.mjs';
 import {walker} from './verify-water-day.mjs';
 import {respondToWarden} from './warden-input.mjs';
+import {inspectGrid} from './pixel-grid.mjs';
 import {white} from '../src/contracts/whitebriar.ts';
+import {caches} from '../src/contracts/bridge-run.ts';
 import {dirs,same} from '../content/seed/regions.ts';
 
-const pastimesOnly=process.argv.includes('--pastimes');
+const bridge=process.argv.includes('--bridge');
+const innBell=bridge && process.argv.includes('--inn-bell');
+const pastimesOnly=bridge || process.argv.includes('--pastimes');
 const budgetOnly=process.argv.includes('--budget-only');
-const out=path.resolve(process.env.RIVERSIDE_TEST_ART ?? 'output/playwright/'+(pastimesOnly?'opening-pastimes':budgetOnly?'opening-budget':'opening-navigation'));
+const out=path.resolve(process.env.RIVERSIDE_TEST_ART ?? 'output/playwright/'+(bridge?'bridge-run':pastimesOnly?'opening-pastimes':budgetOnly?'opening-budget':'opening-navigation'));
 const tmp=await mkdtemp(path.join(tmpdir(),'riverside-opening-navigation-'));
 const menu=page=>page.locator('dialog[open]');
 const act=(page,name)=>page.locator('[data-act="'+name+'"]');
@@ -138,7 +143,9 @@ async function layoutShots(page,name,focusTarget,beforeShot) {
     assert.ok(!metrics.dialog || metrics.dialog.x>=-1 && metrics.dialog.right<=width+1 && metrics.dialog.bottom<=height+1,name);
     assert.ok(metrics.scrollWidth===undefined || metrics.scrollWidth<=(metrics.bodyWidth ?? 0)+1,`${name} 横向被裁切 ${JSON.stringify(metrics)}`);
     const file=name+'-'+width+'x'+height+'-'+scale;
-    await shot(page,file);screens.push({file:file+'.png',width,height,scale,...metrics});
+    const colors=await page.evaluate(inspectInterface);
+    await shot(page,file);screens.push({file:file+'.png',width,height,scale,...metrics,colors});
+    assert.deepEqual(colors.green,[],name);
   }
   await page.setViewportSize({width:1280,height:720});
 }
@@ -146,6 +153,7 @@ async function layoutShots(page,name,focusTarget,beforeShot) {
 async function startMusic(run,{cancel=false,confirmTwice=true}={}) {
   const {page,object,dismiss}=run;
   await object(white.ivy);
+  if(cancel)await layoutShots(page,'00-伊芙的邀请','[data-act="opening:interest:own"]');
   await act(page,'opening:interest:music').click();
   await act(page,'opening:detail:0').click();
   await act(page,'opening:confirm').waitFor();
@@ -164,6 +172,99 @@ async function startMusic(run,{cancel=false,confirmTwice=true}={}) {
   assert.equal(confirmed.whitebriar.destination.words,music);
   await act(page,'opening-progress').waitFor();
   return {confirmed,dismiss};
+}
+
+async function riverRescue(run) {
+  const {page,object,dismiss}=run;
+  const oar=cmd=>act(page,'white:boat-'+cmd);
+  const play=async cmd=>(await revealReply(page,oar(cmd))).click();
+  const panel=page.locator('.river-run');
+  const route=evidence.river={started:Date.now(),checkpoints:[]};
+  const save=async name=>{
+    await delay(480);
+    await shot(page,'河道-'+name);
+    route.checkpoints.push({name,at:Date.now(),run:(await saved(page)).whitebriar.bridgeRun});
+  };
+  await object(white.wagon);
+  await (await revealReply(page,act(page,'news-activity:'+white.boat))).click();
+  await page.locator('#quest h2').filter({hasText:'桥下的船长'}).waitFor();
+  await save('01-听见呼救');
+  await object(white.boat);
+  await panel.waitFor();
+  await oar('right').hover();
+  await save('02-桥墩浅滩');
+  await layoutShots(page,'桨板布局','[data-act="white:boat-up"]',async()=>{
+    const fits=await page.locator('#dialog-body').evaluate(body=>{
+      const view=body.getBoundingClientRect();
+      return ['.river-lake','.oars','.boat-tools'].every(selector=>{
+        const rect=body.querySelector(selector).getBoundingClientRect();
+        return rect.top>=view.top-1 && rect.bottom<=view.bottom+1;
+      });
+    });
+    assert.ok(fits,'水路、方向键和退桨工具必须能在同一屏看全');
+  });
+  await page.evaluate(()=>document.documentElement.style.setProperty('--ui-scale','1'));
+  await play('up');
+  await play('undo');
+  await act(page,'boat-hint').click();
+  await page.locator('#dialog-feedback').filter({hasText:'试试往 ↑'}).waitFor();
+  await play('right');
+  await until(async()=>(await saved(page)).whitebriar.bridgeRun?.log==='1','捞瓶');
+  const first=await saved(page);
+  await dismiss();
+  await page.reload();
+  await enterGame(page);
+  await object(white.boat);
+  assert.deepEqual((await saved(page)).whitebriar.bridgeRun,first.whitebriar.bridgeRun);
+  const strokes=['3010','01032310','01200121301','101203232230100'];
+  for(const [index,sequence] of strokes.entries()) {
+    if(index) await play('next');
+    await page.locator('.river-run[data-channel="'+index+'"]').waitFor();
+    if(index) await save('0'+(2*index+2)+'-出发');
+    for(const d of sequence) {
+      const length=(await saved(page)).whitebriar.bridgeRun.log.length;
+      await page.keyboard.press('Arrow'+['Up','Right','Down','Left'][d]);
+      await until(async()=>(await saved(page)).whitebriar.bridgeRun.log.length===length+1,'第 '+index+' 段第 '+length+' 桨',3500);
+      await delay(180);
+    }
+    await page.locator('.river-landed').waitFor();
+    assert.ok((await saved(page)).whitebriar.bridgeRun.landings[index].bottle);
+    await save('0'+(2*index+3)+'-靠岸');
+  }
+  const ashore=await saved(page);
+  assert.equal(ashore.openingActivity,undefined);
+  assert.equal(ashore.player.gold,first.player.gold+4);
+  await dismiss();
+  await save('10-桥头重逢');
+  await object(white.toby);
+  await save('11-决定铜铃归属');
+  const bell=innBell?'inn':'captain';
+  await play(bell);
+  const chosen=await when(page,s=>s.whitebriar.bridgeRun?.bell?.to===bell,'系铃');
+  assert.equal(chosen.player.gold,ashore.player.gold+(innBell?3:0));
+  await dismiss();
+  if(innBell) {
+    await save('12-旅店开饭铃');
+    await object(white.mara);
+    await page.locator('#talk-lines').filter({hasText:'三只鸡'}).waitFor();
+    await save('12a-玛菈留座');
+    await dismiss();
+  } else await save('12-船长同行');
+  for(const [i,cache] of caches.entries()) {
+    await run.walk(p=>Math.abs(p.x-cache.x)+Math.abs(p.y-cache.y)===3);
+    await page.locator('#context').filter({hasText:'咯咯咯'}).waitFor();
+    await save((13+i)+'-船长找到'+cache.name);
+    await clickTile(page,cache.x,cache.y);
+    await play('dig');
+    await when(page,s=>s.whitebriar.bridgeRun?.finds?.length===i+1,'挖出'+cache.name);
+    await dismiss();
+  }
+  await save('16-巡队复职');
+  if(!innBell) {
+    await page.locator('#float-note.visible').waitFor({state:'hidden'});
+    await shot(page,'河道-16a-雏鸡回家');
+    evidence.villageGrid=await inspectGrid(page,out,'whitebriar');
+  }
 }
 
 async function openingPastimes(host) {
@@ -188,11 +289,13 @@ async function openingPastimes(host) {
       await route.fulfill({response,json:visible});
     });
     const initial=await when(page,s=>s.player.region===white.village,'从木桥村开新档');
+    delivery.startedAt=Date.now();
     assert.equal(initial.whitebriar.destination,undefined);
     assert.equal(initial.whitebriar.sword,false);
     assert.equal((await reader.world(initial)).catalog.locate(white.saddle),undefined);
 
     const {confirmed}=await startMusic(run,{confirmTwice:false});
+    delivery.confirmedAt=Date.now();
     const intent=confirmed.whitebriar.destination;
     await dismiss();
     await when(page,s=>s.whitebriar.alarm,'许愿后响起村口警钟');
@@ -200,6 +303,7 @@ async function openingPastimes(host) {
     await object(white.wagon);await dismiss();
     await run.soldiers();
     const cleared=await when(page,s=>s.whitebriar.sword && s.whitebriar.soldiers.every(foe=>foe.hp===0),'村口残甲已击退');
+    if(bridge) await riverRescue(run);
 
     await object(white.wagon);
     await (await revealReply(page,act(page,'news-activity:'+white.saddle))).click();
@@ -247,6 +351,12 @@ async function openingPastimes(host) {
     await page.locator('#warden-warning').waitFor();
     const won=await run.warden();
     delivery.victoryAt=Date.now();
+    if(bridge) {
+      const helps=won.history.filter(e=>e.kind==='battle' && e.text.includes('甲钉') && e.text.includes('船长'));
+      assert.equal(helps.length,innBell?1:2);
+      evidence.river.assists=helps;
+      await shot(page,'河道-17-携船长过关');
+    }
     assert.equal(won.whitebriar.boss.hp,0);
     assert.deepEqual(won.whitebriar.destination,intent);
 
@@ -287,6 +397,7 @@ async function openingPastimes(host) {
     delivery.releasedAt=Date.now();
     const waiting=page.locator('#talk-update').filter({hasText:'合上面板后可接入'});
     await waiting.waitFor();
+    await page.locator('#waybill-progress').filter({hasText:/第一站已备好/}).waitFor({state:'hidden'});
     delivery.stagedAt=Date.now();
     delivery.notice=await waiting.innerText();
     const staged=await saved(page);
@@ -304,6 +415,7 @@ async function openingPastimes(host) {
     assert.equal(ready.pinnedGoal,undefined);
     assert.deepEqual(ready.whitebriar.watchSignals,pending.whitebriar.watchSignals);
     assert.equal(ready.player.bag.herb,won.player.bag.herb,'第二封回号尚未完成');
+    if(bridge) assert.deepEqual(ready.whitebriar.bridgeRun,won.whitebriar.bridgeRun);
     await page.locator('#opening-generation').filter({hasText:'第一站可以出发'}).waitFor();
     await page.locator('#quest').filter({hasText:firstStop.name}).waitFor();
     assert.doesNotMatch(await page.locator('#quest').innerText(),/关墙上的回号/);
@@ -347,7 +459,7 @@ async function openingPastimes(host) {
       draftAtFirstStop:arrived.whitebriar.watchSignals.draft,deliveryEvent:signalled.whitebriar.watchSignals.deliveryEvent,
       herbBefore:won.player.bag.herb,herbAfter:signalled.player.bag.herb};
     evidence.firstStop={intent:intent.eventId,region:entry.regionId,hash:entry.contentHash,eventSeq:arrived.eventSeq};
-    console.log('新档许愿、两场战斗、驮架试走、旧号台重发和未完工时走进首站已验证。');
+    console.log('新档许愿、两场战斗、'+(bridge?'四段划船救援、寻宝与船长助攻、':'')+'驮架试走、旧号台重发和未完工时走进首站已验证。');
   } catch(error) {await shot(page,'失败现场').catch(()=>{});throw error;}
   finally {await context.close();}
 }

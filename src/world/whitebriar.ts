@@ -1,5 +1,5 @@
 import {distance,same,type Point,type RegionCatalog} from '../../content/seed/regions';
-import {bellRopeTile,passScreenTile,passSignalTile} from '../../content/seed/white-maps';
+import {bellRopeTile,passGateTile,passScreenTile,passSignalTile} from '../../content/seed/white-maps';
 import {abilities,type AbilityId} from '../contracts/abilities';
 import {freshWarden,villageClear,wardenRule,wardenSecondPhase,white,type CombatPresentation,type WhiteAction,type WhiteOpening} from '../contracts/whitebriar';
 import type {EventDetail} from '../contracts/observation';
@@ -12,6 +12,8 @@ import {isPackSaddleAction} from '../contracts/pack-saddle';
 import {isWatchSignalsAction} from '../contracts/watch-signals';
 import {playPackSaddle} from './pack-saddle';
 import {playWatchSignals} from './watch-signals';
+import {isBoatAction} from '../contracts/bridge-run';
+import {row} from './bridge-run';
 
 type Pose=WhiteOpening['boss']['pose'];
 type Cue=NonNullable<WhiteOpening['event']>['kind'];
@@ -111,6 +113,7 @@ export function soundAlarm(next:World):WhiteResult {
 }
 export function openingAction(next:World,action:WhiteAction,at:string):WhiteResult {
   const w=next.whitebriar!,p=next.player;
+  if(isBoatAction(action)) return row(next,action,at);
   if(isPackSaddleAction(action) && at===white.saddle) return playPackSaddle(next,action);
   if(isWatchSignalsAction(action) && at===white.watchSignals) return playWatchSignals(next,action);
   if(action==='sword' && at===white.mara && w.alarm && !w.sword) {
@@ -151,7 +154,8 @@ export function openingAction(next:World,action:WhiteAction,at:string):WhiteResu
     !bread?.testimonyEvent && (action==='bread-ask' || bread?.foundEvent)) {
     (w.breadSack ??= {}).testimonyEvent=eventIdAt(next,next.eventSeq+1);
     const answer=action==='bread-ask-missing'?'“第一炉一块也没少。':'“还没装呢。';
-    const statement=bread?.foundEvent?'托比先拿走布袋，准是把它落在路上了。':'托比先拿走布袋，到现在也没回来装。';
+    const statement=w.bridgeRun?.landings[2]?'托比说他追着鸡跑，把布袋弄丢了。':
+      bread?.foundEvent?'托比先拿走布袋，准是把它落在路上了。':'托比先拿走布袋，到现在也没回来装。';
     return {...fact('bread-ask',answer+statement+'架上那炉有红线的，本来要给老驿站。你要是得空，帮我拿个主意？”',
       [at,...(bread?.foundEvent?[white.breadSack]:[]),...(w.breadShelfSeenEvent?[white.breadShelf]:[])],
       [bread?.foundEvent,w.breadShelfSeenEvent].filter((id):id is string=>!!id)),category:'find'};
@@ -338,7 +342,11 @@ export function whiteStrike(next:World,id?:string):WhiteResult {
   }
   const presentation:CombatPresentation[]=[slash];
   const target=foe.boss?w.boss:w.soldiers[white.soldiers.findIndex(k=>k===foe.id)];
-  const from=target.hp;target.hp=Math.max(0,target.hp-2);
+  const from=target.hp,run=w.bridgeRun;
+  const rules=wardenRule(w.boss);
+  const help=foe.boss && (from===rules.maxHp?run?.landings[0]?.event:
+    from===rules.phaseHp && run?.bell?.to==='captain'?run.bell.event:undefined);
+  target.hp=Math.max(0,from-(help?4:2));
   slash.outcomes.push({targetId:foe.id,targetTile:tile(foe),result:'hit',damage:from-target.hp});
   const detail:EventDetail={kind:'combat_resolved',targetIds:[foe.id,p.region],payload:{hpBefore:from,hpAfter:target.hp,rescued:false}};
   let text=foe.boss?(w.boss.bellOpening || w.boss.entryOpening==='signal'?
@@ -347,13 +355,19 @@ export function whiteStrike(next:World,id?:string):WhiteResult {
   feedback(w,'hit');
   if(foe.boss) {
     const b=w.boss,phaseHp=wardenRule(b).phaseHp;
+    if(help) {
+      const peck=from===rules.maxHp?'船长扑上去，多啄掉一枚甲钉！':'铜铃一响，船长又啄掉一枚甲钉！';
+      text+=' '+peck;
+      slash.text=peck;
+      detail.causeEventIds=[help];
+    }
     b.struck=true;
     if(b.rulesVersion===2 && b.phase==='opening') b.phase='first';
     if(!target.hp) {
       w.victory=eventIdAt(next,next.eventSeq+1);b.pose='kneel';b.targets=[];delete b.bellOpening;delete b.entryOpening;
       const bell=b.bell?.eventId ?? (b.bellUsed?w.bellEvent:undefined);
-      detail.targetIds.push(white.gate);detail.causeEventIds=[w.guardEvent,bell,w.passApproach?.plan?.usedEvent].filter((v):v is string=>!!v);
-      presentation.push({kind:'victory',regionId:p.region,tile:{x:23,y:12},text:'关门开了。去见洛安，或按自己的打算出发。'});
+      detail.targetIds.push(white.gate);detail.causeEventIds=[w.guardEvent,bell,w.passApproach?.plan?.usedEvent,help].filter((v):v is string=>!!v);
+      presentation.push({kind:'victory',regionId:p.region,tile:{...passGateTile},text:'关门开了。去见洛安，或按自己的打算出发。'});
       feedback(w,'victory');text=gateRelease+' 守门人身上最后一个发光的记号熄了。它单膝跪下，两扇大门向内敞开。'+
         (w.destination?'可以到关门处查看路引，也可以回村把这场交手讲给伊芙。':'可以到关门处写下第一站。');
     } else if(from>phaseHp && target.hp<=phaseHp) {
@@ -363,7 +377,7 @@ export function whiteStrike(next:World,id?:string):WhiteResult {
       text=b.rulesVersion===2?'胸甲裂开了，守门人换了招。':'胸甲裂开了，紫光从锤柄亮到肩头。';
       if(w.medicine==='given' && wardenBellAvailable(w)) text+='洛安在墙上握住了钟绳。';
     }
-  } else if(villageClear(w)) text+=' 村口安静下来。车印上全是甲片刮出的划痕。南边的粮仓又开了门，有人牵出一头驮货的驴。';
+  } else if(villageClear(w)) text+=' 村口安静下来。车印上全是甲片刮出的划痕。木桥下突然传来一声喊：“救命！船长落水了！”';
   return {changed:true,category:'battle',text,detail,presentation};
 }
 function warnWarden(next:World,catalog:RegionCatalog,pose:keyof typeof wardenAttacks):WhiteResult {

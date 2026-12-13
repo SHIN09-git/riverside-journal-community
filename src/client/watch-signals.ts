@@ -34,6 +34,7 @@ export function watchSignalsDialogue(talk:Dialogue,s:World) {
   if(!letter) {
     talk.lines.push('药车已经在墙根卸了货。两封回号都写在簿上。');
     talk.composer='<div class="watch-signal-board">'+reread+'</div>';
+    if(w.victory)talk.replies.push(btn('sky:page','看看回号簿背面的星图'));
     talk.replies.push(btn('close','离开旧号台'));
     return;
   }

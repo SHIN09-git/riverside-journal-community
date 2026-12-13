@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { runtimeDir } from './local.mjs';
 import { localAuthorCommand } from './author-process.mjs';
+import {codexHome,preferCurrentCodex} from './codex-install.mjs';
 
 async function cliSettings(env) {
   const config = await readFile(
@@ -21,7 +22,8 @@ async function cliSettings(env) {
 }
 export async function authorCli() {
   const env = { ...process.env };
-  if (process.env.RIVERSIDE_CODEX_PROFILE_DIR) env.CODEX_HOME = process.env.RIVERSIDE_CODEX_PROFILE_DIR;
+  const profile=codexHome();
+  if (profile) env.CODEX_HOME=profile;
   const pkg = path.join(runtimeDir, 'author-cli', 'node_modules', '@openai', 'codex', 'package.json');
   let bin = process.env.RIVERSIDE_CODEX_BIN;
   if (!bin && existsSync(pkg)) {
@@ -29,7 +31,9 @@ export async function authorCli() {
     bin = path.resolve(path.dirname(pkg), typeof entry === 'string' ? entry : entry.codex);
   }
   bin ||= process.platform === 'win32' ? 'codex.exe' : 'codex';
-  return { ...(await localAuthorCommand(bin,env)), ...(await cliSettings(env)) };
+  const cli=await localAuthorCommand(bin,env);
+  if (process.platform==='win32' && bin==='codex.exe') cli.exe=await preferCurrentCodex(cli.exe,env);
+  return { ...cli, ...(await cliSettings(env)) };
 }
 export async function sceneCli() {
   const cli = await authorCli();

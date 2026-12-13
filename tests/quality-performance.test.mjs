@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {qualityRequests} from '../scripts/quality-run.mjs';
-import {marketReel} from '../src/client/market-music.ts';
+import {marketReel,reelDurationMs} from '../src/client/market-music.ts';
 import {matchesMarketReel} from './observe-performance.mjs';
 
 const target={worldId:'world',branchId:'branch'};
@@ -53,13 +53,24 @@ test('选择后才演奏或静音时看到舞台读数也可取证，排除其�
 });
 
 test('曲目匹配核对实际波形，等长静音与别的声源都无法代替该曲目',()=>{
-  const sampleRate=48000;
+  const sampleRate=24000;
   const music=marketReel({sampleRate,createBuffer(_channels,length) {
     const data=new Float32Array(length);
     return {getChannelData:()=>data};
   }}).getChannelData(0);
   const taps=Array.from({length:16},(_,i)=>{const index=Math.floor((i+1)*music.length/17);return [index,music[index]];});
   const buffer={sampleRate,length:music.length,taps};
+  assert.equal(music.length,sampleRate*reelDurationMs/1000);
+  assert.ok(reelDurationMs>=60_000);
+  assert.ok(Math.abs(music[0]-music.at(-1))<.025);
+  const part=music.length/8;
+  const phrases=Array.from({length:8},(_,i)=>music.subarray(i*part,(i+1)*part));
+  for(const [i,sound] of phrases.entries()) {
+    const energy=sound.reduce((total,x)=>total+x*x,0)/part;
+    assert.ok(energy>.001 && energy<.025);
+    assert.ok(sound.every(x=>Math.abs(x)<.9));
+    if(i>0) assert.notDeepEqual(sound,phrases[0]);
+  }
   assert.equal(matchesMarketReel(buffer),true);
   assert.equal(matchesMarketReel({...buffer,taps:taps.map(([index])=>[index,0])}),false);
   assert.equal(matchesMarketReel({...buffer,taps:taps.map(([index,value])=>[index,-value])}),false);

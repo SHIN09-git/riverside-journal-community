@@ -9,14 +9,16 @@
     <section class="player-hud" aria-label="玩家状态">
       <button class="portrait-frame" data-panel="pause" aria-label="打开游戏菜单" title="游戏菜单"><img data-art="portrait" alt="旅人"></button>
       <div class="player-info">
-        <div class="player-name"><strong>旅人</strong><span class="gold" id="gold"></span></div>
+        <div class="player-name"><strong>旅人</strong><button id="worn-pin" type="button" data-panel="bag" hidden></button><span class="gold" id="gold"></span></div>
         <div id="vitals"></div>
       </div>
     </section>
+    <section id="star-route" aria-label="连星" aria-live="polite" hidden></section>
     <details id="objective" class="quest-hud" open>
       <summary><span class="quest-heading"><img data-art="flag" class="pixel-icon" alt="">手记目标</span><span id="quest-tag"></span><i class="chevron"></i></summary>
       <div id="quest" role="button" tabindex="0" aria-label="查看追踪目标的日志详情"></div>
       <button id="quest-locate" class="action" hidden>地图定位</button>
+      <button id="quest-next" class="action" hidden>下一站路引</button>
       <button id="chapter-summary" class="action" hidden>旅程目标</button>
     </details>
     <section id="navigation-hint" class="navigation-hint" aria-label="新手提示" hidden>
@@ -26,15 +28,17 @@
   </div>
   <aside class="hud-right" aria-label="方位与见闻">
     <button class="chart" data-panel="map" aria-label="打开旅行地图" title="旅行地图">
-      <span class="chart-paper"><canvas id="mini-terrain" aria-hidden="true"></canvas><span id="mini-quests"></span><i id="mini-target" hidden></i><i id="mini-you">▲</i><span class="north">北</span></span>
+      <span class="chart-paper"><canvas id="mini-terrain" aria-hidden="true"></canvas><span id="mini-quests"></span><span id="mini-stars" aria-hidden="true"></span><i id="mini-target" hidden></i><i id="mini-you">▲</i><span class="north">北</span></span>
       <span class="chart-caption"><img data-art="pin" class="pixel-icon" alt=""><strong id="region-name"></strong></span>
     </button>
     <details id="journal" class="journal">
       <summary><img data-art="book" class="pixel-icon" alt="">旅途见闻<i class="chevron"></i></summary>
-      <button data-panel="journal" class="open-book">翻开《河岸行记》</button>
-      <p id="author-note" hidden></p>
-      <div class="journal-tabs" aria-label="手记分类"><button data-page="changes" aria-pressed="true">变化</button><button data-page="goals">线索</button><button data-page="evidence">证据</button></div>
-      <ol id="history"></ol>
+      <section class="journal-paper" aria-label="旅途见闻记录">
+        <button data-panel="journal" class="open-book">翻开《河岸行记》</button>
+        <p id="author-note" hidden></p>
+        <div class="journal-tabs" aria-label="手记分类"><button data-page="changes" aria-pressed="true">变化</button><button data-page="goals">线索</button><button data-page="evidence">证据</button></div>
+        <ol id="history"></ol>
+      </section>
     </details>
   </aside>
   <section id="warden-status" aria-label="守门人战斗状态" hidden>
@@ -65,7 +69,12 @@
     <div class="dialog-title" id="dialog-title"></div>
     <button id="x-close" aria-label="关闭"><kbd aria-hidden="true">Esc</kbd><img class="pixel-icon" data-art="close" alt=""></button>
   </div>
+  <aside id="reload-map" hidden>
+    <span role="status">地图暂时没能接入。重试会读取原稿，不消耗创作额度。</span>
+    <button class="action" data-act="reload-map">重新载入地图</button>
+  </aside>
   <div id="dialog-body"></div>
+  <button type="button" id="read-scroll" aria-controls="dialog-body" hidden>向下翻看 ↓</button>
   <details id="delivery" hidden>
     <summary>内容投递</summary>
     <div id="delivery-status" role="status"></div>

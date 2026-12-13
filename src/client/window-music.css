@@ -1,0 +1,20 @@
+#dialog[data-layout="conversation"]:has(.window-music) .talk-controls{display:flex;flex-direction:column;gap:.7em;font-size:var(--work-size)}
+#dialog[data-layout="conversation"]:has(.window-music) #talk-compose{order:-1;margin:0}
+#dialog[data-layout="conversation"]:has(.window-music) #talk-options{display:flex;flex-wrap:wrap;gap:.45em}
+#dialog[data-layout="conversation"]:has(.window-music) #talk-options button.action{flex:1 1 auto;text-align:center;width:auto;min-height:2.35em;font-size:max(16px,.92em)}
+#dialog[data-layout="conversation"]:has(.window-music) #talk-options button[hidden]{display:none}
+.window-music{background:#562341;box-shadow:0 0 0 2px #ad8c67;display:flex;align-items:center;justify-content:center;gap:1.2em;padding:.55em .9em;line-height:1.4;color:#fff5da}
+.window-music>div{flex:1}
+.window-music canvas{width:480px;max-width:64%;height:auto;image-rendering:pixelated;cursor:pointer}
+.window-music b{color:#ffda76;font-size:1.2em;letter-spacing:.08em}
+.window-music p{min-height:2.7em;margin:.25em 0}
+.window-music small{color:#f2cb94}
+.string-walk .string-board{position:relative;flex:0 1 480px;max-width:64%;min-width:0;padding-bottom:1.55em}
+.string-board canvas{display:block;width:100%;max-width:none;pointer-events:none}
+.string-board>div{position:absolute;inset:0 6.25% 0;display:flex}
+#dialog[data-layout="conversation"] .string-board button{flex:1 1 20%;min-width:0;border:0;padding:0;background:transparent;color:#f2cb94;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;font:inherit;font-size:1em;line-height:1.45;text-shadow:1px 1px #351832}
+#dialog[data-layout="conversation"] .string-board button[data-on=true]{color:#ffd775}
+#dialog[data-layout="conversation"] .string-board button:is(:hover,:focus-visible,[data-active=true]){background:#ffe18b16;box-shadow:inset 0 0 0 1px #ffe18b7a}
+.string-walk>div:last-child{min-width:10em}
+@media(max-height:800px),(max-width:1100px){.string-walk .string-board{flex-basis:320px}}
+@media(max-height:800px),(max-width:1100px){.window-music canvas{width:320px}.window-music{font-size:1em}}

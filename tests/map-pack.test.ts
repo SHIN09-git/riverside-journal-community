@@ -238,6 +238,7 @@ test('共享图片准备失败时保留旧世界，重试后只在安全点激�
     assert.ok(bytes);
     return new Response(Uint8Array.from(bytes));
   });
+  const failures:string[]=[];
   let preparations=0, committed=0, releases=0, safe=false;
   const manager=new PackageManager(world,{
     async commitActivation() {committed++;}
@@ -245,6 +246,7 @@ test('共享图片准备失败时保留旧世界，重试后只在安全点激�
     async prepare() {
       if(++preparations===1) throw Error('asset_gap ground：模拟图片未解码');
     },
+    loadFailed(hash){failures.push(hash);},
     release(hash) {assert.equal(hash,contentHash);releases++;},
     safe:()=>safe, updated:()=>{}, notice:()=>{}
   });
@@ -252,11 +254,14 @@ test('共享图片准备失败时保留旧世界，重试后只在安全点激�
   await manager.check();
   assert.equal(manager.entries.get(contentHash)?.stage,'failed');
   assert.match(manager.entries.get(contentHash)!.diagnostic!,/asset_gap ground/);
-  assert.match(manager.entries.get(contentHash)!.detail,/地图没能准备好/);
+  assert.match(manager.entries.get(contentHash)!.detail,/素材未载入.*暂停菜单.*重新载入地图/);
+  assert.deepEqual(failures,[contentHash]);
+  assert.equal(manager.canReload,true);
   assert.deepEqual(world.state,before);
   await manager.check();
   assert.equal(preparations,1);
-  await manager.check(true);
+  await manager.check('failed');
+  assert.equal(manager.canReload,false);
   assert.equal(manager.entries.get(contentHash)?.stage,'staged');
   assert.equal(committed,0);
   safe=true;
@@ -266,5 +271,7 @@ test('共享图片准备失败时保留旧世界，重试后只在安全点激�
   assert.equal(world.state.activePackages.length,1);
   assert.equal(committed,1);
   assert.equal(releases,1);
+  await manager.check('failed');
   assert.equal(preparations,2);
+  assert.deepEqual(failures,[contentHash]);
 });

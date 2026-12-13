@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {register} from 'node:module';
+import {register,syncBuiltinESMExports} from 'node:module';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import {tmpdir} from 'node:os';
 import {mkdir, mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises';
@@ -57,11 +58,15 @@ function worldFixture(api,initial=newAdventure('test')) {
       const receipt=await receiveActions({target,events:pending,afterEventSeq:0,throughEventSeq:s.eventSeq});
       assert.deepEqual(receipt.acceptedEventIds,pending.map(event=>event.eventId));
     }
-    return server.playerActivity({schemaVersion:2,target,events:separateActions?[]:pending,observedAt:Date.now(),playing:true,retryId,
+    const message={schemaVersion:2,target,events:separateActions?[]:pending,observedAt:Date.now(),playing:true,retryId,
       snapshotStateRevision:s.stateRevision,snapshotEventSeq:s.eventSeq,worldSummary:{world:authorWorld(s,game.catalog),
         candidateFacts:factsForCandidate(s,game.catalog),region:game.catalog.get(s.player.region).name,
         position:{x:s.player.x,y:s.player.y},quest:s.quest.stage,donated:s.facts.donated,known,
-        leads:game.storyLeads(),gameTick:s.gameTick}},buildId);
+        leads:game.storyLeads(),gameTick:s.gameTick}};
+    // Match the HTTP body. In-memory undefined keys disappear both on the wire and in saved snapshots.
+    const ack=await server.playerActivity(JSON.parse(JSON.stringify(message)),buildId);
+    assert.equal(ack.needsFullSync,false,'同一存档重连时玩家活动不应冲突');
+    return ack;
   };
   const ask=async()=>{
     assert.ok((await game.perform(d=>d.changeDestination(firstStops[0]))).ok);
@@ -89,6 +94,21 @@ function openingDraft(request,proposalEnvelope=false) {
   assert.equal(result.success,true,result.error?.message);
   return raw;
 }
+
+function mistMill(request) {
+  const eventId=request.triggerEventId;
+  return {proposal:{kind:'episode',causes:[eventId],reads:[],content:{
+    playbook:'millrace',name:'雾瀑水磨',keeper:'白榆',
+    hook:'水槽断了，磨盘边会唱歌的那朵花快干死了。',
+    discovery:'水流过花根，花又唱起歌来，石缝里露出一只传音螺。',
+    publicReply:'我会照着簿子轮流引水，好让大家都听到花的歌声。',
+    privateReply:'我看见你把花瓣和传音螺带走了。',next:'回断旗关问问谁留下了传音螺。'
+  }}};
+}
+
+const millWish='去雾瀑水磨，亲手接通水道，救活最后一株会唱歌的花。';
+const millIssue={path:'episode.moments[4].choices[0].witness.text',kind:'consequence',
+  quote:'我看见你把花瓣和传音螺带走了。',fix:'只提装走粗面，不许暗示摘花。',replacement:'我听到花还在唱。那袋粗面给你路上吃。'};
 
 function wellBountyDraft(request) {
   const raw=openingDraft(request,true), {episode}=raw.proposal.content;
@@ -156,10 +176,12 @@ test('本地制作流程故障回放',async t=>{
   const root=await mkdtemp(path.join(tmpdir(),'river-production-'));
   process.env.RIVERSIDE_RUNTIME_DIR=root;
   process.env.RIVERSIDE_AUTONOMY='on';
-  register('./fixtures/recovery-loader.mjs',import.meta.url,{data:'./generation-production-author.mjs'});
+  register('./fixtures/recovery-loader.mjs',import.meta.url,{data:{writer:'./generation-production-author.mjs',isolateRestarts:true}});
   const api=await import('../src/server/journeys.mjs');
   const {readPlayReport}=await import('../scripts/play-report.mjs');
-  const {offersFor}=await import('../src/server/packages.mjs');
+  const {useSceneContract}=await import('./fixtures/generation-production-author.mjs');
+  const {offersFor,runtimeDir}=await import('../src/server/packages.mjs');
+  assert.equal(runtimeDir,root,'试验用的临时目录须在加载服务器模块之前选好。');
   const {applyDraftPatch,digest,momentTargetPatch}=await import('../src/server/generation-recovery.mjs');
   const evidenceDir=process.env.RIVERSIDE_PRODUCTION_EVIDENCE_DIR;
   const evidence=async (filename,value)=>{
@@ -181,6 +203,78 @@ test('本地制作流程故障回放',async t=>{
   };
   try {
     await api.restoreJobs();
+    await t.test('地图描述文件到位、投递登记完成前不向读者公布下载地址',async()=>{
+      const w=worldFixture(api),original=fs.writeFile,observed=[];
+      setScenario(w.target,({request})=>openingDraft(request,true),{proposalEnvelope:true});
+      fs.writeFile=async(file,...args)=>{
+        if(typeof file==='string' && path.basename(file)==='descriptor.json' &&
+            path.dirname(path.dirname(file))===path.join(root,'packages')){
+          const {contentHash}=JSON.parse(args[0]);
+          const dir=path.join(root,'packages',contentHash);
+          const j=w.latest();
+          observed.push({stage:j.stage,hash:j.hash,exists:await fs.access(dir).then(()=>true,()=>false)});
+        }
+        return original(file,...args);
+      };
+      syncBuiltinESMExports();
+      try{
+        await w.ask();
+        const done=await settled(w.latest);
+        assert.equal(done.stage,'published',done.error);
+        assert.deepEqual(observed,[{stage:'validating',hash:undefined,exists:false}]);
+        const stored=JSON.parse(await readFile(path.join(root,'packages',done.hash,'descriptor.json')));
+        assert.equal(stored.contentHash,done.hash);
+        assert.ok((await offersFor(w.target)).some(o=>o.contentHash===done.hash));
+        for(const stage of ['publishing','failed','cancelled','stale'])
+          assert.equal(api.summary({...await state(done.id),stage}).hash,undefined);
+      }finally{fs.writeFile=original;syncBuiltinESMExports();}
+    });
+    await t.test('额度用在写稿上，重新启动后必须由玩家确认，再审同一份稿件',async()=>{
+      const w=worldFixture(api);
+      let reads=0;
+      const previous=process.env.RIVERSIDE_AUTHOR_MAX_CALLS;
+      const scenario=setScenario(w.target,({request})=>{
+        process.env.RIVERSIDE_AUTHOR_MAX_CALLS='0';
+        return openingDraft(request,true);
+      },{proposalEnvelope:true,review:()=>{reads++;return {issues:[]};}});
+      try {
+        await w.ask();
+        const stopped=await waitFor(w.latest,j=>j.stage==='budget_exhausted' || terminal.has(j.stage));
+        assert.equal(stopped.stage,'budget_exhausted');
+        const before=await waitFor(()=>state(stopped.id),j=>j.stage==='budget_exhausted');
+        const hash=before.production.checkpoint.artifact.sha256;
+        assert.equal(reads,0);
+        const limited=await import('../src/server/journeys.mjs?still-limited');
+        await limited.restoreJobs();
+        const control={...w.target,jobId:stopped.id};
+        const denied=await limited.resumeJourney(control);
+        assert.equal(denied.stage,'budget_exhausted');
+        assert.equal(denied.canResume,false);
+        process.env.RIVERSIDE_AUTHOR_MAX_CALLS='1';
+        const ready=await import('../src/server/journeys.mjs?quota-restored');
+        await ready.restoreJobs();
+        await w.pulse(ready,{buildId:'restarted'});
+        const {observationsFor}=await import('../src/server/observations.mjs');
+        assert.equal(observationsFor(w.target).latest.buildId,'test','旧进程不能收到重启后的玩家活动');
+        const read=()=>ready.directorFor(w.target).latest;
+        assert.equal(read().stage,'suspended');
+        assert.equal(read().canResume,true);
+        assert.equal(reads,0);
+        assert.equal((await state(stopped.id)).stage,'budget_exhausted');
+        await ready.resumeJourney(control);
+        const result=await settled(read);
+        assert.equal(result.id,stopped.id);
+        assert.equal(result.stage,'published');
+        assert.equal(scenario.turns,1);
+        assert.equal(reads,1);
+        const last=(await state(stopped.id)).attempts.at(-1);
+        assert.equal(last.kind,'revalidate');
+        assert.equal(last.storyReview.draftHash,hash);
+      } finally {
+        if(previous===undefined)delete process.env.RIVERSIDE_AUTHOR_MAX_CALLS;
+        else process.env.RIVERSIDE_AUTHOR_MAX_CALLS=previous;
+      }
+    });
     await t.test('同一安装的另一局占用作者时，新路引显示排队，轮到该局再显示写作',async()=>{
       const one=worldFixture(api), two=worldFixture(api), hold=Promise.withResolvers();
       setScenario(one.target,async ({request})=>{await hold.promise;return openingDraft(request,true);});
@@ -1029,6 +1123,697 @@ test('本地制作流程故障回放',async t=>{
       assert.throws(()=>applyDraftPatch(base,{},{baseDraftHash:base.sha256,operations:[
         {op:'add',path:'/arrival',oldValue:null,value:'泰丝在门口。'}]},['/arrival']),/缺失状态/);
       assert.throws(()=>applyDraftPatch(base,{}, {baseDraftHash:base.sha256,operations:[{op:'add',path:'/__proto__/poison',value:true}]},['/__proto__/poison']),/路径无效/);
+    });
+
+    await t.test('未送达作者的档位检查立即停止，更换客户端后同一路引可以重试',async ()=>{
+      const w=worldFixture(api);
+      const scenario=setScenario(w.target,({request})=>{
+        if (scenario.turns===1) throw Object.assign(Error('没有确认档位'),{code:'effort_capability_unknown'});
+        return openingDraft(request);
+      });
+      await w.ask();
+      const failed=await settled(w.latest);
+      assert.equal(failed.stage,'failed');
+      assert.equal(scenario.turns,1);
+      assert.equal(failed.checkpoint.errors[0].code,'author_settings');
+      await w.pulse(api,{retryId:failed.id});
+      const done=await waitFor(w.latest,job=>job.id!==failed.id && terminal.has(job.stage));
+      assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+      assert.equal(scenario.turns,2);
+    });
+
+    for(const [kind,error,expected] of [
+      ['作者断线',Object.assign(Error('fetch failed'),{cause:{code:'ECONNRESET'}}),'author_connection'],
+      ['作者限流',Object.assign(Error('HTTP 429'),{status:429}),'author_busy']
+    ])await t.test(kind+'后保留同一目标的下一次尝试，不会当玩法错误继续消耗',async()=>{
+      const w=worldFixture(api);
+      const scenario=setScenario(w.target,({request})=>{
+        if(scenario.turns===1)throw error;
+        return openingDraft(request);
+      });
+      await w.ask();
+      const failed=await settled(w.latest);
+      assert.equal(failed.stage,'failed');
+      assert.equal(failed.checkpoint.errors[0].code,expected);
+      assert.equal(scenario.turns,1);
+      assert.ok(!failed.draftExhausted);
+      assert.doesNotMatch(failed.error,/玩法/);
+      await w.pulse(api,{retryId:failed.id});
+      const done=await waitFor(w.latest,j=>j.id!==failed.id && terminal.has(j.stage));
+      assert.equal(done.triggerEventId,failed.triggerEventId);
+      assert.equal(done.requestId,failed.requestId);
+      assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+      assert.equal(scenario.turns,2);
+    });
+
+    await t.test('两次断线后不再创建零次执行的空任务，可以主动重新委托',async()=>{
+      const w=worldFixture(api);
+      const scenario=setScenario(w.target,({request})=>{
+        if(scenario.turns<=2)throw Error('模拟作者连接中断');
+        return openingDraft(request);
+      });
+      await w.ask();
+      const first=await settled(w.latest);
+      await w.pulse(api,{retryId:first.id});
+      const second=await waitFor(w.latest,j=>j.id!==first.id && terminal.has(j.stage));
+      assert.equal(second.stage,'failed');assert.ok(second.draftExhausted);
+      await w.pulse(api,{retryId:second.id});await delay(150);
+      assert.equal(w.latest().id,second.id);
+      assert.ok((await w.game.perform(d=>d.changeDestination(firstStops[0],second.id))).ok);
+      await w.pulse();
+      const done=await waitFor(w.latest,j=>j.id!==second.id && terminal.has(j.stage));
+      assert.notEqual(done.requestId,first.requestId);assert.equal(done.stage,'published');
+      assert.equal(scenario.turns,3);
+    });
+
+    await t.test('重试回执和改向交错，新路引不继承旧稿、错误或已用的次数',async()=>{
+      const w=worldFixture(api);
+      const scenario=setScenario(w.target,({request})=>{
+        if(request.journey.goal===firstStops[0])throw Error('模拟作者连接中断');
+        assert.equal(request.journey.goal,firstStops[1]);
+        assert.equal(request.retryOfJobId,undefined);
+        return openingDraft(request);
+      });
+      await w.ask();
+      const failed=await settled(w.latest);
+      assert.equal(failed.stage,'failed');
+      assert.ok((await w.game.perform(d=>d.changeDestination(firstStops[1]))).ok);
+      await api.controlGeneration({target:w.target,...w.game.state.generationControl});
+      await w.pulse(api,{retryId:failed.id});
+      const done=await waitFor(w.latest,j=>j.id!==failed.id && terminal.has(j.stage));
+      assert.notEqual(done.requestId,failed.requestId);
+      assert.equal(done.triggerEventId,w.game.state.whitebriar.destination.eventId);
+      assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+      assert.equal(scenario.turns,failed.attempts.length+1);
+      const job=await state(done.id);
+      assert.equal(job.previousJobId,undefined);
+      assert.deepEqual(job.production.checkpoint.errors??[],[]);
+    });
+
+    const quote='找到磨坊主藏在晾袋台下的赈粉。',replacement='沿渠查明短缺的赈粉去了哪里。';
+    function reviewedMill({request}) {
+        const eventId=request.triggerEventId;
+        const c=earlyFollowup(request,white.gate,'水边的磨坊','桥头挂着赈粮簿。','两处记录相差一袋。');
+        const e=c.episode, node=e.moments[0];
+        e.choiceContract='choice-actions/v1';
+        e.site={width:16,height:12,ground:'g',open:true,passage:'沿渠去磨坊',patches:[],props:[],
+          people:[{id:'book',name:'赈粮簿',role:'sign',text:'三日数目并排写着。',x:8,y:7}]};
+        e.playContract={purpose:'discovery',localGoal:quote,factsUsed:[],intentEventRefs:[eventId],promises:[],
+          chapterEnds:[{nodeId:'check',choiceIndex:0,state:'completed',nextGoals:[]}]};
+        node.at='local/book';node.choices[0].action={kind:'observe'};node.choices[0].witness.at=node.at;
+        return {proposal:{kind:'episode',causes:[eventId],reads:[],content:c}};
+    }
+    await t.test('同人收场允许原话后的返场，锁定见证、另一边的收场和游戏代价',async t=>{
+      const schema=await import('../src/server/journey-agent.mjs');
+      const {expandPlaybook}=await import('../src/server/playbooks.mjs');
+      const {branchAction,stitchBranch}=await import('../src/server/branch-action.mjs');
+      useSceneContract(schema.sceneAuthoringContract);
+      t.after(()=>useSceneContract(undefined));
+      const w=worldFixture(api);
+      const patch={side:'first',at:'local/board',lead:'白榆指了指告示板上的空白处。',text:'白榆等着你落笔。',
+        label:'在空白处写下花唱歌的时辰',outcome:'白榆把木板转向大路。'};
+      let reads=0;
+      const scenario=setScenario(w.target,({request,recovery})=>{
+        if(recovery.designReplan){
+          const grant=recovery.designReplan,raw=grant.draft;
+          assert.equal(grant.format,'branch_action_v1');
+          assert.equal(branchAction(raw,grant).ending,true);
+          assert.throws(()=>stitchBranch(raw,grant,{...patch,at:'local/keeper'}));
+          assert.throws(()=>stitchBranch(raw,grant,{...patch,lead:'字'.repeat(81)}));
+          for(const tweak of [e=>e.moments.at(-1).choices[1].gain={amount:1,item:'gold'},
+              e=>e.moments.at(-1).choices[1].witness.at='local/board',e=>e.playContract.chapterEnds.pop(),
+              e=>e.playContract.promises.push({}),e=>e.playContract.settlements.push({}),
+              e=>e.playContract.chapterEnds[0].nextGoals.push({}),e=>e.changes.push({node:'fork'}),
+              e=>e.moments.at(-1).choices[1].outcome='字'.repeat(221)]){
+            const bad=structuredClone(raw);tweak(bad.proposal.content.episode);
+            assert.equal(branchAction(bad,grant),undefined);
+          }
+          return patch;
+        }
+        const raw=mistMill(request),c=raw.proposal.content=expandPlaybook(request,raw.proposal.content);
+        c.experiencePlan.routes=null;
+        const e=c.episode;
+        e.moments.splice(3);
+        const fork=e.moments.at(-1);fork.at='local/keeper';
+        e.playContract.chapterEnds=fork.choices.map((option,i)=>{
+          const text=i?'白榆把时辰记在心里。':'白榆点了点头。';
+          Object.assign(option,{label:i?'悄声告诉白榆':'当众告诉白榆',outcome:text,witness:{at:fork.at,text},next:null});
+          return {nodeId:fork.id,choiceIndex:i,state:'completed',nextGoals:[]};
+        });
+        return raw;
+      },{schema,review:(_,{prompt})=>{
+        reads++;assert.ok(prompt.includes(patch.label));return {issues:[]};
+      }});
+      assert.ok((await w.game.perform(d=>d.changeDestination(millWish))).ok);
+      await w.pulse();
+      const done=await settled(w.latest),saved=await state(done.id);
+      assert.equal(done.stage,'published',JSON.stringify(saved.attempts.map(a=>[a.kind,a.error])));
+      assert.equal(scenario.turns,2);assert.equal(reads,1);
+      const [first,repair]=saved.attempts;
+      const before=(await artifact(done,first.artifact)).proposal.content.episode;
+      const after=(await artifact(done,repair.artifact)).proposal.content.episode;
+      assert.equal(repair.storyReview.draftHash,repair.artifact.sha256);
+      const fork=before.moments.at(-1),extra=after.moments.at(-1);
+      assert.equal(extra.at,patch.at);assert.equal(extra.choices[0].next,null);
+      fork.choices[0].next=extra.id;fork.choices[0].outcome+=patch.lead;
+      before.playContract.chapterEnds[0].nodeId=extra.id;
+      before.moments.push(extra);
+      assert.deepEqual(before,after);
+    });
+    await t.test('完整场景只补一侧新动作，拒绝借机换人或加奖，合稿和复审绑定同一版',async t=>{
+      const schema=await import('../src/server/journey-agent.mjs');
+      const {expandPlaybook}=await import('../src/server/playbooks.mjs');
+      useSceneContract(schema.sceneAuthoringContract);
+      t.after(()=>useSceneContract(undefined));
+      for(const invalid of [false,true]) {
+        const w=worldFixture(api);
+        const patch={side:'second',at:'local/cache',lead:'你的手触到木箱上凸起的花纹。',
+          text:'铜花紧闭着。',label:'转动铜花三次',outcome:'一缕微风穿过铜花，吹响了旁边的传音螺。'};
+        let reads=0;
+        const scenario=setScenario(w.target,({request,recovery})=>{
+          assert.equal(request.deliveryScope,'complete_scene');
+          if(recovery.designReplan) {
+            assert.equal(recovery.designReplan.format,'branch_action_v1');
+            return invalid?{...patch,gain:{item:'gold',amount:1}}:patch;
+          }
+          const raw=mistMill(request);
+          const c=raw.proposal.content=expandPlaybook(request,raw.proposal.content);
+          c.experiencePlan.routes=null;
+          const e=c.episode;
+          const fork=e.moments.find(m=>m.id==='fork');
+          Object.assign(fork.choices[1],{label:'也请磨坊主听一听',next:'public'});
+          e.moments.pop();e.playContract.chapterEnds.pop();
+          return raw;
+        },{schema,review:(_,{prompt})=>{
+          reads++;
+          assert.ok(prompt.includes(patch.label));
+          return {issues:[]};
+        }});
+        assert.ok((await w.game.perform(d=>d.changeDestination('去雾瀑水磨看看水轮上的花，再试试谁能听见它唱歌。'))).ok);
+        await w.pulse();
+        const done=await settled(w.latest), saved=await state(done.id);
+        const trace=JSON.stringify(saved.attempts.map(a=>[a.kind,a.error?.slice(0,470),a.designReplan?.format]));
+        assert.equal(done.stage,invalid?'failed':'published',trace);
+        assert.equal(scenario.turns,2,trace);
+        assert.equal(reads,invalid?0:1,trace);
+        const [original,replan]=saved.attempts;
+        assert.equal(replan.designReplan.format,'branch_action_v1',trace);
+        assert.equal(replan.patch.parentArtifactHash,original.artifact.sha256);
+        if(invalid) {assert.ok(!replan.artifact);continue;}
+        assert.equal(replan.artifact.parentArtifactHash,original.artifact.sha256);
+        assert.equal(replan.storyReview.draftHash,replan.artifact.sha256);
+        assert.deepEqual(await artifact(done,replan.patch),patch);
+        const e=(await artifact(done,replan.artifact)).proposal.content.episode;
+        const fork=e.moments.find(n=>n.id==='fork');
+        assert.equal(fork.choices[0].next,'public');
+        const extra=e.moments.find(n=>n.id===fork.choices[1].next);
+        assert.equal(extra.at,patch.at);assert.equal(extra.choices[0].next,'public');
+        assert.equal(extra.choices[0].label,patch.label);
+      }
+    });
+    await t.test('分支重拟后只修有精确替换的句子，保留不同后果，必须复审',async ()=>{
+      for(const allow of [true,false]) {
+        const w=worldFixture(api);
+        let reads=0;
+        const scenario=setScenario(w.target,({request,recovery})=>{
+          const raw=reviewedMill({request}), e=raw.proposal.content.episode;
+          const list=e.moments[0].choices;
+          list[0].label='把抄本交给掌柜';
+          list[0].action={kind:'decision'};
+          list.push({...structuredClone(list[0]),label:'留下抄本，请孩子送信'});
+          if(recovery.designReplan) list[1].gain={item:'gold',amount:1};
+          e.playContract.chapterEnds.push({nodeId:'check',choiceIndex:1,state:'completed',nextGoals:[]});
+          return raw;
+        },{proposalEnvelope:true,structuredChoices:true,review:()=>({issues:++reads===1?[{
+          path:'episode.playContract.localGoal',kind:'knowledge',quote,fix:'先让玩家找证据。',
+          ...(allow && {replacement})
+        }]:[]})});
+        await w.ask();
+        const done=await settled(w.latest), saved=await state(done.id);
+        assert.equal(done.stage,allow?'published':'failed',JSON.stringify(saved.attempts.map(a=>a.error)));
+        assert.equal(scenario.turns,2);
+        assert.equal(reads,allow?2:1);
+        assert.equal(saved.attempts[1].kind,'design_replan');
+        if(!allow){
+          assert.equal(saved.production.checkpoint.pendingRepair.rejected,true);
+          assert.equal(done.canResume,false);
+          continue;
+        }
+        const last=saved.attempts.at(-1);
+        assert.equal(last.kind,'local_copy');
+        assert.equal(last.storyReview.draftHash,last.artifact.sha256);
+        const revised=await artifact(done,saved.attempts[1].artifact);
+        revised.proposal.content.episode.playContract.localGoal=replacement;
+        assert.deepEqual(await artifact(done,last.artifact),revised);
+      }
+    });
+    await t.test('首轮审读后本机限额挡住返工，重启后仍有一次修原句和复审的机会',async ()=>{
+      const w=worldFixture(api);
+      let reads=0;
+      const previous=process.env.RIVERSIDE_AUTHOR_MAX_CALLS;
+      const scenario=setScenario(w.target,ctx=>{
+        if(!ctx.recovery.repair) return reviewedMill(ctx);
+        const repair=ctx.recovery.repair;
+        return {baseDraftHash:repair.baseDraftHash,operations:[{op:'replace',oldValue:quote,
+          path:'/proposal/content/episode/playContract/localGoal',value:replacement}]};
+      },{proposalEnvelope:true,structuredChoices:true,review:()=>{
+        if(++reads>1) return {issues:[]};
+        process.env.RIVERSIDE_AUTHOR_MAX_CALLS='0';
+        return {issues:[{path:'episode.playContract.localGoal',kind:'knowledge',quote,fix:'先让玩家找证据。'}]};
+      }});
+      try {
+        await w.ask();
+        const stop=await waitFor(w.latest,j=>j.stage==='budget_exhausted' || terminal.has(j.stage));
+        assert.equal(stop.stage,'budget_exhausted');
+        const before=await waitFor(()=>state(stop.id),j=>j.stage==='budget_exhausted');
+        assert.equal(before.attempts[1].preflight,'author_quota');
+        assert.equal(before.attempts[1].providerCalls,undefined);
+        process.env.RIVERSIDE_AUTHOR_MAX_CALLS='1';
+        const short=await import('../src/server/journeys.mjs?need-two-calls');
+        await short.restoreJobs();
+        assert.equal(short.directorFor(w.target).latest.canResume,false);
+        process.env.RIVERSIDE_AUTHOR_MAX_CALLS='2';
+        const ready=await import('../src/server/journeys.mjs?resume-repair');
+        await ready.restoreJobs();
+        await w.pulse(ready);
+        const read=()=>ready.directorFor(w.target).latest;
+        assert.equal(read().canResume,true);
+        assert.equal(scenario.turns,1);
+        assert.equal(reads,1);
+        await ready.resumeJourney({...w.target,jobId:stop.id});
+        const result=await settled(read);
+        assert.equal(result.id,stop.id);
+        assert.equal(result.stage,'published',result.error);
+        const last=(await state(stop.id)).attempts.at(-1);
+        assert.equal(last.kind,'repair');
+        assert.equal(last.patch.parentArtifactHash,before.production.checkpoint.artifact.sha256);
+        assert.deepEqual(last.providerCalls.map(c=>c.phase),['repairing','reviewing']);
+        assert.equal(scenario.turns,2);
+        assert.equal(reads,2);
+      } finally {
+        if(previous===undefined)delete process.env.RIVERSIDE_AUTHOR_MAX_CALLS;
+        else process.env.RIVERSIDE_AUTHOR_MAX_CALLS=previous;
+      }
+    });
+    await t.test('本地修字后在审读派发前用完额度，重启只复核同一稿，旧记录需要完整未派发证据',async ()=>{
+      const previous=process.env.RIVERSIDE_AUTHOR_MAX_CALLS;
+      try {
+        for(const variant of ['new','legacy','submitted','broken']){
+          delete process.env.RIVERSIDE_AUTHOR_MAX_CALLS;
+          const w=worldFixture(api);
+          let reads=0;
+          const scenario=setScenario(w.target,reviewedMill,{proposalEnvelope:true,structuredChoices:true,review:()=>{
+            if(++reads===1)return {issues:[{path:'episode.playContract.localGoal',kind:'knowledge',quote,fix:'按现场改正。',replacement}]};
+            if(reads===2){
+              process.env.RIVERSIDE_AUTHOR_MAX_CALLS='0';
+              return {issues:[{path:'episode.site.people[0].text',kind:'knowledge',quote:'三日数目并排写着。',
+                fix:'描述看到的数目。',replacement:'赈粮簿上并排列着三天的数目。'}]};
+            }
+            return {issues:[]};
+          }});
+          await w.ask();
+          const stop=await waitFor(w.latest,j=>j.stage==='budget_exhausted'||terminal.has(j.stage));
+          assert.equal(stop.stage,'budget_exhausted');
+          await waitFor(()=>events(stop.id),list=>list.at(-1)?.event.kind==='budget_exhausted');
+          const before=await state(stop.id),attempt=before.attempts.at(-1);
+          assert.equal(attempt.kind,'local_copy');
+          assert.equal(attempt.storyReview.draftHash,before.production.checkpoint.artifact.sha256);
+          assert.deepEqual(attempt.providerCalls,[]);
+          if(variant!=='new'){
+            delete attempt.providerCalls;
+            if(variant==='submitted')attempt.storyReview.providerTurnId='turn-before-stop';
+            if(variant==='broken')await writeFile(path.join(dir(stop.id),attempt.validation.path),'{}');
+            await writeFile(path.join(dir(stop.id),'state.json'),JSON.stringify(before));
+          }
+          const control={...w.target,jobId:stop.id};
+          assert.equal((await api.resumeJourney(control)).stage,'budget_exhausted');
+          assert.equal((await offersFor(w.target,true)).length,0);
+          process.env.RIVERSIDE_AUTHOR_MAX_CALLS='1';
+          const restarted=await import('../src/server/journeys.mjs?quota-local-review-'+variant);
+          await restarted.restoreJobs();
+          await w.pulse(restarted);
+          const current=()=>restarted.directorFor(w.target).latest;
+          assert.equal(current().id,stop.id);
+          const verified=variant==='new'||variant==='legacy';
+          assert.equal(current().canResume,verified,variant);
+          assert.equal(reads,2);
+          assert.equal(scenario.turns,1);
+          assert.equal((await state(stop.id)).stage,'budget_exhausted');
+          await restarted.resumeJourney(control);
+          if(!verified) {
+            assert.equal(current().stage,'budget_exhausted');
+            assert.equal(reads,2);
+            continue;
+          }
+          const published=await settled(current);
+          assert.equal(published.stage,'published',published.error);
+          assert.equal(published.id,stop.id);
+          await recorded(stop.id);
+          const last=(await state(stop.id)).attempts.at(-1);
+          assert.equal(last.kind,'revalidate');
+          assert.equal(last.storyReview.draftHash,attempt.storyReview.draftHash);
+          assert.deepEqual(last.providerCalls.map(c=>c.phase),['reviewing']);
+          assert.equal(reads,3);
+          assert.equal(scenario.turns,1);
+        }
+      } finally {
+        if(previous===undefined)delete process.env.RIVERSIDE_AUTHOR_MAX_CALLS;
+        else process.env.RIVERSIDE_AUTHOR_MAX_CALLS=previous;
+      }
+    });
+    await t.test('换连接后的审读先征得确认，保留已改两句的原稿，未调用就拦下的审读不会触发整站返工',async()=>{
+      const w=worldFixture(api),former=launchAuthor.current;
+      const oldLine='顺着刚才发生的事核对眼前的一条线索。',newLine='去磨坊对一对账。';
+      let reads=0;
+      const scenario=setScenario(w.target,reviewedMill,{proposalEnvelope:true,structuredChoices:true,review:()=>{
+        if(++reads===1) return {issues:[{path:'possibility',kind:'intent',quote:oldLine,fix:'去磨坊核实。',replacement:newLine},
+          {path:'episode.playContract.localGoal',kind:'knowledge',quote,fix:'先调查。',replacement}]};
+        if(reads===2) throw Object.assign(Error('旧连接失效'),{code:'author_connection_changed'});
+        return {issues:[]};
+      }});
+      try{
+        launchAuthor.current={...former,connectionFingerprint:'first'};
+        await w.ask();
+        const stop=await settled(w.latest);
+        assert.equal(stop.stage,'failed');
+        assert.equal(stop.checkpoint.errors[0].code,'author_changed');
+        assert.equal(stop.canResume,true);
+        const before=await state(stop.id),attempt=before.attempts.at(-1);
+        assert.equal(attempt.kind,'local_copy');
+        assert.equal(attempt.preflight,'author_changed');
+        assert.equal(scenario.turns,1);
+        launchAuthor.current={...former,fingerprint:'second-launch',connectionFingerprint:'second',model:'新连接'};
+        const control={...w.target,jobId:stop.id};
+        const denied=await api.resumeJourney(control);
+        assert.equal(denied.stage,'failed');
+        assert.equal(denied.authorChanged,true);
+        assert.match(denied.nextAuthor,/新连接/);
+        assert.equal(reads,2);
+        await api.resumeJourney({...control,useCurrentAuthor:true});
+        const result=await settled(w.latest);
+        assert.equal(result.stage,'published',result.error);
+        const last=(await state(stop.id)).attempts.at(-1);
+        assert.equal(last.kind,'revalidate');
+        assert.equal(last.storyReview.draftHash,attempt.artifact.sha256);
+        assert.equal(reads,3);
+        assert.equal(scenario.turns,1);
+      }finally{launchAuthor.current=former;}
+    });
+    await t.test('剧透修正用审读提供的整句，重新编译并复审，不花一次整稿重写',async ()=>{
+      const w=worldFixture(api);
+      let reads=0;
+      const scenario=setScenario(w.target,reviewedMill,{proposalEnvelope:true,structuredChoices:true,review:()=>({issues:++reads===1?[
+        {path:'episode.playContract.localGoal',kind:'knowledge',quote,fix:'先让玩家找证据。',replacement}]:[]})});
+      await w.ask();
+      const done=await settled(w.latest);
+      assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+      assert.equal(scenario.turns,1);
+      assert.equal(reads,2);
+      const attempts=(await state(done.id)).attempts;
+      assert.equal(attempts[1].kind,'local_copy');
+      const updated=await artifact(done,attempts[1].artifact),original=await artifact(done,attempts[0].artifact);
+      assert.equal(original.proposal.content.episode.playContract.localGoal,quote);
+      original.proposal.content.episode.playContract.localGoal=replacement;
+      assert.deepEqual(updated,original);
+    });
+
+    await t.test('用完本场次数时须由玩家点选最后一次审读，不能循环续费或发布没审过的改句',async ()=>{
+      for(const approve of [true,false]) {
+        const w=worldFixture(api);
+        const edits=[
+          ['episode.playContract.localGoal',quote,replacement],
+          ['episode.site.people[0].text','三日数目并排写着。','赈粮簿上并排列着三天的数目。'],
+          ['episode.moments[0].text','桥头挂着赈粮簿。','桥头木架上挂着一本赈粮簿。'],
+          ['arrival','桥头挂着赈粮簿。','顺着水渠能找到桥头的账簿。']
+        ];
+        let reads=0;
+        const scenario=setScenario(w.target,reviewedMill,{proposalEnvelope:true,structuredChoices:true,review:()=>{
+          const [path,quote,replacement]=edits[reads++];
+          return {issues:reads===4 && approve?[]:[{path,kind:'knowledge',quote,fix:'按现场改正记录。',replacement}]};
+        }});
+        await w.ask();
+        const paused=await settled(w.latest);
+        assert.equal(paused.stage,'failed');assert.ok(paused.canResume && paused.finalReview,JSON.stringify(paused.attempts));
+        assert.equal(scenario.turns,1);assert.equal(reads,3);
+        await api.resumeJourney({...w.target,jobId:paused.id});
+        const done=await settled(w.latest);
+        assert.equal(done.stage,approve?'published':'failed');
+        assert.equal(scenario.turns,1);assert.equal(reads,4);
+        assert.equal(done.canResume,false);assert.ok(!done.finalReview);
+        const last=(await state(done.id)).attempts.at(-1);
+        assert.equal(last.kind,'local_copy');assert.equal(last.repairAllowance,'review_copy_retry');
+        assert.deepEqual(last.providerCalls.map(turn=>turn.phase),['reviewing']);
+      }
+    });
+    await t.test('审读连续中断到达上限，只能由玩家再请作者读一次同一份完整原稿',async ()=>{
+      for(const finish of ['approve','reject','lost']) {
+        const w=worldFixture(api);
+        let reads=0;
+        const scenario=setScenario(w.target,reviewedMill,{proposalEnvelope:true,structuredChoices:true,review:signal=>{
+          if(++reads===4 && finish!=='lost') return {issues:finish==='approve'?[]:
+            [{path:'episode.playContract.localGoal',kind:'knowledge',quote,fix:'先别说出真相。',replacement}]};
+          return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+        }});
+        await w.ask();
+        for(let i=1;i<=3;i++) {
+          const job=await waitFor(w.latest,j=>reads===i || terminal.has(j.stage));
+          assert.equal(reads,i,JSON.stringify(job.attempts));
+          const paused=await api.pauseJourney({...w.target,jobId:job.id});
+          assert.equal(paused.stage,'suspended');
+          assert.ok(paused.canResume);
+          assert.equal(!!paused.retryReading,i===3);
+          if(i===3) {
+            assert.match(productionReadout(paused,false,false).detail,/一次创作额度/);
+            await w.pulse();
+            assert.equal(reads,i);
+          }
+          await api.resumeJourney({...w.target,jobId:job.id});
+        }
+        if(finish==='lost') {
+          const job=await waitFor(w.latest,j=>reads===4 || terminal.has(j.stage));
+          await api.pauseJourney({...w.target,jobId:job.id});
+        }
+        const done=finish==='lost'?w.latest():await settled(w.latest);
+        assert.equal(done.stage,{approve:'published',reject:'failed',lost:'suspended'}[finish]);
+        assert.equal(scenario.turns,1);
+        assert.equal(reads,4);
+        assert.ok(!done.canResume && !done.retryReading);
+        if(finish!=='approve') assert.ok(done.draftExhausted);
+        const records=(await state(done.id)).attempts;
+        assert.equal(records.at(-1).repairAllowance,'interrupted_review');
+        assert.deepEqual(records.flatMap(a=>a.providerCalls).map(c=>c.phase),['authoring',...Array(4).fill('reviewing')]);
+        assert.ok(records.every(a=>a.storyReview.draftHash===records[0].artifact.sha256));
+        await api.resumeJourney({...w.target,jobId:done.id});
+        assert.equal(reads,4);
+      }
+    });
+    await t.test('简稿审读提供了整句替换时同步证词及各结局的问路意愿，经复审才投递',async ()=>{
+      const w=worldFixture(api);
+      const lead={path:'experiencePlan.earlyLead.words',kind:'knowledge',
+        quote:'回断旗关问问谁留下了传音螺。',fix:'说清楚去找谁。',replacement:'回断旗关找洛安，问问谁留下了传音螺。'};
+      let reads=0;
+      const scenario=setScenario(w.target,({request})=>mistMill(request),{
+        schema:await import('../src/server/journey-agent.mjs'),review:(_,{prompt})=>{
+          if(++reads===1)return {issues:[millIssue,lead]};
+          assert.ok(prompt.includes(millIssue.replacement) && prompt.includes(lead.replacement));
+          assert.ok(!prompt.includes(millIssue.quote) && !prompt.includes(lead.quote));
+          return {issues:[]};
+        }});
+      assert.ok((await w.game.perform(d=>d.changeDestination(millWish))).ok);
+      await w.pulse();
+      const done=await settled(w.latest);
+      assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+      assert.equal(scenario.turns,1);
+      assert.equal(reads,2);
+      await recorded(done.id);
+      const [first,merged]=(await state(done.id)).attempts;
+      assert.equal(merged.kind,'local_copy');
+      assert.deepEqual(merged.copyFields,['/proposal/content/privateReply','/proposal/content/next']);
+      assert.equal(merged.artifact.parentArtifactHash,first.artifact.sha256);
+      const {region}=await packageAt(root,done.hash);
+      assert.ok(region.episode.playContract.chapterEnds.every(end=>end.nextGoals[0].words===lead.replacement));
+      assert.equal(region.episode.moments.at(-1).choices[0].witness.text,millIssue.replacement);
+    });
+
+    await t.test('审读引用任一结局的问路意愿，只改简稿原句一次，重验另一条路与现场邀约',async ()=>{
+      const w=worldFixture(api);
+      const issue={path:'episode.playContract.chapterEnds[1].nextGoals[0].words',kind:'consequence',
+        quote:'回断旗关问问谁留下了传音螺。',fix:'两种结局都应能接下。',replacement:'回断旗关问问洛安，谁刻了耳边的细纹。'};
+      let readings=0;
+      const scenario=setScenario(w.target,({request})=>mistMill(request),{
+        schema:await import('../src/server/journey-agent.mjs'),review:(_,{prompt})=>{
+          if(++readings===1)return {issues:[issue]};
+          assert.ok(prompt.includes(issue.replacement)&&!prompt.includes(issue.quote));
+          return {issues:[]};
+        }});
+      assert.ok((await w.game.perform(d=>d.changeDestination(millWish))).ok);
+      await w.pulse();
+      const done=await settled(w.latest);
+      assert.equal(done.stage,'published');
+      assert.equal(scenario.turns,1);
+      assert.equal(readings,2);
+      await recorded(done.id);
+      const [,fixed]=(await state(done.id)).attempts;
+      assert.equal(fixed.kind,'local_copy');
+      assert.deepEqual(fixed.copyFields,['/proposal/content/next']);
+      const {region}=await packageAt(root,done.hash);
+      assert.ok(region.episode.playContract.chapterEnds.every(end=>end.nextGoals[0].words===issue.replacement));
+      assert.equal(region.earlyLead?.words,issue.replacement);
+    });
+
+    await t.test('修稿后同一句审读意见分别落在现场和证据，玩家只允许补一次核对',async()=>{
+      const w=worldFixture(api);
+      let reads=0;
+      const needle='石缝里露出一只传音螺。',corrected='石缝里露出一只小海螺。';
+      const clean={path:'episode.changes[0].text',kind:'knowledge',quote:needle,fix:'只记录看见的东西。',
+        replacement:'水流过花根，花又唱起歌来，'+corrected};
+      const alias={...clean,path:'episode.moments[1].choices[0].outcome',replacement:'水槽接通了。'+clean.replacement};
+      const scenario=setScenario(w.target,({request})=>{
+        const d=mistMill(request);
+        if(reads>0)d.proposal.content.privateReply=millIssue.replacement;
+        return d;
+      },{schema:await import('../src/server/journey-agent.mjs'),review:(_,{prompt})=>{
+        reads++;
+        if(reads===1)return {issues:[{...millIssue,replacement:null}]};
+        if(reads===2)return {issues:[alias,clean]};
+        assert.ok(prompt.includes(corrected)&&!prompt.includes(needle));
+        return {issues:[]};
+      }});
+      assert.ok((await w.game.perform(d=>d.changeDestination(millWish))).ok);
+      await w.pulse();
+      const pending=await settled(w.latest);
+      assert.equal(pending.stage,'failed');
+      assert.equal(reads,2);
+      assert.ok(pending.canResume&&pending.finalReview,JSON.stringify(pending.attempts));
+      await api.resumeJourney({...w.target,jobId:pending.id});
+      const result=await settled(w.latest);
+      assert.equal(result.stage,'published',result.error);
+      assert.equal(scenario.turns,2);assert.equal(reads,3);
+      await recorded(result.id);
+      const last=(await state(result.id)).attempts.at(-1);
+      assert.equal(last.kind,'local_copy');
+      assert.equal(last.repairAllowance,'review_copy_retry');
+      assert.deepEqual(last.copyFields,['/proposal/content/discovery']);
+      assert.equal(result.canResume,false);
+    });
+
+    await t.test('修改次数用完不再空转。重新委托相同的去处是独立意图，可以重新接单',async ()=>{
+      const w=worldFixture(api);
+      let reads=0;
+      const scenario=setScenario(w.target,({request})=>{
+        const draft=mistMill(request);
+        if(reads===2) {
+          assert.equal(request.repriseTrial,'millrace');
+          draft.proposal.content.aftermath={visitor:'季苇',greeting:'我听见那株花在唱我小时候的歌。',fork:'请花匠来听，还是不去惊动她？',
+            call:'请来花匠',quiet:'守住秘密',publicOutcome:'消息送到了花田。',privateOutcome:'你没有惊动花匠。'};
+        }
+        return draft;
+      },{schema:await import('../src/server/journey-agent.mjs'),review:()=>({issues:++reads>2?[]:[{...millIssue,replacement:null}]})});
+      assert.ok((await w.game.perform(d=>d.changeDestination(millWish))).ok);
+      await w.pulse();
+      const done=await settled(w.latest);
+      assert.ok(done.draftExhausted && !done.canResume,JSON.stringify(done.attempts));
+      assert.match(done.error,/重新委托/);
+      assert.equal(scenario.turns,2);
+      await w.pulse(api,{retryId:done.id});
+      await delay(100);
+      assert.equal(w.latest().id,done.id);
+      assert.equal(scenario.turns,2);
+      assert.ok((await w.game.perform(d=>d.changeDestination(millWish,done.id))).ok);
+      await w.pulse();
+      const next=await waitFor(w.latest,j=>j.id!==done.id && terminal.has(j.stage));
+      assert.equal(next.stage,'published',JSON.stringify(next.attempts));
+      assert.notEqual(next.requestId,done.requestId);
+      assert.notEqual(next.triggerEventId,done.triggerEventId);
+      assert.equal(scenario.turns,3);
+    });
+
+    await t.test('最终状态第一次落盘失败后重存，重启不会把已退回的草稿当成仍在写作',async ()=>{
+      const w=worldFixture(api);
+      const rename=fs.rename,scenario=setScenario(w.target,()=>{throw Error('本轮未提交内容。');});
+      let hits=0;
+      fs.rename=async (from,to)=>{
+        if(!hits && typeof to==='string' && to.startsWith(root+path.sep) && path.basename(to)==='state.json') {
+          const data=await json(from);
+          if(data.stage==='failed' && data.request.target.worldId===w.target.worldId) {
+            hits++;
+            throw Object.assign(Error('模拟一次写盘干扰'),{code:'EIO'});
+          }
+        }
+        return rename(from,to);
+      };
+      syncBuiltinESMExports();
+      try {
+        await w.ask();
+        const failed=await settled(w.latest);
+        assert.equal(failed.stage,'failed');
+        await waitFor(()=>state(failed.id),j=>j.stage==='failed');
+        assert.equal(hits,1);
+        const log=await waitFor(()=>events(failed.id),rows=>rows.some(e=>e.event.kind==='settled_retry'));
+        assert.equal(log.at(-1).event.stage,'failed');
+        assert.equal(log.at(-1).event.errorCode,'EIO');
+        assert.equal(scenario.turns,2);
+        const restored=await import('../src/server/journeys.mjs?write-fault');
+        await restored.restoreJobs();
+        assert.equal(restored.directorFor(w.target).latest.stage,'failed');
+        assert.ok(!(await readdir(dir(failed.id))).some(f=>/^state\..*\.tmp$/.test(f)));
+      } finally {
+        fs.rename=rename;
+        syncBuiltinESMExports();
+      }
+    });
+    await t.test('雾瀑水磨 · 旧版把问路文字误判为连边，升级后续写和重试都须复审修订稿',async ()=>{
+      for(const sameJob of [true,false]) {
+        const w=worldFixture(api);
+        let first,second,reads=0;
+        const scenario=setScenario(w.target,({request,recovery})=>{
+          if(!first)return first=mistMill(request);
+          assert.ok(recovery.fullRevision);
+          second=structuredClone(first);
+          Object.assign(second.proposal.content,{next:'回断旗关打听雾铃花的旧调。',privateReply:millIssue.replacement});
+          return second;
+        },{schema:await import('../src/server/journey-agent.mjs'),afterCapture:recovery=>{
+          if(recovery.fullRevision)throw Error('完整修订改动了原稿中的剧情连边。');
+        },review:(_,{prompt})=>{
+          if(++reads===1)return {issues:[{...millIssue,replacement:null}]};
+          assert.ok(prompt.includes(millIssue.replacement));
+          assert.ok(!prompt.includes(millIssue.quote));
+          return {issues:[]};
+        }});
+        assert.ok((await w.game.perform(d=>d.changeDestination(millWish))).ok);
+        await w.pulse();
+        const blocked=await settled(w.latest);
+        assert.equal(blocked.stage,'failed',JSON.stringify(blocked.attempts));
+        assert.equal(reads,1,JSON.stringify(blocked.attempts));
+        const archived=await waitFor(()=>state(blocked.id),j=>j.stage==='failed');
+        const [initial,repair]=archived.attempts;
+        assert.equal(repair.artifact.parentArtifactHash,initial.artifact.sha256);
+        assert.deepEqual(await artifact(blocked,repair.artifact),second);
+        assert.equal(archived.production.checkpoint.artifact.sha256,initial.artifact.sha256);
+        archived.production.checkpoint.dependencies.validatorVersion='v-before-playbook-copy';
+        await writeFile(path.join(dir(blocked.id),'state.json'),JSON.stringify(archived));
+        const upgraded=await import('../src/server/journeys.mjs?old-mill-'+sameJob);
+        await upgraded.restoreJobs('upgrade');
+        const latest=()=>upgraded.directorFor(w.target).latest;
+        assert.equal(latest().canRecheck,true,JSON.stringify([latest().stage,latest().canResume,repair.error,
+          archived.production.checkpoint.pendingRepair?.kind,archived.stage]));
+        if(sameJob) {
+          await w.pulse(upgraded);
+          await upgraded.resumeJourney({...w.target,jobId:blocked.id});
+        } else await w.pulse(upgraded,{retryId:blocked.id,buildId:'modern-mill'});
+        const done=await waitFor(latest,j=>(sameJob || j.id!==blocked.id)&&terminal.has(j.stage));
+        assert.equal(done.stage,'published',JSON.stringify(done.attempts));
+        await recorded(done.id);
+        assert.equal(scenario.turns,2);
+        assert.equal(reads,2);
+        const last=(await state(done.id)).attempts.at(-1);
+        assert.equal(last.kind,'revalidate');
+        assert.deepEqual(last.providerCalls.map(call=>call.phase),['reviewing']);
+        assert.equal(last.storyReview.draftHash,repair.artifact.sha256);
+        assert.equal(done.requestId,blocked.requestId);
+        const {region}=await packageAt(root,done.hash);
+        assert.equal(region.episode.moments.at(-1).choices[0].witness.text,millIssue.replacement);
+      }
     });
 
     await t.test('同一已审读候选可同步更正现场、证言和证据的文字，再审后才发布',async ()=>{

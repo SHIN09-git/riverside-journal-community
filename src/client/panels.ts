@@ -1,4 +1,5 @@
 import {whitePlaceNames} from '../world/white-place-names';
+import {combatPaces,currentPace} from './combat-pace';
 import {combatEffectsEnabled} from './combat-effects';
 import {
   items,
@@ -13,7 +14,7 @@ import { serviceOpen } from '../world/patches';
 import { escapeHtml } from './text';
 import { icon, iconUrl } from './icons';
 import { controls, controlNames, type Control, type KeyBindings } from './controls';
-import { uiScales } from './ui-scale';
+import { readingSize, readingSizes, uiScales } from './ui-scale';
 import {hintModes,type HintMode} from './onboarding';
 import type { Checkpoint, Slot } from '../world/save';
 import {soundGroups,type SoundSettings,type SoundGroup} from './audio';
@@ -216,11 +217,17 @@ export function settingsPanel(scale: number, keys: KeyBindings, sound:SoundSetti
     (value === scale ? ' selected' : '') + '>' + value + '%</option>').join('');
   return '<div class="scale-setting">'+btn('menu-generation','世界生成进度')+'</div><div class="scale-setting"><label for="ui-scale">界面大小</label>' +
     '<select id="ui-scale">' + options + '</select></div>' +
+    '<div class="scale-setting"><label for="reading-size">对话与说明</label><select id="reading-size">'+
+    readingSizes.map((v,i)=>'<option value="'+v+'"'+(readingSize()===v?' selected':'')+'>'+['标准','大字','特大字'][i]+' · '+v+'%</option>').join('')+
+    '</select></div><p class="reading-sample">炉火正旺，第一批面包出炉了。</p>'+
     '<div class="scale-setting"><label for="opening-hints">新手提示</label><select id="opening-hints">'+
     Object.entries(hintModes).map(([mode,name])=>'<option value="'+mode+'"'+(mode===hintMode?' selected':'')+'>'+name+'</option>').join('')+'</select></div>'+
+    '<div class="scale-setting"><label for="combat-pace">敌人行动节奏</label><select id="combat-pace" aria-describedby="combat-pace-hint">'+
+    Object.entries(combatPaces).map(([id,pace])=>'<option value="'+id+'"'+(id===currentPace()?' selected':'')+'>'+pace.label+'</option>').join('')+'</select></div>'+
+    '<p class="detail" id="combat-pace-hint">招式也跟着敌人的节拍恢复。走路和挥剑的速度不变。</p>'+
     '<div class="sound-setting"><label for="sound-volume">总音量</label><input type="range" id="sound-volume" min="0" max="100" value="'+sound.volume+'">'+
     '<output id="sound-percent" for="sound-volume">'+sound.volume+'%</output><label><input id="sound-muted" type="checkbox" '+(sound.muted?'checked':'')+'> 静音</label></div>'+
-    '<div class="sound-setting"><label><input id="sound-auto-voice" type="checkbox" '+(sound.autoVoice?'checked':'')+'> 自动播放剧情配音（合成语音）</label></div>'+
+    '<div class="sound-setting"><label><input id="sound-auto-voice" type="checkbox" '+(sound.autoVoice?'checked':'')+'> 自动播放有录音的台词（合成语音）</label></div>'+
     '<div class="sound-setting"><label><input id="quest-edge" type="checkbox" '+(edgeHint?'checked':'')+'> 提示画面外的任务方向</label></div>'+
     '<div class="sound-setting"><label><input id="combat-fx" type="checkbox" '+(combatEffectsEnabled()?'checked':'')+'> 战斗动画特效</label></div>'+
     '<details class="mix"><summary>分项音量</summary>'+Object.entries(soundGroups).map(([group,label])=>{

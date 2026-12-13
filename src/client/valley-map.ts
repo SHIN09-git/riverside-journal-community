@@ -1,5 +1,8 @@
 import {HEIGHT,WIDTH,type Point,type RegionCatalog} from '../../content/seed/regions';
 import {connectionLock,knownGeography,routeTo} from '../world/navigation';
+import {oldRoad} from '../world/familiar-road';
+import {extendChart} from './road-chart';
+import {chartPaper,chartSymbol,stampArt} from './atlas-art';
 import {resolveActiveGoal,goals,describeGoal} from '../world/goals';
 import type {World} from '../world/store';
 import {bearing,localPins,questLegend,type LocalPin} from './map-pins';
@@ -13,7 +16,7 @@ import type {RouteSelection} from './onboarding';
 const button=(cmd:string,label:string)=>'<button class="action" data-act="'+esc(cmd)+'">'+esc(label)+'</button>';
 const ns='http://www.w3.org/2000/svg';
 type Camera={x:number;y:number;scale:number};
-type Layout={points:Map<string,Point>;camera:Camera;selected?:string;markedPerson?:string};
+type Layout={points:Map<string,Point>;camera:Camera;selected?:string;markedPerson?:string;adjusted?:boolean};
 function cardContext(d:ReturnType<typeof describeGoal>) {
   if(d.goal.id==='seed/white/chapter' && d.nextAction.targetId===white.wagon)return '';
   if(d.goal.id==='seed/white/bread' && d.state==='ready_to_turn_in')return '村里分到了面包。玛菈给你也留了一份。';
@@ -21,17 +24,6 @@ function cardContext(d:ReturnType<typeof describeGoal>) {
   const text=d.goal.text.startsWith(prefix)?d.goal.text.slice(prefix.length):d.goal.text;
   return text===d.action?'':text;
 }
-const place=(parent:Point,points:Iterable<Point>):Point=>{
-  const used=[...points];
-  if(!used.length) return {x:0,y:0};
-  for(let ring=1;;ring++) {
-    for(let step=0;step<6*ring;step++) {
-      const angle=step*Math.PI/(3*ring);
-      const p={x:Math.round(parent.x+ring*190*Math.cos(angle)),y:Math.round(parent.y+ring*100*Math.sin(angle))};
-      if(used.every(q=>Math.abs(p.x-q.x)>154 || Math.abs(p.y-q.y)>64)) return p;
-    }
-  }
-};
 export class ValleyMap {
   private key='';
   private layout:Layout={points:new Map(),camera:{x:0,y:0,scale:1}};
@@ -66,7 +58,7 @@ export class ValleyMap {
   private localSigns='';
   private get<T extends HTMLElement=HTMLElement>(q:string) {return this.root!.querySelector<T>(q)!;}
   private store() {
-    try{localStorage.setItem(this.key,JSON.stringify({...this.layout,points:[...this.layout.points]}));}catch{/* browser storage unavailable */}
+    try{localStorage.setItem(this.key,JSON.stringify({...this.layout,chart:2,points:[...this.layout.points]}));}catch{/* browser storage unavailable */}
   }
   private restore(s:World) {
     const key='riverside.atlas.v1.'+s.worldId+'.'+s.branchId;
@@ -75,8 +67,11 @@ export class ValleyMap {
     this.layout={points:new Map(),camera:{x:0,y:0,scale:1}};
     try {
       const data=JSON.parse(localStorage.getItem(key) ?? '{}');
-      for(const [id,p] of data.points ?? []) if(typeof id==='string' && Number.isFinite(p?.x) && Number.isFinite(p?.y)) this.layout.points.set(id,p);
-      if(Number.isFinite(data.camera?.x) && Number.isFinite(data.camera?.y) && data.camera.scale>=.15 && data.camera.scale<=3) this.layout.camera=data.camera;
+      if(data.chart===2) {
+        for(const [id,p] of data.points ?? []) if(typeof id==='string' && Number.isFinite(p?.x) && Number.isFinite(p?.y)) this.layout.points.set(id,p);
+        if(Number.isFinite(data.camera?.x) && Number.isFinite(data.camera?.y) && data.camera.scale>=.15 && data.camera.scale<=3) this.layout.camera=data.camera;
+        this.layout.adjusted=data.adjusted===true;
+      }
       if(typeof data.selected==='string') this.layout.selected=data.selected;
       if(typeof data.markedPerson==='string') this.layout.markedPerson=data.markedPerson;
     }catch{/* start at the player */}
@@ -105,13 +100,15 @@ export class ValleyMap {
       if(b.dataset.select) {this.select(b.dataset.select,true);return;}
       if(b.dataset.atlas) this.control(b.dataset.atlas);
     };
+    const paper=chartPaper();paper.className='chart-paper-map';paper.setAttribute('aria-hidden','true');view.prepend(paper);
     view.onkeydown=e=>{
       const delta=({ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]})[e.key];
-      if(!delta) return;e.preventDefault();this.layout.camera.x+=delta[0];this.layout.camera.y+=delta[1];this.camera();this.store();
+      if(!delta) return;e.preventDefault();this.layout.adjusted=true;this.layout.camera.x+=delta[0];this.layout.camera.y+=delta[1];this.camera();this.store();
     };
     view.onpointerdown=e=>{if(e.button!==0 || (e.target as Element).closest('button'))return;
       this.drag={x:e.clientX,y:e.clientY,start:{...this.layout.camera}};view.setPointerCapture(e.pointerId);};
     view.onpointermove=e=>{if(!this.drag)return;const {x,y,start}=this.drag;
+      this.layout.adjusted=true;
       Object.assign(this.layout.camera,{x:start.x+e.clientX-x,y:start.y+e.clientY-y});this.camera();};
     view.onpointerup=view.onpointercancel=()=>{if(this.drag){this.drag=undefined;this.store();}};
     view.addEventListener('wheel',e=>{e.preventDefault();this.zoom(e.deltaY<0?1.15:1/1.15);},{passive:false});
@@ -122,6 +119,7 @@ export class ValleyMap {
     this.get('.atlas-plane').classList.toggle('sparse',c.scale<.58);
   }
   private zoom(factor:number) {
+    this.layout.adjusted=true;
     const c=this.layout.camera,old=c.scale;c.scale=Math.min(3,Math.max(.15,old*factor));
     c.x*=c.scale/old;c.y*=c.scale/old;this.camera();this.store();
   }
@@ -152,12 +150,17 @@ export class ValleyMap {
     if(cmd==='in'||cmd==='out'){this.zoom(cmd==='in'?1.25:.8);return;}
     if(cmd==='player'){this.select(this.world.player.region,true);return;}
     if(cmd==='fit') {
+      this.layout.adjusted=false;
+      this.fit();
+    }
+  }
+  private fit() {
       const pts=[...this.geo.known].map(id=>this.layout.points.get(id)!);
       const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys);
       const rect=this.get('.atlas-viewport').getBoundingClientRect();
-      const scale=Math.max(.15,Math.min(1.3,rect.width/(r-l+185),rect.height/(b-t+90)));
-      this.layout.camera={x:-(l+r)/2*scale,y:-(t+b)/2*scale,scale};this.camera();this.store();
-    }
+      if(!rect.width||!rect.height)return;
+      const scale=Math.max(.15,Math.min(1,rect.width/(r-l+200),rect.height/(b-t+136)));
+      this.layout.camera={x:Math.round(-(l+r)/2*scale),y:Math.round(-(t+b)/2*scale),scale};this.camera();this.store();
   }
   select(id:string,center=false) {
     this.showMarkedPerson=false;
@@ -167,7 +170,11 @@ export class ValleyMap {
   private selectRegion(id:string,center=false) {
     if(!this.geo.known.has(id)) return;
     this.layout.selected=id;this.shownRoute=false;this.detailsOpen=true;
-    if(center){const p=this.layout.points.get(id)!,c=this.layout.camera;c.x=-p.x*c.scale;c.y=-p.y*c.scale;this.camera();}
+    if(center && (this.layout.adjusted || this.geo.known.size>6)) {
+      const p=this.layout.points.get(id)!,c=this.layout.camera;
+      c.scale=Math.max(1,c.scale);c.x=Math.round(-p.x*c.scale);c.y=Math.round(-p.y*c.scale);
+      this.layout.adjusted=true;this.camera();
+    }
     for(const [key,node] of this.nodes) node.setAttribute('aria-pressed',String(key===id));
     this.setTab();this.store();
   }
@@ -206,19 +213,28 @@ export class ValleyMap {
     }
     const person=this.selectedPerson();
     const tracked=this.active.detail,related=!person && tracked?.area===id;
-    const links=this.geo.edges.filter(edge=>edge.ends.some(p=>p.region===id)).map(edge=>{
+    const neighbors=this.geo.edges.filter(edge=>edge.ends.some(p=>p.region===id));
+    const links=neighbors.map(edge=>{
       const to=edge.ends.find(p=>p.region!==id)!.region;
       const lock=connectionLock(s,c,edge,id);
-      return '<li>'+esc(c.get(to).name)+(lock?' · '+esc(lock):'')+'</li>';
+      const fork=neighbors.some(other=>other!==edge && other.ends.some(end=>end.region===to));
+      return '<li>'+esc(c.get(to).name)+(fork && edge.name?' · '+esc(edge.name):'')+(lock?' · '+esc(lock):fork?' · 可通行':'')+'</li>';
     }).join('');
     const content='<h3>'+esc(person?.place.name ?? (related?tracked.action:r.name))+'</h3><small>'+esc(r.name)+' · '+state+'</small>'+
       (person?'<p>现在在'+esc(r.name)+'。</p>':'')+
       (related && cardContext(tracked)?'<p>'+esc(cardContext(tracked))+'</p>':'')+
       '<p>'+esc(route.path.length?routeNames.join(' → '):route.reason)+'</p>'+
-      (route.marker?'<p>先去'+esc(route.marker.name)+'。</p>'+this.buttons(true,!!related):'')+
+      (route.marker?'<p>第一步，'+esc(route.marker.kind==='exit'?'走到'+route.marker.name:route.marker.action==='map-person:'+white.gate?'去断旗关的关门':'找到'+route.marker.name)+'。</p>'+this.buttons(true,!!related):'')+
+      (oldRoad(s,c,id,route)?'<div class="book-actions">'+button('atlas-old-road','沿旧路走到这里')+
+        '</div><small>沿途遇敌或有事要处理时停步。手动移动可随时接管。</small>':'')+
       (related && !route.marker?button('atlas-task','查看任务'):'')+this.personButton()+
       '<details><summary>相邻地区</summary><ul>'+links+'</ul></details>';
-    const pane=this.get('.atlas-detail');if(pane.innerHTML!==content)pane.innerHTML=content;
+    const pane=this.get('.atlas-detail');
+    if(pane.dataset.region!==id || pane.dataset.copy!==content) {
+      const keep=pane.dataset.region===id && pane.querySelector('details')?.open;
+      pane.innerHTML=content;pane.dataset.region=id;pane.dataset.copy=content;
+      if(keep)pane.querySelector('details')!.open=true;
+    }
     for(const [key,line] of this.edges)line.classList.toggle('goal-edge',this.shownRoute && route.path.some(e=>e.id===key));
     for(const [key,node] of this.nodes)node.classList.toggle('route-node',this.shownRoute && route.path.some(e=>e.ends.some(p=>p.region===key)));
   }
@@ -232,6 +248,9 @@ export class ValleyMap {
     const marked=person.place.id===this.layout.markedPerson;
     return '<button class="action" data-atlas="'+(marked?'unmark-person':'mark-person')+'">'+
       (marked?'取消人物标记':'标记此人')+'</button>';
+  }
+  oldDestination() {
+    if(this.tab==='world')return this.layout.selected;
   }
   destination() {
     if(this.tab==='world'){
@@ -251,7 +270,7 @@ export class ValleyMap {
   }
   private local() {
     const s=this.world,r=this.catalog.get(s.player.region),w=r.grid?.width ?? WIDTH,h=r.grid?.height ?? HEIGHT;
-    if(this.localRegion!==r){drawMinimap(this.get<HTMLCanvasElement>('canvas'),r);this.localRegion=r;}
+    if(this.localRegion!==r){drawMinimap(this.get<HTMLCanvasElement>('.atlas-terrain canvas'),r,true);this.localRegion=r;}
     this.pins=localPins(s,this.catalog,this.geo,this.layout.markedPerson);
     const tracked=this.pins.find(p=>p.entries.some(e=>e.kind==='tracked'));
     const pin=this.pins.find(p=>p.id===this.selectedPin) ?? tracked;
@@ -305,25 +324,35 @@ export class ValleyMap {
     this.root!.classList.toggle('show-details',this.detailsOpen);
     this.get('[data-atlas=detail]').textContent=this.detailsOpen?'看地图':'看详情';
     for(const b of this.root!.querySelectorAll<HTMLButtonElement>('[data-atlas=world],[data-atlas=local]'))b.setAttribute('aria-pressed',String(b.dataset.atlas===this.tab));
-    if(this.tab==='local')this.local();else this.detail();
+    if(this.tab==='local')this.local();
+    else {
+      this.detail();
+      if(!this.layout.adjusted)requestAnimationFrame(()=>{
+        if(this.root?.isConnected && this.tab==='world' && !this.layout.adjusted)this.fit();
+      });
+    }
   }
   update(body:HTMLElement,s:World,catalog:RegionCatalog,active=resolveActiveGoal(s,catalog)) {
     this.restore(s);this.world=s;this.catalog=catalog;this.geo=knownGeography(s,catalog);this.active=active;
     if(this.root?.parentElement!==body)this.mount(body);
     const plane=this.get('.atlas-plane'),lines=plane.querySelector('svg')!;
-    let added=false;
+    const added=extendChart(this.layout.points,this.geo);
     for(const [id,btn] of this.nodes)if(!this.geo.known.has(id)){btn.remove();this.nodes.delete(id);}
     for(const id of this.geo.known){
-      let pos=this.layout.points.get(id);
-      if(!pos){
-        const neighbors=this.geo.edges.filter(e=>e.ends.some(p=>p.region===id)).flatMap(e=>e.ends.map(p=>this.layout.points.get(p.region)));
-        pos=place(neighbors.find(Boolean) ?? {x:0,y:0},this.layout.points.values());this.layout.points.set(id,pos);added=true;
-      }
+      const pos=this.layout.points.get(id)!;
       let node=this.nodes.get(id);
       if(!node){node=document.createElement('button');node.className='valley-node';node.dataset.act='map-node:'+id;
         node.style.left=pos.x+'px';node.style.top=pos.y+'px';plane.append(node);this.nodes.set(id,node);}
       const label=(id===s.player.region?'● ':s.facts.visited.includes(id)?'◆ ':'◇ ')+catalog.get(id).name;
-      if(node.textContent!==label) node.textContent=label;
+      const symbol=chartSymbol(catalog.get(id));
+      if(node.dataset.symbol!==symbol) {
+        const icon=stampArt(symbol);
+        icon.setAttribute('aria-hidden','true');
+        node.replaceChildren(icon,document.createElement('span'));
+        node.dataset.symbol=symbol;
+      }
+      node.classList.toggle('is-here',id===s.player.region);
+      if(node.textContent!==label) node.lastElementChild!.textContent=label;
       node.title=catalog.get(id).name;node.classList.toggle('goal-node',active.detail?.area===id);
     }
     const ids=new Set(this.geo.edges.map(e=>e.id)),pairs=new Map<string,number>();

@@ -22,6 +22,7 @@ export async function verifyMill({page,btn,saved,whenState,travel,until,origin,a
     const jobs=async()=>(await (await fetch(origin+'/api/journey/director?'+query)).json()).recent;
     const job=await until(async()=>(await jobs()).find(j=>j.name===name && j.hash),name,25000)
       .catch(async err=>{throw Error(err.message+' '+JSON.stringify((await jobs()).map(j=>[j.name,j.stage,j.error])));});
+    assert.equal(job.stage,'published','收到下载标识时地图应已发布');
     const pack=await reader.load(job.hash);
     assert.equal(pack.descriptor.manifest.candidate.provenance.mode,'mock');
     await whenState(s=>s.activePackages.some(p=>p.contentHash===job.hash),'玩家收到'+name);
@@ -67,9 +68,14 @@ export async function verifyMill({page,btn,saved,whenState,travel,until,origin,a
   await whenState(s=>s.player.bag.grain===1,'亲手采一份野麦');await travel('河岸镇','town');
   await object(river.mill);const bake=await bakeButton();assert.ok(await bake.isEnabled());
   assert.equal(await page.locator('#quest h2').innerText(),second.region.name);
+  // Reading the result must not put a refusal ahead of the available work.
+  for(let i=0;i<10 && !await bake.evaluate(el=>el===document.activeElement);i++) {
+    assert.equal(await page.locator('[data-act^="refuse:"]:focus').count(),0);
+    await page.keyboard.press('Tab');
+  }
   assert.equal(await page.locator(':focus').getAttribute('data-act'),'water:bake');
   await page.screenshot({path:path.join(art,'mill-first-batch.png')});
-  await bake.click();await dismiss();
+  await page.keyboard.press('Enter');await dismiss();
   const done=await whenState(s=>s.decisions?.[id]?.length===2,'试磨出炉');
   assert.equal(done.player.bag.grain,0);assert.equal(done.waterDay.provisions.cake,2);
   assert.equal(done.edits.services[river.mill].open,false);

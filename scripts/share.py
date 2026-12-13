@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parents[1]
 out = root / "output" / "share"
 out.mkdir(parents=True, exist_ok=True)
 entry = root / "开始游玩.html"
-art = Path("src/client/assets/river-dawn.webp")
+art = Path("scripts/invitation-art.js")
 archive = "riverside-source.zip"
 files = [entry, *(root / name for name in (
     "index.html", "README.md", "PLAY.md", "package.json", "package-lock.json",

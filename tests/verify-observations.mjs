@@ -36,7 +36,7 @@ export async function verifyObservations({page,ctx,btn,saved,tile,travel,until,w
   await whenState(s => s.player.bag.grain === 3,'陶叔交易');
   await page.keyboard.press('Escape');
   await tile(18,10);
-  await btn('捐出 3 份粮食').click();
+  await (await revealReply(page,'捐出 3 份粮食')).click();
   const final = await whenState(s => s.quest.outcome === 'donated','将三份粮食捐给镇里');
   assert.equal((await status()).latest.id,first.id);
   assert.equal((await status()).latest.stage,'running');

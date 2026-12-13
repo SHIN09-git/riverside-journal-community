@@ -39,7 +39,6 @@ def panel(name, width, height, colors, corner=3):
 if __name__ == "__main__":
     FRAMES.mkdir(parents=True, exist_ok=True)
     panel("button", 26, 19, ("#6f4a36", "#a6704e", "#faf0ca", "#c7a678", "#f0ddaf"))
-    panel("pressed", 26, 18, ("#465444", "#78825c", "#e2e5bf", "#a1a679", "#c3cd9a"))
     panel("panel", 34, 23, ("#624837", "#98724f", "#ebd7a7", "#b6996c", "#dfc497"))
     panel("dialog", 32, 20, ("#684830", "#9e7350", "#f6e7c3", "#c3a474", "#eddaac"))
     panel("slot", 30, 32, ("#664831", "#a47755", "#f1e0ba", "#c5a77a", "#e7d1a2"), corner=4)

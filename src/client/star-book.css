@@ -1,0 +1,51 @@
+.sky-page { display:grid; gap:.8rem; padding:.55rem 0 .8rem; line-height:1.6; }
+.sky-page p, .sky-page h3 { margin:0; }
+.sky-page img { display:block; box-shadow:0 0 0 2px #714b32,0 0 0 3px #f9d48b; image-rendering:pixelated; width:100%; height:auto; }
+.sky-feature { display:flex; align-items:center; gap:1.15rem; flex-wrap:wrap; background:#542748; color:#fff3d4; border:2px solid #ad874e; padding:.875rem; }
+.sky-feature img { width:min(100%,15rem); }
+.sky-feature>div { flex:1 1 15rem; }
+.sky-feature strong { color:#ffe393; font-size:1.1rem; }
+.sky-page .sky-feature p { margin:.25rem 0 .7rem; color:#f8f0d5; }
+.sky-shelf { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13.5rem),1fr)); gap:.8rem; }
+.sky-shelf>div { padding:.75rem; display:flex; flex-direction:column; align-items:start; gap:.5rem; background:#89582210; border:1px solid #81573166; }
+.sky-shelf img { margin-bottom:.25rem; }
+.sky-shelf p { flex:1; }
+.sky-actions, .sky-way { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; }
+.sky-actions h3 { flex:1 1 auto; }
+#game[data-stargazing] :is(#objective,#mini-target,#mini-quests), #game:not([data-stargazing]) #mini-stars { display:none; }
+#mini-stars { background:#3920399c; }
+#mini-stars, #mini-stars canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated; }
+#star-route {
+  pointer-events:auto; background:linear-gradient(104deg,#381d42f7,#713951ef); color:#fff6dc; width:100%;
+  border-left:3px solid #ffcf72; box-shadow:inset 0 0 0 1px #ffa44b8c, 0 3px #3920396b;
+  padding:.56rem .65rem .63rem; font-size:.92rem; line-height:1.5; max-height:52dvh; overflow:auto;
+}
+#star-route header { display:flex; align-items:center; font-size:1.08em; font-weight:bold; gap:.35rem; color:#ffe397; }
+#star-route header:before { content:'✦'; }
+#star-route header span { margin-left:.3em; font-variant-numeric:tabular-nums; color:#ffe5bc; font-size:1em; }
+#star-route p { margin:0; }
+#star-route button { cursor:pointer; color:inherit; background:#4d243e; border:1px solid #95523b; padding:.18em .52em; font-size:1em; font-weight:bold; line-height:1.45; }
+#star-route .sky-way { color:#ffe5bc; }
+#star-route .sky-way button { color:#ffe393; border-color:#d7b475; min-width:1.9em; }
+#star-route button:hover, #star-route button:focus-visible { background:#ffe492; color:#392039; border-color:#fff6d7; }
+#star-route button:active { background:#e8bd71; }
+#game[data-stargazing] { --star-edge:clamp(8px,1.6vh,22px); --star-chart:min(19vw,23vh,220px); }
+#game[data-stargazing] :is(.player-hud, .chart-caption, .journal, #navigation-hint) { display:none; }
+#game[data-stargazing] .hud-left {
+  top:var(--star-edge); left:var(--star-edge); width:auto;
+  right:calc(var(--star-chart) + 2 * var(--star-edge)); opacity:1;
+}
+#game[data-stargazing] .hud-right { top:var(--star-edge); right:var(--star-edge); opacity:1; }
+#game[data-stargazing] .chart { width:var(--star-chart); }
+#game[data-stargazing] #star-route {
+  font-size:clamp(14px,min(.95rem,2vw,3.2vh),30px);
+  display:flex; flex-wrap:wrap; align-items:center; gap:.5em 1em; width:fit-content; max-width:100%;
+  max-height:17vh; padding:.55em .8em;
+}
+#star-route .sky-way, #star-route .sky-actions { margin:0; gap:.35em; }
+#star-route .sky-way span { margin-right:.65em; color:#fff6dc; }
+#game[data-stargazing] #star-route .sky-actions { margin-left:auto; }
+@media(max-width:1150px), (max-height:700px) {
+  #star-route .sky-way span { display:none; }
+  #game[data-stargazing] #star-route { gap:.25em .75em; padding:.4em .55em; }
+}

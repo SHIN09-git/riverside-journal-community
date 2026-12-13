@@ -7,6 +7,10 @@ const authorKey = (target,config) => targetKey(target)+'/'+(config?.fingerprint 
 // One author per saved world and branch. A page can reload while its map is being written.
 export class Authors {
   entries = new Map();
+  // One controller is owned by exactly one run. An abort while waiting for a
+  // connection cannot submit a turn after signal.throwIfAborted below.
+  waitingForWriter = new WeakSet();
+  reserve(signal) { this.waitingForWriter.add(signal); }
   constructor(open, getConfig = () => undefined) {
     this.open = open;
     this.getConfig = getConfig;
@@ -50,13 +54,13 @@ export class Authors {
     })();
     return entry.connection;
   }
-  prepare(target, clientId) {
+  prepare(target, clientId,{defer=false}={}) {
     const entry = this.entry(target);
     for (const other of this.forTarget(target)) {
       if (other !== entry && other.clients.delete(clientId)) this.releaseWhenUnused(other);
     }
     entry.clients.add(clientId);
-    void this.connect(entry).catch(() => {});
+    if(!defer) void this.connect(entry).catch(() => {});
     return entry.status;
   }
   status(target,config = this.getConfig()) {
@@ -84,7 +88,9 @@ export class Authors {
   closeAll() {
     for (const entry of this.entries.values()) this.close(entry);
   }
-  async finishInterrupt(target,config = this.getConfig()) {
+  async finishInterrupt(target,config = this.getConfig(),signal) {
+    if(signal?.aborted && this.waitingForWriter.has(signal))
+      return {state:'confirmed_stopped',providerSessionResumable:null,notSubmitted:true};
     const entry = this.entries.get(authorKey(target,config));
     const receipt = () => entry?.writer?.interruption ?? {state:'unknown',providerSessionResumable:null};
     if (!entry?.activeDraft) return receipt();
@@ -99,6 +105,7 @@ export class Authors {
   async draft(target, dir, shape, prompt, signal, progress, options = {}) {
     signal.throwIfAborted();
     if (options.recoveredText !== undefined) return parseAuthorOutput(dir,shape,options.recoveredText,options);
+    this.reserve(signal);
     const entry = this.entry(target,options.authorConfig);
     entry.users++;
     const cancelled = Promise.withResolvers();
@@ -110,9 +117,13 @@ export class Authors {
       signal.throwIfAborted();
       if (entry.activeDraft) throw Error('作者正在写上一段内容。');
       recordLanguageProfile(dir);
+      signal.throwIfAborted();
+      this.waitingForWriter.delete(signal);
       entry.activeDraft = draft = writer.draft(dir,shape,prompt,signal,progress,options);
       return await draft;
     } catch(error) {
+      if (draft && ['unsupported_effort','effort_capability_unknown'].includes(error.code))
+        entry.writer?.close();
       if (error.authorEvent) progress({authorEvent:error.authorEvent});
       throw error;
     } finally {

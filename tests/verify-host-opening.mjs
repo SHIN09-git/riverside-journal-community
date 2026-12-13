@@ -11,13 +11,14 @@ import {promisify} from 'node:util';
 import {chromium} from 'playwright-core';
 import {sampleRuinedPost} from '../content/authoring/sample-ruined-post.mjs';
 import {white} from '../src/contracts/whitebriar.ts';
-import {enterGame,readSavedWorld} from './game-input.mjs';
+import {openingRoutes} from '../src/world/opening-interview.ts';
+import {enterGame,readSavedWorld,revealReply} from './game-input.mjs';
 import {readPlayWorld} from './play-world.mjs';
 import {verifyAuthorPlay} from './verify-author-play.mjs';
+import {trialTrips,trialDrafts} from '../content/authoring/sample-playbooks.mjs';
 
 const json=async file=>JSON.parse(await readFile(file,'utf8'));
 const runNode=promisify(execFile);
-const wish='去桦林旧哨所，救出被困的送信人。';
 const unsafeArrival='土路通往旧哨所。路牌上写着送信人已经脱困，在北岸歇脚。';
 const unclearIntro='听见一声响动。附近只有一块路牌。';
 const reviewIssues=[
@@ -29,7 +30,12 @@ const firstTargetPath='/proposal/content/episode/moments/0/at';
 const failed=new Set(['failed','timed_out','interrupted','asset_gap','capability_gap','budget_exhausted','cancelled','superseded']);
 const promptObjects=prompt=>prompt.split('\n').filter(line=>line.startsWith('{')).map(line=>JSON.parse(line));
 
-export async function verifyHostOpening(root,art) {
+export async function verifyHostOpening(root,art,book) {
+  const wish=book?trialTrips[book]:'去桦林旧哨所，救出被困的送信人。';
+  const routes=Object.entries(openingRoutes).flatMap(([interest,{answers}])=>
+    answers.flatMap(({words},index)=>words===wish?[[interest,String(index)]]:[]));
+  if(book) assert.equal(routes.length,1,'玩法应当能从伊芙的一条回答找到：'+book);
+  const place=book?trialDrafts[book].name:'桦林旧哨所';
   await mkdir(art,{recursive:true});
   await readFile(path.join(root,'先读我.txt'));
   const installedBuild=await json(path.join(root,'build','build.json'));
@@ -124,6 +130,7 @@ export async function verifyHostOpening(root,art) {
         await whenState(state=>state.player.region===region,'前往'+name);
         await wait(180);
       },installed:{
+        openingRoute:book?routes[0]:undefined,
         expect:stage=>{phase=stage;},
         async intent(player) {
           const chapter=player.chapters[0];
@@ -144,6 +151,23 @@ export async function verifyHostOpening(root,art) {
           const {request}=await json(path.join(dir,'request.json'));
           assert.equal(request.journey.intentEventId,chapter.intentEventId);
           assert.equal(request.deliveryScope,'complete_scene');
+          if(book) {
+            assert.ok(author.prompt.includes(book+'='));
+            const content=trialDrafts[book];
+            const raw={proposal:{kind:'episode',causes:[chapter.intentEventId],reads:[],content}};
+            await reply(author,raw);
+            const review=await claim('review');
+            const full=promptObjects(review.prompt).find(v=>v.candidate).candidate;
+            assert.equal(full.episode.moments.find(n=>n.trial)?.trial,book);
+            expected={proposal:{content:full}};
+            report.bytes={compact:Buffer.byteLength(JSON.stringify(content)),expanded:Buffer.byteLength(JSON.stringify(full))};
+            await reply(review,{issues:[]});
+            published=await ready(job=>job.stage==='published','简写稿发布');
+            assert.equal(published.attempts.length,1);
+            assert.deepEqual(await artifact(published.attempts[0].artifact),raw);
+            report.published={id:published.id,contentHash:published.hash};
+            return;
+          }
           expected={proposal:{kind:'episode',causes:[chapter.intentEventId],reads:[],content:sampleRuinedPost(request)}};
           const normalized=structuredClone(expected);
           normalized.proposal.content.arrival=unsafeArrival;
@@ -213,7 +237,7 @@ export async function verifyHostOpening(root,art) {
           assert.ok(pack.descriptor.manifest.candidate.causeEventIds.includes(report.request.intentEventId));
           const hud=page.locator('#opening-generation').filter({hasText:'第一站已备好'});
           await hud.waitFor({state:'visible'});
-          assert.match(await hud.getAttribute('title'),/先打开断旗关.*桦林旧哨所/u);
+          assert.match(await hud.getAttribute('title'),new RegExp('先打开断旗关.*'+place,'u'));
           assert.ok(!active.whitebriar.victory);
           report.hud.locked=await hud.getAttribute('title');
           await ready(job=>job.times.ready,'客户端资源就绪回执');
@@ -225,7 +249,7 @@ export async function verifyHostOpening(root,art) {
           report.gateVictoryEventId=player.whitebriar.victory;
           const hud=page.locator('#opening-generation').filter({hasText:'第一站可以出发'});
           await hud.waitFor({state:'visible'});
-          assert.match(await hud.getAttribute('title'),/从关门出发.*桦林旧哨所/u);
+          assert.match(await hud.getAttribute('title'),new RegExp('从关门出发.*'+place,'u'));
           report.hud.atGate=await hud.getAttribute('title');
         },
         delivery:()=>packageRef,
@@ -244,7 +268,95 @@ export async function verifyHostOpening(root,art) {
           assert.equal(job.hash,ref.contentHash);
           report.arrival={eventId:job.entryEventId,regionId:ref.regionId,player:after.player.region};
         },
-        play:()=>{}
+        async play(ref) {
+          if(!book) return;
+          const {walker}=await import('./verify-water-day.mjs');
+          const {runTrial}=await import('./verify-scene-kits.mjs');
+          const reader=readPlayWorld(origin),region=(await reader.load(ref.contentHash)).region;
+          const {object,walk,dismiss}=walker(page,saved,whenState,reader.world);
+          const readOffer=async(site,step)=>{
+            const next=page.locator('[data-act="reading-next"]');
+            while(await next.isVisible())await next.click();
+            const line=page.locator('[data-offer] .invitation-line');
+            await line.waitFor({state:'visible'});
+            assert.equal(await line.count(),1);
+            await line.scrollIntoViewIfNeeded();
+            assert.ok((await line.innerText()).includes(site.earlyLead.words));
+            const trigger=await line.locator('..').getAttribute('data-offer');
+            const seen=await whenState(s=>s.invitations?.some(i=>i.triggerEventId===trigger && i.state==='seen'),'看到现场邀约');
+            assert.equal(seen.chapters.at(-1).result,undefined);
+            assert.ok(!['queued','binding'].includes(seen.upcomingPlan?.status),'看过路条不会替玩家下单');
+            step.trigger=trigger;
+            await page.screenshot({path:path.join(art,step.label+'-invitation.png')});
+          };
+          report.play={label:book};
+          await runTrial({page,art,object,walk,dismiss,whenState,readOffer},region,region.id.slice(0,-6),report.play);
+          const prior=await saved();
+          await page.reload();
+          await enterGame(page);
+          const loaded=await whenState(s=>s.player.region===ref.regionId,'读回关卡进度');
+          assert.deepEqual(loaded.decisions[ref.regionId],prior.decisions[ref.regionId]);
+          report.restored=true;
+          const act=cmd=>page.locator('[data-act="'+cmd+'"]');
+          const click=async cmd=>(await revealReply(page,act(cmd))).click();
+          report.chain=[report.play];
+          for(const next of ['echo','beacon']) {
+            phase='向上一站的当事人问路 '+next;
+            const current=(await saved()).chapters.at(-1);
+            assert.equal(current.result?.state,'completed');
+            const trigger=report.chain.at(-1).trigger;
+            const note=(await saved()).invitations.find(i=>i.triggerEventId===trigger);
+            assert.equal(note.state,'seen');
+            assert.equal(note.parentIntentEventId,current.intentEventId);
+            const offer=(await reader.load(note.contentHash)).region.earlyLead;
+            assert.equal(offer.words,trialTrips[next]);
+            assert.equal(offer.anchorId,note.anchorId);
+            assert.ok(!current.result.nextGoals?.some(g=>g.words===offer.words),'结章建议与已见路条去重');
+            await object(offer.anchorId);
+            await click('upcoming-open');
+            const control='offer-now:'+trigger;
+            await act(control).waitFor({state:'visible'});
+            assert.equal(await act(control).count(),1);
+            assert.equal(await page.locator('[data-act^="offer-follow:"]').count(),0);
+            await page.screenshot({path:path.join(art,next+'-after-chapter.png')});
+            await click(control);
+            await dismiss();
+            const s=await whenState(s=>s.chapters.at(-1)?.goal===offer.words,'接下下一章');
+            const id=s.chapters.at(-1).intentEventId;
+            assert.equal(s.invitations.find(i=>i.triggerEventId===trigger).answerEventId,id);
+            assert.equal(s.chapters.at(-1).rootEventId,id,'结章后由此刻的答复开章');
+            assert.equal(s.shortTrip,undefined);
+            const job=await until(async()=>{
+              const records=await (await fetch(origin+'/api/journey/director?'+target)).json();
+              return records.recent.find(j=>j.triggerEventId===id);
+            },'收到后继意愿');
+            dir=path.join(runtime,'journeys',job.id);
+            const task=await claim('author');
+            assert.ok(task.prompt.includes(next+'='));
+            const raw={proposal:{kind:'episode',causes:[id],reads:[],content:trialDrafts[next]}};
+            await reply(task,raw);
+            const review=await claim('review');
+            assert.ok(review.prompt.includes(trialDrafts[next].discovery));
+            await reply(review,{issues:[]});
+            const done=await ready(j=>j.stage==='published','后继地图发布');
+            const connected=await whenState(s=>s.activePackages.some(p=>p.contentHash===done.hash),'后继地图接入');
+            const dest=connected.activePackages.find(p=>p.contentHash===done.hash);
+            assert.equal(dest.anchorId,offer.anchorId);
+            await object(offer.anchorId);
+            if(!await act('passage:'+dest.regionId).count()) {
+              const topic=page.locator('[data-act^="topic:entrance|'+dest.contentHash+'|"]').first();
+              if(await topic.count()) await (await revealReply(page,topic)).click();
+            }
+            await click('passage:'+dest.regionId);
+            await whenState(s=>s.player.region===dest.regionId,'抵达下一站');
+            await dismiss();
+            const site=(await reader.load(dest.contentHash)).region;
+            const entry={label:next,source:offer.anchorId,regionId:site.id,hash:done.hash};
+            report.chain.push(entry);
+            await runTrial({page,art,object,walk,dismiss,whenState,readOffer:next==='echo'?readOffer:undefined},site,site.id.slice(0,-6),entry);
+          }
+          assert.equal((await saved()).chapters.at(-1).result?.state,'completed');
+        }
       }});
     assert.deepEqual(report.browserErrors,[]);
     report.status='passed';

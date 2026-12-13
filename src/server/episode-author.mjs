@@ -1,18 +1,18 @@
 import {whitePlaceNames} from '../world/white-place-names.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { assertChoiceActionBindings, checkEpisode, compileAuthoredChoices, compileFixtureActions, EpisodeCheckError, sceneEpisodeDraft, paintLand } from '../contracts/episode.ts';
+import { assertChoiceActionBindings, checkEpisode, compileAuthoredChoices, compileFixtureActions, EpisodeCheckError, sceneEpisodeDraft, paintLand, maxEpisodeMoments } from '../contracts/episode.ts';
 import { choiceActionContract } from '../contracts/site-fixtures.ts';
 import {workPlace} from '../contracts/field-work.ts';
 import {appearanceFor,localAppearanceId,personRole,resolvePersona} from '../contracts/people.ts';
 import {firstStops,white} from '../contracts/whitebriar.ts';
 import {openingRoutes} from '../world/opening-interview.ts';
-import {settlementProblem} from '../contracts/play-contract.ts';
+import {settlementProblem,settlementTargets} from '../contracts/play-contract.ts';
 
 import { describeEpisode } from './gameplay.mjs';
-import { authorKitChoices, compileKitSite, composeSite } from './site-scenery.mjs';
+import { authorKitChoices, compileKitSite, composeSite, matchKit } from './site-scenery.mjs';
 import { checkExperiencePlan } from './experience-plan.mjs';
-import { experienceTarget } from '../contracts/scene-authoring.ts';
+import {playbookPrompt} from './playbooks.mjs';
 import { bindPresentation, characterBundles, encounterAssets, presentationChoices, propAssetId } from '../contracts/assets.ts';
 export { describeEpisode };
 
@@ -60,11 +60,15 @@ export function episodePrompt(request, feedback) {
   const recent=(request.recentPlay ?? []).filter(p=>p.lastAction?.state==='resolved' || p.lastAction?.state==='engaged').slice(-2);
   const mostlyReading=recent.length===2 && recent.every(p=>{
     const actions=p.novelty?.experience?.actions;
-    return actions?.length && actions.every(action=>['choice','enter'].includes(action));
+    const history=p.participation;
+    return history?.reply>0 && !history.unknown && !history.handsOn && !history.skipped &&
+      actions?.length && actions.every(action=>['choice','enter'].includes(action));
   });
   return [
+    playbookPrompt(request),
+    capabilities.includes('choice-actions/v1') && '完整故事也能借用一种现场玩法，沿用你自己的人物、目的、分支与后果。要让玩家亲手做时，把 trial 写在本地 sign 的 choice 节点上，at=local/物件短名、tile=null，物件不带 fixture，只放一个 action.kind=decision、pay=null 的操作。完成后才触发 outcome。可选 millrace 接通九节水槽、quarry 开矿车收三颗灯石返回、tracks 辨认四对足迹找幼鹿、patrol 躲过两只铜鸮的巡灯取钥匙穿过右门、boatman 摆渡三名互相追咬的乘客、echo 五弦仿奏、balance 配秤、beacon 点九灯、clockwork 调四条传动带修木鸟。只在符合意愿时使用，别把小游戏套到人物身上。',
     request.upcoming && '玩家正在办理前一章，只是提前托人准备下一站。本稿写其预约的目标。救援、人物去留、持有物品和上一章结局只能沿用快照里已经发生的事实；仍有悬念时使用独立的现场动机，等有新事实再接入。',
-    scope==='complete_scene' && '两个选择如果都在同一位置留下文字记录，游戏只支持同一种动作。要体现不同决定，请安排不同的现场行动、后继节点或持久的人物反应；若玩家只需确认一种记录，可用一个选项。',
+    scope==='complete_scene' && '同场 decision 分岔要让玩家随后做不同的事，例如分别找两位不同的人搭档，或把两种回访证言 witness.at 留给不同的人。同一人换台词、同处改 evidence.key 都算同一路。收尾若是同一位见证人，给一项接上异地可动手的返场，将这一项的 chapterEnds 绑在返场后。写 outcome 时，玩家还没走到下一处。',
     '你为《无名旅人拒绝终章》正在游玩的存档写一件此刻会发生的事。按玩家真正做过的事和可查的因果续写，用 basisIndex 选取真实线索。玩家的倾向只表明想怎么做。已有地方的事可在当地兑现，明确要去的新地点要能抵达。',
     request.journey?.kind==='opening' &&
       '玩家走到首站时，断旗关一定已经打通。开局快照用来选题。写出发和抵达时的情形，以实际可入场的时刻为准。届时守卫洛安在断旗关（'+white.pass+'）。如果后续要问他，可以用人物目标 '+white.rowan+'；仅在剧情确实要求人物在特定地点时声明 entity-at 依赖。快照中的开局位置不能当作抵达时的位置。',
@@ -93,7 +97,7 @@ export function episodePrompt(request, feedback) {
     '按玩家眼下要解决的问题划分一章。同一批货的收据、货签和处理决定可以在现场接着做。寻人要能救到人，借车、捆绳和交货能一起完成。观演使用实际舞台和乐曲；听完可以离开，愿意帮忙或合奏才接着做。',
     '对白、选项、旅程提示、文书和世界证据使用人物称呼、地名、曲名及玩家能做的动作。素材、对象和动作的技术编号只填结构化字段。人物说自己看到了哪里，或下一步能去哪儿。“想听就来，前排还有位子。”足以招呼听众。实际有收费或约定时，说明金额或约定内容。',
     (request.journey?.kind==='opening' || !request.journey && request.story?.origin===white.village) &&
-      '伊芙约的首站从断旗关进出。在站内放能亲手作的决定。去公会的人可以接一件具体悬赏、做完并领到说好的结果。',
+      '首站的断旗关通道由游戏提供。填 anchor=seed/white/gate、site.open=true、route=null，从站内可亲手查验的线索或决定开始，无需另加过关节点。去公会的人可以接一件具体悬赏、做完并领到说好的结果。',
     request.journey?.kind==='chapter' &&
       '新章填 episode.anchor=journey.anchorId、episode.route=null。原地发生的事用 site=null，把首个 choice 放在该起点。'+
       '新地图由起点旁的通道进入，走南口回到原起点旁。如果通道一开始就能走，填 site.open=true。若需先做一件事，填 site.open=false。'+
@@ -103,12 +107,12 @@ export function episodePrompt(request, feedback) {
     request.writingScope?.compact && (scope?'本轮可用写作余量较短。优先复用场景组合和现有机制，先满足这次交付的范围。':
       '本轮游玩余量较短。多用已有场景和熟人，先完成一件有独立结果的事。已接下的承诺优先，玩家明确要去新地点就交付可进入的小场景。'),
     scope==='complete_scene' &&
-      '本次交付 complete_scene。围绕一个玩家能兑现的目标写完整活动。experiencePlan 逐条写所有成功路线。每条路线分 5 到 7 段，每段列实际的 nodeId、choiceIndex、动作、新信息、可见变化和估计秒数。普通首玩每条路线的设计预算为 '+experienceTarget.min+' 到 '+experienceTarget.max+' 秒。互斥分支独立计算。生成等待、空走路、重复对话、挂机和强制计时不计入。估计属于设计预算，留给实玩验证。保留自愿离开的选项。成功结尾写进 chapterEnds，payoff 绑定实际生效的动作或世界变化。',
+      '本次交付 complete_scene。围绕玩家的目的写一场能亲手完成的活动。experiencePlan.routes 填 null，游戏从实际选项计算每一条路线，无需复述剧情或估时。成功结尾写进 chapterEnds。每条成功路线都要有实际操作或可回访的世界变化。保留自愿离开的选项。',
     scope==='complete_scene' &&
       '自愿谢绝或离开的选项用 next=null，只在 experiencePlan.optionalExits 填 declined 或 abandoned。确实以失败结束本章时，才在 optionalExits 与 episode.playContract.chapterEnds 为同一个选项登记 failed。',
     scope==='entry_fragment' &&
       '本次明确交付 entry_fragment。写出可亲自开始的现场步骤，在 experiencePlan 标明 firstAction 和 remainingWork。活动保持部分完成，chapterEnds 不登记成功。',
-    scope && '下一站用 earlyLead 写一个自然且无剧透的建议。after 绑定前两项中会让当前活动继续的现场选项，anchorId 填已在场的出发点，label 写给玩家看的短题，words 写玩家确认后的目的。继续当前活动无需选下一站。后继方向保持独立，不假设这里的结果。',
+    scope && '下一站用 earlyLead 写一个自然且无剧透的建议。after 绑定前两项玩家操作中会让当前活动继续的现场选项（enter 自动抵达不计），anchorId 填已在场的出发点，label 写给玩家看的短题，words 写玩家确认后的目的。继续当前活动无需选下一站。后继方向保持独立，不假设这里的结果。',
     '用熟人的原身份。新角色从 people 选固定站位的外观。featuredPeople 只给同一位已有主角使用。新地图出生在 (floor(width/2), height-3)，回程在同列的南边界。',
     scope ? '同一次写作选 sceneKitPlan 并写人物、线索、动作和结果。选组合时 site 只写 open、passage、people、encounters。给每位人物、告示、物件或遭遇填槽位 slot 和自己的短 id，后续事件通过 local/短id 引用。fixture 槽填写对应物件 kind，land 只能用所选构图登记的矩形。宿主负责地形、装饰坐标、图集版本和声景。'+
       '需要移动某个可调整的站位时填 overrides=[{slot,position:"alternate"}]。简例：sceneKitPlan={kitId:"kit/roadside-station/v1",variant:"oak-crossroads",overrides:[]}，site.people 可用 {slot:"reception",id:"keeper",name:"守驿人唐茵",role:"resident",text:"想歇脚，就沿土路走到石屋。",persona:null,fixture:null}。'+
@@ -117,6 +121,8 @@ export function episodePrompt(request, feedback) {
     '门闩打开后可通行。music-stage 控制舞台状态和全场同一首乐曲。market-reel 在正文中称《集市回旋曲》。不同听曲位置可以通向不同人物回应、景物或走法。当前乐手用静态站位，曲子随舞台开演与收场播放或停止；请按实际效果写，避免承诺弓鼓手势、坐下动作、曲子自然播完或座位间的音色与音量差异。',
     capabilities.includes(choiceActionContract) &&
       'episode.choiceContract 填 "choice-actions/v1"。每个现场 choice 选项必填 action.kind。decision 对应真实的取舍或处理，observe 查实际线索，express 表达偏好并得到人物回应，continue 继续交谈。观察、表达和继续可以不改物资或地图，也不能用来结算救人、奖励、交付或承诺。自动触发的选项不填 action。',
+    scope && capabilities.includes(choiceActionContract) &&
+      '普通选项优先简写为 {label,outcome,next}，现场选择加 action，traverse 加 via。需要收支、开路、人物反应记录、来访或地形变化时改用完整选项，保留全部效果字段。操作设施仍用 fixture 格式。',
     capabilities.includes(choiceActionContract) &&
       '共享操作填 action.kind="fixture"，operation 为 open-latch、load-grain、take-grain、deliver-grain、start-performance 或 rest-stage，目标是节点 at。只有装粮填 from，选紧挨空车的粮架 local/id，其余填 null。取粮进背包，交粮须当面，witness.at 与 at 相同。填 null 或下一步短语作为 followup。若为操作的附带服务付金币或草药，用 action.cost，否则填 null。宿主生成按钮、结果和物资变化。flavor 填人物反应或 null；fixture.changes 填 []。板车留在原地。',
     !capabilities.includes(choiceActionContract) && capabilities.includes('site-fixtures/v2') &&
@@ -133,7 +139,7 @@ export function episodePrompt(request, feedback) {
     mostlyReading && '玩家在「'+recent.map(p=>p.name).join('」「')+'」连续用交谈、翻看或入场推进。若还有事要做，让玩家利用身边的人、东西或路亲自走、操作或带回实际结果。玩家只想听故事或人物确实要告别时，可以保留这段谈话。',
     '推理先写出事情经过，给玩家可独立查阅的原始材料和第一手证词。让当事人说出自己认人、认物或认路的理由，以及亲眼所见到哪里为止。让玩家提出合理假说，并以不同的 next 指向不同地点、证物或核对顺序；单靠换一句按钮文字没有产生不同查验。',
     '在原始文书、开场旁白和任务提示中保留线索，让玩家自己拼出答案。误判路线先找到能质疑原判断的新证据，再进入新的 decision 让玩家明确改判或暂缓。最终总结只在玩家作出最后判断后出现，写清证据能支持的结论、来源和还待查明的事。用文书和证词留出回看入口。',
-    '事件的 next 只能向前推进，允许几条路线汇入同一步。沿任何选项走下去都不能回到已结算的事件或指回自身。用文书或现场证词保留可回看的线索。确已结束的分支填 next=null。',
+    'moments 通常用 5 到 8 个事件，含所有分支最多 '+maxEpisodeMoments+' 个。合并过场，把篇幅留给现场操作和行动后果。next 只能向前推进，允许分支汇合，不能回到已结算的事件或指回自身。分支结束填 next=null。',
     '给审读说明真正引出这件事的行为、玩家如何解决新问题、回访能核对的结果，以及这次与最近经历的实际区别。休息、谢绝和收尾也能提供重要信息。说明留在 editorial。',
     a.world.roads && 'firstPassage 记录玩家实际经过的步道，只在有原事件时才能追溯开路者。路线决定结果时用 traverse。两条路通往不同地区时，抵达本身可以是结果。通往同一地点时要有不同的取舍或结果。',
     request.journey?.kind!=='chapter' && a.world.ports?.length && '需要新通路时从 world.ports 选不同地区的空路口。可以穿过新地图连到两头。留在旧地图时，让玩家在现场决定是否开近道。',
@@ -142,7 +148,7 @@ export function episodePrompt(request, feedback) {
     a.world.work?.length && '分水、搭桥、做食物、兑货、对照证据或操作旧机关的结果跟随实际 work。既有操作的费用只结算一次。两份证据可以在不同地点找齐。',
     a.world.workAfterOpening?.length && '停办的操作要先让玩家当面恢复服务，再等他亲手操作。选择继续停办时也应有可走的后续或自然收尾。货单只用实际剩余批次。',
     '步行到旧地标可直接触发 reach。若任务要求踏上刚铺好的桥或路，用 changed-land 等待玩家踩上本分支实际改变的地面。抵达、采集和过路只记录实际行为和现场发生的事。',
-    'world.abilities 的 learned 记录跨区保留的招式，available 是当前能用的招式。侧步可避开锁定位置的攻击，格挡要面向来袭方向。留出基础移动、普通攻击和可绕行的路。pursue 靠近碰撞，mark 原地预告一格再出手，guard 先预警直线、首次受伤后改用锁定落点的震击，收招时可反击。',
+    'world.abilities 的 learned 记录跨区保留的招式，available 是当前能用的招式。侧步可避开锁定位置的攻击，格挡要面向来袭方向。留出基础移动、普通攻击和可绕行的路。pursue 苔团靠近碰撞，mark 原地预告一格泥印，guard 甲卫预警直线、首次受伤后改用落点震击，收招时可反击。charge 卷角兽沿箭头直线冲锋，侧让后可趁其眩晕反击。moth 晶翅蛾先攻击旅人周围一圈，随后攻击原中心一格，先站定再移动。fox 灯尾狐前两声记住旅人落脚处，第三声两处同时起火，等第二声再走出爪印。单只动物只写 evade、不写 victory 时，躲开后能与它亲近。遭遇请用贴合外形的名字。',
     '后续目标若用得上已经学会的招式、亲手打开的近路或有凭据的熟人帮助，让它实际改变走法、取物或交付方法，同时保留普通走法。用现场行动引出允许迁移的熟人或新访客。抵达提示先告诉玩家去哪里、看什么。',
     feedback ? '上稿的问题：' + feedback : ''
   ].filter(Boolean).join('\n\n');
@@ -255,7 +261,8 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
     throw Error('手写新图时须用 customScene 说明为何需要自定义布置。');
   if(d.customScene && draftSite.props.filter(p=>p.kind==='wall-fragment').length>20)
     throw Error('自定义图有过多装饰墙段。请用场景组合或为玩法保留必要的墙。');
-  const layout=d.sceneKitPlan ? compileKitSite(draftSite,d.episode.moments,d.sceneKitPlan) : composeSite(draftSite,d.episode.moments);
+  if(d.sceneKitPlan) d.sceneKitPlan=matchKit(d);
+  const layout=d.sceneKitPlan ? compileKitSite(draftSite,d.episode.moments,d.sceneKitPlan,d) : composeSite(draftSite,d.episode.moments);
   const openingPassage=!mechanism && openingKitPassage({...d,authorBasis:_basis},request);
   const authored={...d.episode,site:d.sceneKitPlan ? layout : draftSite};
   const compiled=compileAuthoredChoices(openingPassage ? normalizeOpeningKitPassage(authored,openingPassage) : authored);
@@ -324,6 +331,7 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
   for(const promise of e.playContract?.promises ?? []) {
     const local=id=>id.replace(/^local\//,'');
     promise.targetRefs=promise.targetRefs.map(local);
+    promise.targetRefs=settlementTargets(e,promise);
     promise.revisitRefs=promise.revisitRefs.map(local);
     for(const {expectedEffect} of promise.payoffRefs) if('at' in expectedEffect) expectedEffect.at=local(expectedEffect.at);
     if(promise.defer && 'at' in promise.defer.finalEffect) promise.defer.finalEffect.at=local(promise.defer.finalEffect.at);

@@ -1,0 +1,41 @@
+#dialog[data-view="bag"]:has(.travel-pin) {width:min(46rem,calc(100vw - 24px))}
+#worn-pin {
+  position:relative;flex:none;background:transparent;padding:0;border:0;
+  pointer-events:auto;width:1.45rem;height:1.55rem;cursor:pointer
+}
+#worn-pin .pin-art {width:1.32rem;height:auto;image-rendering:pixelated}
+#worn-pin[data-empty=yes]::after {
+  content:'';position:absolute;top:0;right:0;width:.35rem;height:.35rem;background:#fff497;
+  border:2px solid #723e27;outline:1px solid #ffd375
+}
+#worn-pin:is(:hover,:focus-visible) {outline:2px solid #f8ca69}
+#dialog .travel-bag {display:grid;gap:.86rem}
+.travel-bag header {display:flex;gap:.7rem;align-items:center;color:#fff1ce;background:#70273a;padding:.62rem .85rem;box-shadow:inset 0 0 0 2px #943943}
+.travel-bag header>img {width:3.25rem;height:3.25rem;object-fit:contain;background:#58233a;border:2px solid #c49555;image-rendering:pixelated}
+.travel-bag header strong {font:700 1.35rem var(--serif)}
+.travel-bag small {display:block;font-size:.82rem;line-height:1.52}
+.travel-bag header small {color:#f0d5ac;margin-top:.15rem}
+#dialog .travel-bag .bag-totals {
+  display:grid;flex:none;gap:.15rem;font-size:.88rem;margin:0 0 0 auto;
+  color:#ffeec0;padding:0;background:none;box-shadow:none;border:0;
+}
+.bag-fold {display:grid;gap:1.05rem}
+.bag-fold:has(.travel-pin){grid-template-columns:minmax(0,1fr) minmax(0,1.06fr)}
+.travel-bag h3 {display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:0 .3rem .42rem;color:#6e2938;font:700 1.2rem var(--serif);border-bottom:2px solid #987443}
+.travel-bag h3 small {font:400 .82rem var(--body-font)}
+.travel-item {display:flex;align-items:center;gap:.56rem;padding:.54rem .3rem;border-bottom:1px dashed #b4936b;min-height:4.05rem}
+.travel-item>div:first-child {flex:none;width:2.4rem;min-height:2.6rem;display:grid;place-items:center}
+.travel-item>div:first-child img {width:2.4rem;height:auto;image-rendering:pixelated;object-fit:contain}
+.travel-item strong {font-size:.94rem}
+.travel-item small {color:#4f4a3a;margin-top:.08rem}
+.travel-item .tip {color:#79441e}
+.travel-item button {margin-left:auto;flex:none}
+.travel-pin.unclaimed img {filter:grayscale(.8) sepia(.28);opacity:.7}
+.travel-pin.equipped {background:#f2cb94}
+.travel-bag .bag-route {color:#68471f;margin:.72rem .2rem .25rem}
+.travel-bag footer {background:#ead7b1;color:#513721;padding:.55rem .8rem;font-size:.85rem}
+.travel-bag footer strong {color:#70273a;margin-right:.4rem}
+@media (max-height:690px){
+  .travel-item {padding:.34rem .3rem;min-height:3.6rem}
+  #dialog .travel-bag {gap:.6rem}
+}

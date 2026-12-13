@@ -38,7 +38,7 @@ export async function replaceSnapshot(staged, destination) {
   for (let waitMs = 16; ; waitMs *= 2) {
     try { return await rename(staged, destination); }
     catch (error) {
-      if (process.platform !== 'win32' || !['EPERM', 'EBUSY'].includes(error.code) || waitMs > 256) throw error;
+      if (process.platform !== 'win32' || !['EPERM', 'EACCES', 'EBUSY'].includes(error.code) || waitMs > 256) throw error;
       await delay(waitMs);
     }
   }

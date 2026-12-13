@@ -63,9 +63,14 @@ const install=`
   probe.block=()=>{void probe.scene.world.exclusive(()=>new Promise(resolve=>{probe.release=resolve;}));};
   await import('/src/client/main.ts');`;
 
-async function play(browser,origin,enabled,muted=false) {
+async function play(browser,origin,enabled,muted=false,timed=false) {
   const context=await browser.newContext({viewport:{width:960,height:640},reducedMotion:muted?'reduce':'no-preference'});
   const page=await context.newPage(),errors=[];
+  // The 100 ms input window is narrower than a CDP round trip under load.
+  // Pause only the timing cases. The independent audiovisual probes use wall time.
+  const controlled=timed && !process.argv.includes('--realtime');
+  const start=Date.now();
+  if(controlled) await page.clock.install({time:new Date(start)});
   page.on('pageerror',error=>errors.push(String(error)));
   await page.addInitScript(installSoundProbe,true);
   await page.addInitScript(enabled=>{window.combatBuffer=enabled;},enabled);
@@ -113,15 +118,28 @@ async function play(browser,origin,enabled,muted=false) {
   await page.bringToFront();
   await page.locator('#warden-player-vitals').click();
   await page.waitForTimeout(350);
+  if(controlled) await page.clock.pauseAt(new Date(start+90000));
   const prepare=data=>page.evaluate(data=>window.combatProbe.prepare(data),data);
   const trace=()=>page.evaluate(()=>window.combatProbe.trace);
-  const lock=(kind,offset=0)=>page.evaluate(({kind,offset})=>{
-    const scene=window.combatProbe.scene;
-    const due=kind==='step'?scene.walkingUntil:scene.swingAt+340;
-    return new Promise(resolve=>setTimeout(()=>resolve(due),Math.max(0,due+offset-performance.now())));
-  },{kind,offset});
+  const advance=ms=>controlled?page.clock.runFor(ms):page.waitForTimeout(ms);
+  const lock=async(kind,offset=0)=>{
+    const {due,ms}=await page.evaluate(async({kind,offset,controlled})=>{
+      const scene=window.combatProbe.scene;
+      const due=kind==='step'?scene.walkingUntil:scene.swingAt+340;
+      const ms=Math.max(0,Math.ceil(due+offset-performance.now()));
+      if(!controlled) await new Promise(resolve=>setTimeout(resolve,ms));
+      return {due,ms};
+    },{kind,offset,controlled});
+    if(controlled) {
+      // Web Audio keeps a real clock. Give the preceding attack its audible
+      // duration, or the mixer will correctly suppress the next sample.
+      if(kind==='attack' && offset<0) await page.waitForTimeout(ms);
+      await advance(ms);
+    }
+    return due;
+  };
   const buffered=()=>page.evaluate(()=>window.combatProbe.scene.buffered?.kind ?? null);
-  return {page,context,prepare,trace,lock,buffered,async close(){await context.close();assert.deepEqual(errors,[]);}};
+  return {page,context,prepare,trace,lock,buffered,advance,async close(){await context.close();assert.deepEqual(errors,[]);}};
 }
 
 const moves=trace=>trace.filter(row=>row.moving);
@@ -138,7 +156,7 @@ const struck=page=>page.waitForFunction(()=>window.combatProbe.trace.some(row=>
   row.cues?.some(cue=>cue.attackKind==='player_slash')));
 
 async function compare(browser,origin,enabled) {
-  const run=await play(browser,origin,enabled);
+  const run=await play(browser,origin,enabled,false,true);
   const {page,context,prepare,trace,lock}=run;
   try {
     const cdp=await context.newCDPSession(page);
@@ -169,7 +187,7 @@ async function compare(browser,origin,enabled) {
     const attacking=await trace(),k=attacking.filter(r=>r.kind==='input' && r.code==='KeyK').at(-1);
     assert.ok(k.ms<swingDue && k.ms>swingDue-100,JSON.stringify(attacking));
     assert.deepEqual(strikes(attacking).map(r=>r.bossHp),enabled?[12,10]:[12],JSON.stringify(attacking));
-    if(enabled) assert.ok(strikes(attacking).at(-1).sounds.some(sound=>sound.cue==='slash' && sound.started===1));
+    if(enabled) assert.ok(strikes(attacking).at(-1).sounds.some(sound=>sound.cue==='slash' && sound.started===1),JSON.stringify(attacking));
     const capture=Buffer.from(await page.evaluate(()=>window.riversideSoundProbe.save()),'base64');
     await writeFile(path.join(output,enabled?'短按-开启.webm':'短按-关闭.webm'),capture);
     return {enabled,moveDue,swingDue,movement,attacking};
@@ -177,8 +195,8 @@ async function compare(browser,origin,enabled) {
 }
 
 async function boundaries(browser,origin) {
-  const run=await play(browser,origin,true);
-  const {page,prepare,trace,lock,buffered,context}=run;
+  const run=await play(browser,origin,true,false,true);
+  const {page,prepare,trace,lock,buffered,context,advance}=run;
   try {
     const evidence={};
     await prepare({x:14,y:12});
@@ -186,14 +204,14 @@ async function boundaries(browser,origin) {
     await move(page);await lock('step',-55);
     await page.keyboard.press('ArrowUp');
     assert.equal(await buffered(),'step');
-    await page.waitForTimeout(170);
+    await advance(170);
     assert.equal(await buffered(),null);
     await page.evaluate(()=>window.combatProbe.release());
-    await page.waitForTimeout(120);
+    await advance(120);
     const expired=evidence.expired=await trace();
     assert.equal(moves(expired).length,1);
     await page.keyboard.press('ArrowUp');
-    await page.waitForTimeout(150);
+    await advance(150);
     assert.equal(moves(await trace()).length,2);
 
     await prepare({x:14,y:12});
@@ -209,7 +227,7 @@ async function boundaries(browser,origin) {
     await page.keyboard.press('Escape');await page.locator('dialog[open]').waitFor();
     assert.equal(await buffered(),null);
     await page.keyboard.press('Escape');await page.locator('dialog[open]').waitFor({state:'hidden'});
-    await page.waitForTimeout(180);
+    await advance(180);
     assert.equal(moves(evidence.pause=await trace()).length,1);
 
     const background=await context.newPage();await page.bringToFront();
@@ -219,7 +237,7 @@ async function boundaries(browser,origin) {
     assert.equal(await buffered(),'step');
     await background.bringToFront();await page.waitForFunction(()=>!document.hasFocus());
     assert.equal(await buffered(),null);
-    await background.close();await cdp.detach();await page.bringToFront();await page.waitForTimeout(180);
+    await background.close();await cdp.detach();await page.bringToFront();await advance(180);
     assert.equal(moves(evidence.blur=await trace()).length,1);
 
     await prepare({x:10,y:10});
@@ -228,7 +246,7 @@ async function boundaries(browser,origin) {
     await page.keyboard.press('e');await page.locator('dialog[open]').waitFor();
     assert.equal(await buffered(),null);
     await page.keyboard.press('Enter');await page.keyboard.press('Escape');
-    await page.waitForTimeout(180);
+    await advance(180);
     await page.locator('dialog[open]').waitFor({state:'hidden'});
     assert.equal(moves(evidence.dialogue=await trace()).length,1);
     assert.equal(strikes(evidence.dialogue).length,0);
@@ -243,7 +261,7 @@ async function boundaries(browser,origin) {
     assert.equal(await page.locator('#combat-probe-text').inputValue(),'k');
     assert.equal(await buffered(),null);
     await page.evaluate(()=>{document.getElementById('combat-probe-text').remove();document.getElementById('field').focus();});
-    await page.waitForTimeout(180);
+    await advance(180);
     assert.equal(moves(evidence.typing=await trace()).length,1);
     assert.equal(strikes(evidence.typing).length,0);
 
@@ -253,7 +271,7 @@ async function boundaries(browser,origin) {
     await page.evaluate(()=>window.combatProbe.step('left'));
     await page.waitForFunction(()=>window.combatProbe.scene.world.state.player.region==='whitebriar');
     assert.equal(await buffered(),null);
-    await page.waitForTimeout(170);
+    await advance(170);
     assert.equal(moves(evidence.crossing=await trace()).length,1);
     assert.deepEqual(await position(page),[white.village,27,12,6]);
 
@@ -262,7 +280,7 @@ async function boundaries(browser,origin) {
     assert.equal(await buffered(),'step');
     await turn(page);
     assert.equal(await buffered(),null);
-    await page.waitForTimeout(170);
+    await advance(170);
     assert.deepEqual(await position(page),[white.pass,13,12,6]);
     evidence.defeat=await trace();
 
@@ -271,7 +289,7 @@ async function boundaries(browser,origin) {
     await provisional(page);await turn(page);await lock('attack',190);
     const closed=evidence.closedWindow=await trace();
     assert.deepEqual(strikes(closed).map(r=>r.bossHp),[12]);
-    await swing(page);await page.waitForTimeout(80);
+    await swing(page);await advance(80);
     assert.deepEqual(strikes(await trace()).map(r=>r.bossHp),[12,10]);
 
     await prepare();await swing(page);await struck(page);await provisional(page);await turn(page);await lock('attack',-65);
@@ -287,11 +305,61 @@ async function boundaries(browser,origin) {
     await lock('attack',420);
     assert.deepEqual(strikes(evidence.mouse=await trace()).map(row=>row.bossHp),[12,10]);
 
+    await prepare();await swing(page);await struck(page);await provisional(page);await turn(page);
+    const readyAt=await lock('attack',-185);
+    await swing(page);await swing(page);
+    const followInputs=(await trace()).filter(row=>row.code==='KeyK' && row.kind==='input');
+    assert.ok(followInputs[1].ms<readyAt-100,'在挥击恢复前 100 毫秒以上二次按下');
+    await lock('attack',455);
+    const follow=evidence.quickFollow=await trace();
+    assert.deepEqual(strikes(follow).map(row=>row.bossHp),[12,10],'再快的连按也只预留下一次出手');
+    assert.ok(strikes(follow).at(-1).ms>=readyAt,'连按不能跳过动作恢复');
+
+    await prepare();await swing(page);await struck(page);await provisional(page);await turn(page);await lock('attack',-185);
+    await swing(page);await page.keyboard.press('f');await lock('attack',180);
+    assert.equal(strikes(evidence.abilityCancels=await trace()).length,1,'改用能力时取消待发的攻击');
+
     await prepare();await page.keyboard.down('k');await page.keyboard.down('k');
-    await page.waitForTimeout(440);await page.keyboard.up('k');
+    await advance(440);await page.keyboard.up('k');
     assert.equal(strikes(evidence.repeat=await trace()).length,1);
     return evidence;
   } finally {await run.close();}
+}
+
+// A geometric viewport check misses sprites painted in front of the player.
+// Compare opaque player pixels with the final battle frame at the same scale.
+async function sight(browser,origin,muted) {
+  const run=await play(browser,origin,true,muted),{page,prepare}=run;
+  const rows=[];
+  try{
+    if(!muted)await page.setViewportSize({width:1280,height:900});
+    for(const [x,y,warning] of [[18,10],[19,10],[20,10],[19,9],[19,8],[19,7],[16,10],[19,12],[19,10,'line'],[19,10,'shock']]) {
+      await prepare({x,y,second:warning==='shock'});
+      if(warning)await turn(page);
+      await page.waitForTimeout(250);
+      const row=await page.evaluate(()=>{
+        const scene=window.combatProbe.scene,h=scene.hero,screen=scene.game.canvas,out=screen.getContext('2d');
+        const src=h.texture.getSourceImage(),w=src.width,b=src.height,z=scene.tileSize/16;
+        const d=new Uint32Array(src.getContext('2d').getImageData(0,0,w,b).data.buffer);
+        const left=Math.round((h.x-h.displayOriginX-scene.viewLeft)*z);
+        const top=Math.round((h.y-h.displayOriginY-scene.viewTop)*z);
+        const actual=new Uint32Array(out.getImageData(left,top,w*z,b*z).data.buffer);
+        let painted=0,visible=0;
+        for(let i=0;i<d.length;i++) {
+          if((d[i]>>>24)!==255)continue;
+          const col=i%w*z+(z>>1),line=Math.floor(i/w)*z+(z>>1);
+          painted++;
+          if(actual[line*w*z+col]===d[i])visible++;
+        }
+        return {painted,visible,ratio:visible/painted,depth:h.depth,zoom:z,pose:scene.world.state.whitebriar.boss.pose};
+      });
+      rows.push({x,y,warning,...row});
+      if(!muted || x===19&&y===10) await page.screenshot({path:path.join(output,'身位-'+row.zoom+'x-'+x+'-'+y+(warning?'-'+warning:'')+'.png')});
+    }
+    await writeFile(path.join(output,'战斗可见性-'+(muted?'减弱动态':'正常')+'.json'),JSON.stringify(rows,null,2));
+    assert.ok(rows.every(r=>r.painted>80 && r.ratio>(r.warning ? .85 : .92)),JSON.stringify(rows));
+    assert.equal(rows.at(-1).pose,'shock');assert.notEqual(rows.at(-2).pose,'idle');
+  }finally{await run.close();}
 }
 
 async function effects(browser,origin,muted,previousAudio=false) {
@@ -355,15 +423,19 @@ try {
   await mkdir(output,{recursive:true});
   const origin='http://127.0.0.1:'+server.httpServer.address().port;
   browser=await chromium.launch({channel:'chromium'}).catch(()=>chromium.launch({channel:'msedge'}));
-  if(!process.argv.includes('--effects-only')) {
+  if(!process.argv.includes('--effects-only') && !process.argv.includes('--only-sight')) {
     const comparison=[await compare(browser,origin,false),await compare(browser,origin,true)];
     const edges=await boundaries(browser,origin);
-    await writeFile(path.join(output,'短按和动作边界.json'),JSON.stringify({browser:browser.version(),comparison,edges},null,2));
+    const clock=process.argv.includes('--realtime')?'real':'playwright';
+    await writeFile(path.join(output,'短按和动作边界.json'),JSON.stringify({browser:browser.version(),clock,comparison,edges},null,2));
+  }
+  if(!process.argv.includes('--inputs-only') && !process.argv.includes('--audio-baseline')){
+    await sight(browser,origin,false);await sight(browser,origin,true);
   }
   if(process.argv.includes('--audio-baseline')) {
     const before=await effects(browser,origin,false,true);
     await writeFile(path.join(output,'格挡音效修复前.json'),JSON.stringify({browser:browser.version(),before},null,2));
-  } else if(!process.argv.includes('--inputs-only')) {
+  } else if(!process.argv.includes('--inputs-only') && !process.argv.includes('--only-sight')) {
     const samples=[await effects(browser,origin,false),await effects(browser,origin,true)];
     await writeFile(path.join(output,'视觉音效同源.json'),JSON.stringify({browser:browser.version(),samples},null,2));
   }

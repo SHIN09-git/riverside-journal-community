@@ -119,8 +119,26 @@ export async function verifyMockChapters({page,saved,whenState,until,jobs,reader
     await arrive(clerk,caseRegion);
     const caregiver=caseRegion.replace(/\/scene$/,'/caregiver');
     await object(caregiver);
+    await click('upcoming-open');
+    const request=page.locator('#chapter-intent');
+    await request.fill('想带一朵会唱歌的花去河边');
+    for(const tab of ['chapters','done','upcoming','chapters']){
+      await click('book-group:'+tab);
+      if(tab==='done')continue;
+      assert.equal(await request.getAttribute('data-origin'),caregiver,'翻页不应更换正在问路的人');
+      assert.equal(await request.inputValue(),'想带一朵会唱歌的花去河边');
+      assert.match(await page.locator('#chapter-start').innerText(),/ · 照料者许冬/);
+    }
     await journal();
+    await click('book-group:upcoming');
+    assert.equal(await request.getAttribute('data-origin'),null,'合上手记后不沿用先前的问路对象');
+    assert.equal(await request.inputValue(),'','上次未提交的字不应带进新对话');
+    await page.locator('#chapter-intent').waitFor();
+    assert.equal(await act('chapter-decline:0').count(),0,'已拒绝的建议不能在下一站重新出现');
+    await page.screenshot({path:path.join(art,'办完后手记直接问路.png')});
     const medicineState=await opening(dispensaryGoal),medicine=medicineState.chapters[1];
+    await act('chapter-pause').waitFor();
+    assert.equal(await page.locator('#upcoming-intent').count(),0,'定下新目标后先显示刚选的旅程');
     assert.equal(medicine.sourceRegion,caseRegion);
     if(process.argv.includes('--chapter-retry')) await retryNewChapter(medicine);
     else {
@@ -141,20 +159,36 @@ export async function verifyMockChapters({page,saved,whenState,until,jobs,reader
     }
     const dispensary=await ready(medicine);
     await arrive(medicine.anchorId,dispensary.region.id);
-    await chooseLocal(dispensary);
+    const examined=[];
+    let step=dispensary.region.episode.moments[0];
+    while(step) {
+      assert.equal(step.on,'choice');
+      assert.ok(!examined.includes(step.id),'查药路线不应陷入循环');
+      examined.push(step.id);
+      await chooseLocal(dispensary,false,step,0);
+      step=dispensary.region.episode.moments.find(node=>node.id===step.choices[0].next);
+    }
+    assert.deepEqual(examined,['compare','check-tags','ask-knots','match-stub','file-sample']);
     const checked=await whenState(s=>s.chapters[1].result?.state==='completed','核实旧收据的真实进货来源');
     assert.match(checked.chapters[1].result.text,/南坡(?:的)?石田/);
     log('核对药房收据，查明蓝绳药箱的来源',{result:checked.chapters[1].result});
     await page.screenshot({path:path.join(art,'mock-chapters-石埠药房.png')});
     await journal();
-    const newGoal=checked.chapters[1].result.nextGoals[0].words;
+    const lead=checked.chapters[1].result.nextGoals?.[0];
+    assert.ok(lead?.anchorId.endsWith('/orders'),'应以已核过的收据簿作下一站入口');
+    const newGoal=lead.words;
+    await click('book-group:upcoming');
+    await act('chapter-accept:0').waitFor();
     await click('chapter-accept:0');
     const slopeState=await whenState(s=>s.chapters[2]?.goal===newGoal,'亲手选下药房账簿给出的机会');
     const slope=slopeState.chapters[2];
     assert.equal(slope.sourceRegion,dispensary.region.id);
     await dismiss();
     const farm=await ready(slope);
+    const routeHint=page.locator('#opening-generation');
+    await routeHint.filter({hasText:'下一站可以出发'}).waitFor();
     await arrive(slope.anchorId,farm.region.id);
+    await routeHint.waitFor({state:'hidden'});
     let n=farm.region.episode.moments[0];
     while(n) {
       assert.equal(n.on,'choice');

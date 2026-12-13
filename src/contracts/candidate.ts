@@ -6,7 +6,7 @@ import {supplyStatus} from './story';
 import {editorialNote} from './editorial';
 import {encounterBehavior} from './encounter';
 import {choiceActionContract,fixtureState} from './site-fixtures';
-import {sceneAuthoringContract} from './scene-authoring';
+import {maxEpisodeMoments,sceneAuthoringContract} from './scene-authoring';
 
 const id = z.string().min(1).max(200);
 const text = z.string().min(1).max(500);
@@ -68,7 +68,7 @@ export const authorFactPredicates=factPredicate.options.filter(p=>p.shape.kind.v
 });
 export const gameplaySignature = z.strictObject({
   operation:id, decision:id, completion:id, space:id, effects:z.array(id), rhythm:id, relation:id, structure:contentDigest,
-  experience:z.strictObject({goal:id,actions:z.array(id).max(12),constraints:z.array(id).max(20),
+  experience:z.strictObject({goal:id,actions:z.array(id).max(maxEpisodeMoments),constraints:z.array(id).max(20),
     decision:id,space:id,results:z.array(id).max(20),core:contentDigest}).optional()
 });
 export const candidateEnvelope = z.strictObject({

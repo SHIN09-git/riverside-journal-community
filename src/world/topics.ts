@@ -7,13 +7,14 @@ import {workPlace} from '../contracts/field-work';
 import {revisitablePassage} from './navigation';
 
 type Experience=ReturnType<typeof experiences>[number];
-type Condition='witness'|'choice'|'entrance'|'message'|'shipment'|'aid'|'refusal';
+type Condition='witness'|'choice'|'entrance'|'message'|'shipment'|'aid'|'refusal'|'arrival';
 type Topic={
   topicId:string;actorId:string;condition:Condition;priority:number;exclusiveGroup:string;
   sourceEventIds:string[];read:boolean;repeat:'while-available'|'recall';seq:number;
   title:string;text:string;episode?:Experience;node?:Moment;passage?:boolean;
 };
 export function testimonyId(hash:string,node:string,actor:string) {return [hash,node,actor].join('|');}
+export const arrivalTopic=(person:Place)=>'arrival|'+person.id;
 
 export function residentTopics(s:World,person:Place):Topic[] {
   const day=s.waterDay, actor=person.id;
@@ -56,19 +57,29 @@ export function topicsAt(s:World,catalog:RegionCatalog,person:Place) {
         priority:condition==='witness'?0:region.id===s.pinnedGoal?1:condition==='choice'?2:3,
         title,text,episode:e,node:n,passage});
     }
-    for(const {node:n,choice} of e.steps) if(choice.witness && eventPlace(region,choice.witness.at)===actor)
-      add('witness',n,region.name+' · '+n.text,choice.witness.text);
+    for(const {node:n,choice} of e.steps) if(choice.witness && eventPlace(region,choice.witness.at)===actor) {
+      const label=Array.from(choice.label);
+      add('witness',n,region.name+' · '+label.slice(0,16).join('')+(label.length>16?'…':''),choice.witness.text);
+    }
     const choice=node?.on==='choice' && eventPlace(region,node.at)===actor;
     const passage=anchor && e.open && !!e.episode.site && !e.episode.route && !revisitablePassage(catalog,region.id);
     if(choice) add('choice',node,region.name,node.text,passage);
-    else if((anchor || node?.on==='work' && workPlace(node.at)===actor) && (node || passage))
-      add('entrance',node,region.name,node && !passage?momentText(s,region.id,node,catalog):region.note,passage);
+    else if((anchor || node?.on==='work' && workPlace(node.at)===actor) && (node || passage)) {
+      const text=!node && passage?'从这里可以回到「'+region.name+'」。':
+        node && !passage?momentText(s,region.id,node,catalog):region.note;
+      add('entrance',node,region.name,text,passage);
+    }
     else if(person.kind==='elder' && s.elderLead && region.episodeOrigin==='town' && !e.past.length && node &&
       (!s.intentEvents?.[river.elder] || region.causeEventIds?.includes(s.intentEvents[river.elder]))) {
       const where=catalog.locate(e.episode.anchor);
       if(where) add('message',node,region.name,'你托我打听的事有了回音。去'+where.region.name+'找'+where.place.name+'，你自己看看。');
     }
   }
+  // A visitor created by a choice still has an introduction when the
+  // chapter ends. Track it like other conversations, without a new quest.
+  if(person.visitor && person.text && !s.readTopics?.[arrivalTopic(person)])
+    out.push({topicId:arrivalTopic(person),actorId:actor,condition:'arrival',priority:4,exclusiveGroup:actor+'/opening',
+      sourceEventIds:[],read:false,repeat:'recall',seq:0,title:person.name+'的来意',text:person.text});
   return out.sort((a,b)=>a.priority-b.priority || b.seq-a.seq);
 }
 export function openingTopic(topics:Topic[],selected?:string) {

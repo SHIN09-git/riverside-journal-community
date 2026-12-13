@@ -242,6 +242,7 @@ async function cameraEdge(browser,host,{viewport,large,edge,at,other,key,reverse
     else {
       assert.equal(new Set(zooms).size,1,'相邻位置不可切换倍率');
       assert.equal(new Set(frames.map(row=>row.zoom)).size,1,'连续帧不可切换倍率');
+      assert.ok(zooms[0]>=2,'小窗和大字号同时使用也要保留至少两倍的战场像素');
     }
     return {viewport,large,edge,video:video+'.webm',warningId:battle(initial).actionId,samples,frames};
   } finally {await run.close();}
@@ -290,9 +291,10 @@ async function combatGoals(browser,host,{inscription=false,pin}={}) {
       await page.locator('dialog[open]').waitFor({state:'hidden'});
     }
     const walk=await screenTile(page,12,12);
-    assert.ok(walk.visible,'战斗相机仍可用鼠标点格：'+JSON.stringify(walk));
+    assert.ok(walk.visible,'战斗相机要能点到可通行的绞盘地格：'+JSON.stringify(walk));
     await page.mouse.click(walk.x,walk.y);
     const peaceful=await when(page,s=>s.player.x===12 && s.player.y===12 && battle(s).pose==='idle','远离守门人并脱离战斗');
+    assert.equal(await page.locator('dialog[open]').count(),0,'撤退落在绞盘地格不应弹出对话');
     await objective.waitFor();
     const after=await objective.innerText();
     assert.equal(after,before);
@@ -401,6 +403,41 @@ async function playThrough(browser,host,{slow=false}={}) {
   return {initial:{destination:request,boss:before.whitebriar.boss},proof,staged,after,victory:win.whitebriar.victory};
 }
 
+async function paceCheck(browser,host) {
+  const samples=[];
+  for(const [pace,expectedMs] of [['normal',1960],['gentle',2960],['swift',1400]]) {
+    const run=await openBattle(browser,host.origin,{viewport:compact,muted:true});
+    const {page}=run;
+    try {
+      await page.keyboard.press('Escape');
+      await page.getByRole('button',{name:'设置',exact:true}).click();
+      const menu=page.getByLabel('敌人行动节奏');
+      const paused=await saved(page);
+      await menu.selectOption(pace);
+      assert.equal(await menu.inputValue(),pace);
+      if(pace==='gentle') {
+        await delay(1650);
+        assert.deepEqual(battle(await saved(page)),battle(paused));
+        await shot(page,'断旗关-从容节奏');
+      }
+      await page.keyboard.press('Escape');await page.keyboard.press('Escape');
+      await page.locator('dialog[open]').waitFor({state:'hidden'});
+      const start=await when(page,s=>battle(s).pose==='windup' && battle(s).ticks===2,'读取预警');
+      const now=Date.now();
+      const next=await when(page,s=>battle(s).pose==='windup' && battle(s).ticks===1,'读取落锤前一拍');
+      assert.equal(battle(start).actionId,battle(next).actionId);
+      const firstBeatMs=Date.now()-now;
+      const hit=await when(page,s=>s.player.hp<start.player.hp,'读取受击');
+      const elapsedMs=Date.now()-now;
+      assert.equal(hit.player.hp,start.player.hp-2);
+      assert.ok(elapsedMs>=expectedMs-290 && elapsedMs<=expectedMs+720,pace+' 预警 '+elapsedMs+'ms');
+      samples.push({pace,firstBeatMs,elapsedMs,expectedMs});
+    } finally { await run.close(); }
+  }
+  assert.ok(samples[1].elapsedMs>samples[0].elapsedMs && samples[0].elapsedMs>samples[2].elapsedMs);
+  return samples;
+}
+
 async function sceneTiming(browser,host) {
   const run=await openBattle(browser,host.origin,{viewport:compact,large:true,muted:true,brace:true});
   const {page}=run,proof=[];
@@ -506,7 +543,11 @@ let browser,fast,slowHost;
 try {
   fast=await startHost(path.join(temp,'fast'),800);
   browser=await chromium.launch({channel:'chromium'}).catch(()=>chromium.launch({channel:process.platform==='win32'?'msedge':'chrome'}));
-  if(process.argv.includes('--north-baseline')) {
+  if(process.argv.includes('--pace')) {
+    const samples=await paceCheck(browser,fast);
+    await writeFile(path.join(output,'预警时长.json'),JSON.stringify(samples,null,2));
+    console.log(samples);
+  } else if(process.argv.includes('--north-baseline')) {
     const north=await northShock(browser,fast,{baseline:true});
     await writeFile(path.join(output,'北侧震击-修复前.json'),JSON.stringify({health:fast.health,north},null,2));
   } else if(process.argv.includes('--camera-baseline') || process.argv.includes('--camera-edge')) {

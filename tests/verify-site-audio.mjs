@@ -1,3 +1,4 @@
+import {reelDurationMs} from '../src/client/market-music.ts';
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {writeFile} from 'node:fs/promises';
@@ -73,7 +74,7 @@ export async function verifySiteAudio({page,btn,saved,whenState,origin,art,temp,
     await page.waitForTimeout(850);
     const state=await page.evaluate(()=>{
       const probe=window.riversideSoundProbe;
-      return {active:probe.activeLoops(),themes:probe.themes,focused:document.hasFocus(),visible:!document.hidden};
+      return {active:probe.activeLoops(),themes:probe.themes,nowPlaying:probe.playingThemes(),focused:document.hasFocus(),visible:!document.hidden};
     });
     state.outputRms=[];
     if(clip) await page.evaluate(()=>window.riversideSoundProbe.record());
@@ -98,6 +99,7 @@ export async function verifySiteAudio({page,btn,saved,whenState,origin,art,temp,
   };
   const silence=state=>{
     isolated(state,[]);
+    assert.deepEqual(state.nowPlaying,[]);
     assert.ok(Math.max(...state.outputRms)<.0001);
   };
   const level=(state,ms)=>state.active.find(s=>s.ms===ms)?.gain;
@@ -119,10 +121,10 @@ export async function verifySiteAudio({page,btn,saved,whenState,origin,art,temp,
 
     const stage=await play('stage',{packageId:'river/event-a10411',anchor:white.seal,goal:'我想听一场乐队演出。',soundscape:'roadside-inn'});
     assert.equal(await stageState(stage),'playing');
-    const stageTrack=7520,stageSources=[3700,4800,stageTrack];
+    const stageTrack=reelDurationMs,stageSources=[3700,4800,stageTrack];
     const concert=await observe('stage-field',8400);
     isolated(concert,stageSources);assert.ok(Math.max(...concert.outputRms)>.01);
-    assert.equal(concert.themes.filter(t=>t.event==='playing').length,0);
+    assert.deepEqual(concert.nowPlaying,[],'台上的演奏不能与先前任何一首地区配乐重叠');
     await object(stage.places.find(p=>p.id.endsWith('/fiddler')).id);
     const stageTalk=await observe('stage-conversation');
     isolated(stageTalk,stageSources);assert.ok(ratio(stageTalk,concert,stageTrack)<.6);
@@ -131,7 +133,9 @@ export async function verifySiteAudio({page,btn,saved,whenState,origin,art,temp,
     await page.keyboard.press('Escape');await btn('继续游戏').waitFor();
     silence(await observe('stage-menu'));
     await btn('继续游戏').click();
-    isolated(await observe('stage-after-menu'),stageSources);
+    const resumed=await observe('stage-after-menu');
+    isolated(resumed,stageSources);
+    assert.ok(resumed.active.find(a=>a.ms===stageTrack).offset>1,'暂停后应接着演奏，不能重播前奏');
     await setSoundOptions(page,btn,{'volume-music':0});
     assert.equal(await stageState(stage),'playing');
     const ambience=await observe('stage-music-off');
@@ -165,7 +169,9 @@ export async function verifySiteAudio({page,btn,saved,whenState,origin,art,temp,
     await reply('event:'+stage.id+':performance:1:'+stage.contentHash);
     await whenState(s=>s.decisions?.[stage.id]?.[0]===1,'在台前听完演出');await dismiss();
     assert.equal(await stageState(stage),'resting');
-    isolated(await observe('stage-resting'),[3700,4800]);
+    const rest=await observe('stage-resting');
+    isolated(rest,[3700,4800]);
+    assert.deepEqual(rest.nowPlaying,[],'谢幕后保留客栈环境声');
     assert.deepEqual(errors,[]);
     receipt.status='passed';
     console.log('干燥地图与演出实机声景检查通过。');

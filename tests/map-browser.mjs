@@ -13,7 +13,7 @@ import { seedRiverside } from './riverside-profile.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url)),
   temp = await mkdtemp(path.join(tmpdir(), 'riverside-m1-'));
-const art = path.join(root, 'output', 'playwright'),
+const art = process.env.RIVERSIDE_TEST_ART ?? path.join(root, 'output', 'playwright'),
   source = path.join(root, 'content', 'packs', 'north-fair');
 const port = await new Promise((resolve) => {
   const s = createServer();
@@ -243,7 +243,7 @@ try {
   await button('买入 · 4 金币').click();
   await page.keyboard.press('Escape');
   await tile(18, 10);
-  await button('捐出 3 份粮食').click();
+  await (await revealReply(page,'捐出 3 份粮食')).click();
   await until((s) => s.quest.outcome === 'donated', '投递期间完成委托');
   await pause();
   unblock();
@@ -259,6 +259,12 @@ try {
     assert.deepEqual(active[field], before[field]);
   assert.equal(active.eventSeq, before.eventSeq + 1);
   assert.equal(active.stateRevision, before.stateRevision + 1);
+  // A live world writes its clock every five seconds. Observe one real tick, then
+  // hold the menu open so the CLI's speed cannot decide either save comparison.
+  await until(s => s.gameTick > active.gameTick, '集市接入后旧档继续计时');
+  await pause();
+  const paused = await saved();
+  assert.deepEqual(paused, { ...active, gameTick: active.gameTick + 5, stateRevision: active.stateRevision + 1 });
   // Submit an intentionally delayed autosave through the project's real IndexedDB writer, only in this temporary profile.
   const { outputFiles } = await bundle({
     entryPoints: [path.join(root, 'src/world/save.ts')], bundle: true, write: false,
@@ -277,14 +283,15 @@ try {
     },
     { writer: outputFiles[0].text, before }
   );
-  assert.deepEqual(await saved(), active);
+  assert.deepEqual(await saved(), paused);
   await run(['--import', 'tsx', 'scripts/content-cli.mjs', 'publish', built]);
   await page.route('**/api/packages?*', (r) => r.fulfill({ json: [offer, offer] }));
-  await pause();
   await button('检查新内容').click();
   await delay(200);
+  assert.deepEqual(await saved(), paused);
   await page.keyboard.press('Escape');
-  assert.deepEqual(await saved(), active);
+  await delay(250);
+  assert.deepEqual(await saved(), paused, '同一张地图重复投递也不应在恢复游玩时再接入一次');
   await travel('北路', 'road');
   await travel('北方集市', market);
   await tile(23, 10);
@@ -359,11 +366,15 @@ try {
     ['hash', 'SHA-256']
   ]) {
     fault = mode;
-    await button('检查新内容').click();
-    await page.waitForFunction(
-      (text) => document.querySelector('#delivery-status').textContent.includes(text),
-      pattern
-    );
+    const [warning] = await Promise.all([
+      page.waitForEvent('console',m=>m.type()==='warning' && m.text().startsWith('地图准备失败')),
+      button('检查新内容').click()
+    ]);
+    assert.ok(warning.text().includes(pattern),warning.text());
+    await stage('failed');
+    const notice=await page.locator('#delivery-status').textContent();
+    assert.match(notice,/地图还在，素材未载入。连接恢复后，在暂停菜单选「重新载入地图」/);
+    assert.doesNotMatch(notice,/404|SHA-256|\.png/);
     assert.equal((await saved()).activePackages.length, 0);
   }
   await page.keyboard.press('Escape');
@@ -371,8 +382,10 @@ try {
   await until((s) => s.player.y === 11, '拒绝坏包后继续走动');
   await pause();
   fault = 'valid';
-  await button('检查新内容').click();
+  await page.screenshot({path:path.join(art,'failed-offer.png')});
+  await button('重新载入地图').click();
   await stage('staged');
+  await page.locator('#reload-map').waitFor({state:'hidden'});
   const intact = await saved();
   await page.evaluate(() => {
     const put = IDBObjectStore.prototype.put;
@@ -389,7 +402,7 @@ try {
   await stage('failed');
   assert.deepEqual(await saved(), intact);
   await pause();
-  await button('检查新内容').click();
+  await button('重新载入地图').click();
   await stage('staged');
   await page.keyboard.press('Escape');
   await until((s) => s.activePackages.length === 1, '事务中止后重试成功');
@@ -408,6 +421,9 @@ try {
   await stage('staged');
   await accept.click();
   await stage('stale');
+  if(await page.locator('dialog[open]').count()) await page.keyboard.press('Escape');
+  await pause();
+  assert.equal(await page.locator('#reload-map').isVisible(),false,'前提变化不允许强行载入');
   const stale = await saved();
   assert.equal(stale.quest.stage, 'active');
   assert.equal(stale.activePackages.length, 0);

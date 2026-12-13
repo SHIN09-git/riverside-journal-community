@@ -58,11 +58,13 @@ export async function verifyWhitebriar({page,btn,saved,whenState,travel,until,or
   const breadDestination=later?'old-post':'village', breadChoice='bread-'+breadDestination;
   const breadRevisit=later?white.wagon:white.mara;
   async function breadSceneText(received=false) {
-    const line=page.locator('#dialog p').filter({hasText:later?/木匣.*老驿站/:received?/你那一份也拿好了/:/你也有一份/});
+    const line=page.locator('#dialog p').filter({hasText:later?/木匣.*老驿站/:
+      received?/阿禾.*(面包|吃).*你.*(拿好|领过|拿走)/:/阿禾.*(门边|面包).*你.*一份/});
     await line.waitFor({state:'attached'});
     const collapsed=line.locator('xpath=ancestor::details[not(@open)][1]/summary');
     if(await collapsed.count()) await collapsed.click();
     await line.waitFor();
+    assert.equal(await page.locator('[data-act="white:bread-receipt"]').count(),received?0:1);
     return line.innerText();
   }
   const breadAck=new Map();
@@ -335,6 +337,12 @@ export async function verifyWhitebriar({page,btn,saved,whenState,travel,until,or
     const breadDone=await whenState(s=>s.whitebriar.breadSack?.receiptEvent,'从旅店领到口粮或查看商车货签');
     const breadGrainAfter=breadDone.player.bag.grain,breadReceiptId=breadDone.whitebriar.breadSack.receiptEvent;
     assert.equal(breadGrainAfter-breadGrainBefore,later?0:1);
+    await object(breadRevisit);
+    await breadSceneText(true);
+    await dismiss();
+    const checkedAgain=await saved();
+    assert.equal(checkedAgain.player.bag.grain,breadGrainAfter);
+    assert.equal(checkedAgain.whitebriar.breadSack.receiptEvent,breadReceiptId);
     const breadEvents=await until(()=>{
       const chain=[foundId,reservedId,breadReceiptId].map(id=>breadAck.get(id));
       return chain.every(Boolean) && chain;

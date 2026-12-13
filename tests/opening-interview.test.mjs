@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {white} from '../src/contracts/whitebriar.ts';
 import {openingRoutes} from '../src/world/opening-interview.ts';
+import {trialTrips} from '../src/contracts/field-trial.ts';
 import {deriveQuestMarkers,resolveActiveGoal} from '../src/world/goals.ts';
 import {newAdventure,validateSave,WorldStore} from '../src/world/store.ts';
 import {whiteDialogue} from '../src/client/white-dialogue.ts';
@@ -12,6 +13,12 @@ const moveNear=(w,at)=>{
   Object.assign(w.state.player,{region:region.id,x:place.x,y:place.y+1});
 };
 const resume=(w,onCommit)=>new WorldStore(validateSave(structuredClone(w.state),build),undefined,onCommit);
+
+test('每个简写玩法的路引在伊芙的回答中只出现一次，注册顺序不影响对应关系',()=>{
+  const answers=Object.values(openingRoutes).flatMap(route=>route.answers.map(answer=>answer.words));
+  for(const [key,words] of Object.entries(trialTrips))
+    assert.equal(answers.filter(line=>line===words).length,1,key);
+});
 
 test('出生的任务卡和标记都指向伊芙，招呼只会响一次',()=>{
   const w=new WorldStore(newAdventure(build));
@@ -24,14 +31,14 @@ test('出生的任务卡和标记都指向伊芙，招呼只会响一次',()=>{
   assert.equal(w.state.eventSeq,1);
 });
 
-test('六项常见回答只先改草稿，可以改选，确认后才记录第一站',()=>{
+test('每项常见回答只先改草稿，可以改选，确认后才记录第一站',()=>{
   for(const [interest,route] of Object.entries(openingRoutes)) for(const [index,expected] of route.answers.entries()) {
     const w=new WorldStore(newAdventure(build));
     moveNear(w,white.ivy);
     assert.equal(w.answerOpening(white.ivy,'confirm').ok,false);
     assert.equal(w.answerOpening(white.ivy,'interest:'+interest).ok,true);
     assert.equal(whiteDialogue(w.state,white.ivy).lines[0],route.question);
-    assert.equal(w.answerOpening(white.ivy,'detail:'+(1-index)).ok,true);
+    assert.equal(w.answerOpening(white.ivy,'detail:'+((index+1)%route.answers.length)).ok,true);
     assert.equal(w.answerOpening(white.ivy,'revise').ok,true);
     assert.equal(w.answerOpening(white.ivy,'detail:'+index).ok,true);
     assert.equal(w.state.eventSeq,1);

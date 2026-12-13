@@ -1,0 +1,40 @@
+#dialog[data-view="fireside"] {
+  --picture:864px;
+  width:min(calc(var(--picture) + 6px),calc(100vw - 24px));
+  color:#ffedbf; background:#30232d; box-shadow:0 12px 64px #170f21cf;
+}
+#dialog[data-view="fireside"]::backdrop { background:#170f21ca; }
+#dialog[data-view="fireside"] .dialog-head { padding:.4rem .88rem; background:#503332; }
+#dialog[data-view="fireside"] #dialog-body { padding:0; }
+.hearth-art { border-bottom:2px solid #c78054; background:#170f21; }
+.hearth-art canvas { width:100%; display:block; image-rendering:pixelated; }
+.hearth-talk { padding:.88rem 1.25rem .2rem; }
+.hearth-talk p { display:grid; grid-template-columns:3.4em 1fr; gap:.45rem; line-height:1.65; margin:0 0 .5rem; }
+.hearth-talk b { font-family:var(--serif); color:#ffda76; letter-spacing:.12em; }
+.hearth-talk p:has(+ p) b { color:#ffd273; }
+.hearth-talk span { overflow-wrap:anywhere; }
+.hearth-choices { display:grid; gap:.42rem; grid-template-columns:repeat(2,minmax(0,1fr)); padding:0 1.16rem; }
+.hearth-choices:empty { display:none; }
+.fireside button {
+  min-height:2.4rem; padding:.32rem .65rem; color:#ffedbf; line-height:1.4; font:inherit;
+  border:1px solid #bc7950; box-shadow:inset 0 -3px #34232c; background:#633634; cursor:pointer;
+}
+.hearth-choices button { display:flex; gap:.55rem; align-items:center; text-align:left; overflow-wrap:anywhere; }
+.hearth-choices kbd {
+  flex:none; display:grid; place-content:center; width:1.42rem; height:1.42rem;
+  color:#ffda76; background:#432732; border:1px solid #b67257; font:inherit; font-size:.82rem;
+}
+.hearth-foot { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; margin:.15rem 1.16rem .6rem; padding-top:.58rem; }
+.hearth-foot span { flex:1; color:#f0d8a4; font-size:.92rem; }
+.hearth-foot [data-act="inn:rest"] { background:#70273a; border-color:#ffd079; color:#fff5da; }
+.fireside button:hover { background:#814d4b; color:#fff5da; border-color:#ffda76; }
+.hearth-foot [data-act="inn:rest"]:hover { background:#6e2938; color:#fff5da; }
+@media(min-width:1510px) and (min-height:930px) {
+  #dialog[data-view="fireside"] { --picture:1152px; }
+}
+@media(max-width:909px),(max-height:669px) {
+  #dialog[data-view="fireside"] { --picture:576px; }
+  .hearth-talk {padding:.55rem .8rem 0}
+  .hearth-choices {padding:0 .8rem}
+  .hearth-foot {margin-inline:.8rem}
+}

@@ -75,7 +75,7 @@ export async function verifyHud({ page, btn, saved, whenState, art, errors }) {
     assert.ok(layout.right >= 0);
     assert.ok(Math.abs(layout.left-layout.right)<=1);
     assert.equal(layout.bottom, 0);
-    assert.ok(layout.height > 0 && layout.height <= .72 && layout.continuous && layout.fits);
+    assert.ok(layout.height > 0 && layout.height <= .72 && layout.continuous && layout.fits,JSON.stringify(layout));
     assert.equal(layout.back, 'none');
   };
   const photo = (name) => page.screenshot({ path: path.join(art, 'hud-' + name + '.png') });
@@ -130,6 +130,9 @@ export async function verifyHud({ page, btn, saved, whenState, art, errors }) {
   await btn('保存游戏').click();
   await page.getByText('游戏已保存。', {exact: false}).waitFor();
   await btn('设置').click();
+  const pace=page.getByRole('combobox',{name:'敌人行动节奏'});
+  assert.equal(await pace.inputValue(),'normal');
+  await pace.selectOption('gentle');
   const volume=page.getByRole('slider',{name:'总音量'}),muted=page.getByRole('checkbox',{name:'静音'});
   assert.equal(await volume.inputValue(),'55');
   await volume.press('End');await volume.press('ArrowLeft');
@@ -157,6 +160,8 @@ export async function verifyHud({ page, btn, saved, whenState, art, errors }) {
   await press('k');
   await btn('更改交互按键').click();
   await press('f');
+  assert.match(await page.locator('#dialog-feedback').innerText(),/已用于.*使用招式/);
+  await press('r');
   await btn('更改背包按键').click();
   await press('Escape');
   assert.equal(await btn('更改背包按键').innerText(), 'I');
@@ -169,8 +174,8 @@ export async function verifyHud({ page, btn, saved, whenState, art, errors }) {
   await press('k');
   await heading('旅行地图');
   await press('Escape');
-  assert.equal(await page.locator('#context kbd').innerText(), 'F');
-  await press('f');
+  assert.equal(await page.locator('#context kbd').innerText(), 'R');
+  await press('r');
   await heading('桑婆婆');
   assert.equal((await soundProbe(page)).voices.length,beforeMute,'静音时打开人物对话也不播放提示音');
   await page.locator('#elder-intent').fill('去青石渡找药船');
@@ -227,6 +232,8 @@ export async function verifyHud({ page, btn, saved, whenState, art, errors }) {
   assert.equal(manual.quest.stage, original.quest.stage);
   await menu();
   await btn('设置').click();
+  assert.equal(await pace.inputValue(),'gentle','节奏按本机保存，不随换档重置');
+  await pace.selectOption('normal');
   assert.equal(await size.inputValue(), '175', '重开新游戏和读取存档后仍沿用本机界面设置');
   assert.equal(await volume.inputValue(),'99');assert.equal(await muted.isChecked(),true,'载入手动档后保留静音');
   await page.getByText('分项音量',{exact:true}).click();
@@ -250,6 +257,14 @@ export async function verifyHud({ page, btn, saved, whenState, art, errors }) {
     if (height === 720) await photo('laptop-large');
     await journal.focus();
     await press('Enter');
+    if (height === 460 || height === 720) await photo('notes-'+height);
+    const quest = await page.locator('#objective').boundingBox();
+    assert.ok(quest && quest.y + quest.height <= height, '目标面板的按钮可以在窗口内滚到');
+    const sheet = await page.locator('.journal-paper').boundingBox();
+    for (const area of ['#float-note.visible', '#context button']) {
+      const box=await page.locator(area).first().boundingBox({timeout:300}).catch(()=>null);
+      assert.ok(!box || !sheet || box.y>=sheet.y+sheet.height || box.x+box.width<=sheet.x+1,'见闻遮住了'+area);
+    }
     const log = await page.locator('#history').boundingBox();
     assert.ok(log && log.x >= 0 && log.y >= 0 && log.x + log.width <= width + 1 &&
       log.y + log.height <= height + 1, width+'×'+height+' 大字号见闻应在窗口内可读 '+JSON.stringify(log));

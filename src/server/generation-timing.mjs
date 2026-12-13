@@ -80,7 +80,7 @@ import path from 'node:path';
 import {generationClock as clock} from './generation-budget.mjs';
 
 const timingFilename = 'stage-timing.jsonl';
-const processRunId = randomUUID();
+export const processRunId = randomUUID();
 const batches = new Map();
 let spanNumber = 0;
 
@@ -113,7 +113,11 @@ function sampleEventLoop() {
 }
 
 const millis = value => Math.round(value*1000)/1000;
-const timingIdentityFor = job => ({processRunId,jobId:job.id,requestId:job.production.requestId,
+export const timingIdentityFor = job => ({processRunId,jobId:job.id,requestId:job.production.requestId,
+  worldId:job.request?.target?.worldId,branchId:job.request?.target?.branchId,
+  order:job.request?.upcoming?.selectedAtEventId??job.request?.journey?.intentEventId,
+  planId:job.request?.upcoming?.planId,revision:job.request?.upcoming?.revision,
+  chapter:job.request?.upcoming?.parentChapterRoot??job.request?.journey?.rootEventId,
   unitId:job.production.unitId,intentRevision:job.production.intentRevision,attemptId:job.attemptToken ?? job.attempts?.at(-1)?.token ?? null});
 
 export function beginStageTiming(job, dir, stage, details = {}) {
@@ -125,7 +129,7 @@ export function beginStageTiming(job, dir, stage, details = {}) {
     lastBeat = performance.now();
     heartbeat = setInterval(sampleEventLoop,beatMs).unref();
   }
-  recordTiming(dir,{...tag,type:'begin',at:started.at,details});
+  recordTiming(dir,{...tag,type:'begin',at:started.at,tick:started.tick,details});
   const elapsed = () => millis(Math.max(0,clock.monotonic()-started.tick));
   return {
     point(name,details = {}) {
@@ -137,7 +141,7 @@ export function beginStageTiming(job, dir, stage, details = {}) {
       const wallSkewMs = millis(at-started.at-durationMs);
       active.delete(span);
       if (!active.size) { clearInterval(heartbeat); heartbeat = undefined; }
-      recordTiming(dir,{...tag,type:'end',at,durationMs,outcome,details,wallSkewMs,loopDelayMs,
+      recordTiming(dir,{...tag,type:'end',at,tick:clock.monotonic(),durationMs,outcome,details,wallSkewMs,loopDelayMs,
         processCpuMs:{user:cpu.user/1000,system:cpu.system/1000},
         anomalies:[...(Math.abs(wallSkewMs)>1000?['wall_clock_gap']:[]),...(loopDelayMs>1000?['possible_pause_or_event_loop_stall']:[])]});
     }

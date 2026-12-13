@@ -9,7 +9,7 @@ import {checkPayload,describe} from '../src/contracts/content.ts';
 import {firstStops,white} from '../src/contracts/whitebriar.ts';
 import {episodePrompt,legacyOpeningPassageFailure,normalizeOpeningKitPassage,openingKitPassage,writeEpisode} from '../src/server/episode-author.mjs';
 import {openingGateReviewConflict,readStoryCandidate} from '../src/server/story-review.mjs';
-import {authorWorld} from '../src/world/episodes.ts';
+import {authorWorld,gateDeparture} from '../src/world/episodes.ts';
 import {face,newAdventure,WorldStore} from '../src/world/store.ts';
 import {whiteBattle} from '../src/world/whitebriar.ts';
 import {kitPreview} from './fixtures/scene-kit-preview.mjs';
@@ -67,8 +67,21 @@ test('组合首图打开物理往返，原稿与节点不变，胜利之前仍�
   const route=game.catalog.route(white.pass,game.state.player,p=>distance(p,gate)===1);
   assert.ok(route);
   for(const point of route) assert.ok(await game.perform(world=>world.step(face(world.state.player,point))));
+  const region=game.catalog.get(pack.region.id);
+  assert.deepEqual(gateDeparture(game.state,region),{node:'depart',index:0});
+  for(const change of [
+    e=>e.moments[0].choices[0].pay={item:'gold',amount:1},
+    e=>e.moments[0].choices[1].next='first',
+    e=>e.playContract={promises:[{acceptedBy:{nodeId:'depart',choiceIndex:0}}]},
+  ]) {
+    const episode=structuredClone(region.episode);
+    change(episode);
+    assert.equal(gateDeparture(game.state,{...region,episode}),undefined);
+  }
   assert.ok((await game.perform(world=>world.takePassage(pack.region.id))).ok);
   assert.equal(game.state.player.region,pack.region.id);
+  assert.deepEqual(game.state.decisions[pack.region.id],[0]);
+  assert.equal(gateDeparture(game.state,region),undefined);
   assert.match(episodePrompt(request),/site\.open=true[\s\S]*物理通道[\s\S]*真实解除断旗关/);
 });
 

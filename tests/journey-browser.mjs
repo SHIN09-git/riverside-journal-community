@@ -54,7 +54,13 @@ if(!['mock','codex','deepseek'].includes(mode) || process.argv.includes('--real'
 const siteAudio=process.argv.includes('--site-audio-check');
 const sceneKitCheck=process.argv.includes('--scene-kit-check');
 const stationInquiryCheck=process.argv.includes('--station-inquiry-check');
-const openingAudio=process.argv.includes('--opening-audio-check');
+const speechCheck=process.argv.includes('--speech');
+const sketchCheck=process.argv.includes('--sketch');
+const panoramaCheck=process.argv.includes('--panorama');
+if(panoramaCheck && mode!=='mock')throw Error('开场检查只用本地作者。');
+if(sketchCheck && mode!=='mock')throw Error('写生检查只用本地作者。');
+if(speechCheck && mode!=='mock') throw Error('配音检查只用本地作者。');
+const openingAudio=speechCheck || process.argv.includes('--opening-audio-check');
 const legacyVersion=process.argv.includes('--versions');
 const offlineJourney=process.argv.includes('--water-day') || process.argv.includes('--revisit');
 if((siteAudio || sceneKitCheck || stationInquiryCheck) && mode!=='mock') throw Error('场景与声景检查只用本地固定稿。');
@@ -64,7 +70,7 @@ const chapterRetry=process.argv.includes('--chapter-retry');
 if(chapterRetry && (mode!=='mock' || !process.argv.includes('--whitebriar') || !process.argv.includes('--chapters-mock') || recovery))
   throw Error('章节重试需在本地模拟作者的三章路线中运行。');
 const authorPlay=process.argv.includes('--author-play'),
-  whitebriar = authorPlay || process.argv.includes('--whitebriar'),
+  whitebriar = authorPlay || openingAudio || sketchCheck || panoramaCheck || process.argv.includes('--whitebriar'),
   generationSettings = !!recovery || process.argv.includes('--generation-settings'),
   dialogue = process.argv.includes('--dialogue'),
   episodes = whitebriar || generationSettings || process.argv.includes('--world-events'),
@@ -198,7 +204,7 @@ async function profile(slot = 'profile', {oldOpeningAlarm = false} = {}) {
     if (r.url().includes('/rules/') && r.url().endsWith('.js')) requested.push(r.url());
   });
   await page.goto(origin);
-  if (process.argv.includes('--hud')) await page.locator('canvas[aria-label]').waitFor();
+  if (process.argv.includes('--hud') || panoramaCheck) await page.locator('canvas[aria-label]').waitFor();
   else await enterGame(page);
   page.setDefaultTimeout(17000);
   return page;
@@ -281,15 +287,27 @@ try {
       localSession:path.basename(temp),port},null,2));
   }
   await profile();
-  if(stationInquiryCheck) {
+  if(panoramaCheck) {
+    const {verifyPanorama}=await import('./verify-panorama.mjs');
+    await verifyPanorama({page,art,errors,buildId});
+  } else if(stationInquiryCheck) {
     const {verifyStationInquiry}=await import('./verify-station-inquiry.mjs');
     await verifyStationInquiry({page,profile,saved,whenState,origin,art,temp,buildId,health:connectedHealth,errors});
+  } else if(sceneKitCheck && process.argv.includes('--vale')) {
+    const {verifyVale}=await import('./verify-vale.mjs');
+    await verifyVale({page,saved,whenState,art,errors,buildId,fight:process.argv.includes('--counter')});
   } else if(sceneKitCheck) {
     const {verifySceneKits}=await import('./verify-scene-kits.mjs');
     await verifySceneKits({page,saved,whenState,origin,art,temp,buildId,health:connectedHealth,errors});
   } else if(siteAudio) {
     const {verifySiteAudio}=await import('./verify-site-audio.mjs');
     await verifySiteAudio({page,btn,saved,whenState,origin,art,temp,buildId,health:connectedHealth,errors});
+  } else if(sketchCheck) {
+    const {verifySketch}=await import('./verify-sketch.mjs');
+    await verifySketch({page,btn,saved,whenState,until,art,buildId,errors});
+  } else if(speechCheck) {
+    const {verifySpeech}=await import('./verify-speech.mjs');
+    await verifySpeech({page,btn,saved,whenState,until,art,buildId,errors});
   } else if(openingAudio) {
     const {verifyOpeningAudio}=await import('./verify-opening-audio.mjs');
     await verifyOpeningAudio({page,btn,until,origin,art,buildId});
@@ -509,7 +527,7 @@ async function letterFlow() {
   target = { worldId: first.worldId, branchId: first.branchId };
   const intent = '我想去白鹭渡口，找一条挂蓝灯的粮船';
   await tile(9, 15);
-  await btn('托阿芦给北岸捎句话').click();
+  await (await revealReply(page,'托阿芦给北岸捎句话')).click();
   if (fast) await btn('去芦苇荡赶集').click();
   else await page.locator('#letter-intent').fill(intent);
   await btn('托阿芦带话').click();
@@ -518,7 +536,7 @@ async function letterFlow() {
   console.log('已从开场寄信，生成器 ' + mode + '，任务 ' + latest.id);
   if (earlyErrand) {
     await tile(9, 15);
-    await btn('去望台看水痕').click();
+    await (await revealReply(page,'去望台看水痕')).click();
   }
   if (fast || roam) {
     await tile(9, 15);
@@ -542,7 +560,7 @@ async function letterFlow() {
   }
   await tile(10, 15);
   await whenState((s) => s.player.bag.herb === 2, '采药');
-  await tile(19, 12);
+  await tile(21, 12); // The channel is at (19,12) until the timber bridge is built.
   await whenState(
     (s) =>
       s.player.hp < 6 &&
@@ -563,14 +581,14 @@ async function letterFlow() {
   await btn('卖出 · 3 金币').click();
   await page.keyboard.press('Escape');
   await tile(18, 10);
-  await btn('捐出 3 份粮食').click();
+  await (await revealReply(page,'捐出 3 份粮食')).click();
   await whenState((s) => s.quest.outcome === 'donated', '捐粮');
   if (!earlyErrand && !roam) {
     await tile(9, 15);
     await page.getByRole('heading', { name: '渡船人阿芦' }).waitFor();
   }
   if (errand) {
-    if (!earlyErrand) await btn('去望台看水痕').click();
+    if (!earlyErrand) await (await revealReply(page,'去望台看水痕')).click();
     await travel('北路', 'road');
     await tile(28, 6);
     await btn('记下水痕').click();
@@ -590,9 +608,11 @@ async function letterFlow() {
     await page.getByRole('heading', { name: '渡船人阿芦' }).waitFor();
     console.log('已采粮、采药、交易并捐粮。渡船人处的任务状态：' + (await job()).stage);
     await until(ready, '内容与 Worker 就绪', 315000);
-    await btn('循着回信赶路').waitFor();
-    dialogue = await page.locator('#dialog-body').innerText();
+    const body=page.locator('#dialog-body');
+    await body.getByText(latest.name,{exact:false}).first().waitFor();
+    dialogue = await body.innerText();
     assert.ok(dialogue.includes(latest.name));
+    await revealReply(page,'循着回信赶路');
     await btn('循着回信赶路').click();
     await whenState((s) => s.player.region === 'road', '随阿芦的指引到北路');
   }
@@ -805,7 +825,7 @@ async function gateFlow() {
     documentAt = await page.evaluate(() => performance.timeOrigin);
   target = { worldId: seed.worldId, branchId: seed.branchId };
   await tile(9, 15);
-  await btn('托阿芦给北岸捎句话').click();
+  await (await revealReply(page,'托阿芦给北岸捎句话')).click();
   await btn('去梯田找粮栈').click();
   await btn('托阿芦带话').click();
   await page.locator('dialog').waitFor({ state: 'hidden' });

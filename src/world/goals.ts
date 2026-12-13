@@ -1,12 +1,16 @@
+import {displayedClue} from './displayed-clue';
 import {river} from '../../content/seed/water-day';
 import {FERRY_DOCK,HEIGHT,ROAD_LOOKOUT,SUPPLIES,WIDTH,type RegionCatalog} from '../../content/seed/regions';
 import type {WaterDay} from '../contracts/water-day';
-import {episodeChoiceProblem,episodeEntries,episodesForQuestion,eventPlace,experiences} from './episodes';
+import {episodeChoiceProblem,episodeEntries,episodesForQuestion,eventPlace,experiences,gateDeparture} from './episodes';
 import {elderDetail,elderRoutes} from '../contracts/story';
 import {episodeState,reachArea} from '../contracts/episode';
 import {departure,knownGeography,routeTo,type MapMarker} from './navigation';
 import {offerableErrand,reportableErrand,sceneErrand,type World} from './store';
 import {white} from '../contracts/whitebriar';
+import {vale} from '../contracts/moon-vale';
+import {valeLead,valeGoal,findSpot} from './moon-vale';
+import {caches} from '../contracts/bridge-run';
 import {abilities} from '../contracts/abilities';
 import {rowanCanTeach} from './abilities';
 import {canDiscussBread,canPreparePass,canPullWardenBell,villageClear,wardenBellAvailable,wardenCombatHint,wardenEngaged,whiteBattle} from './whitebriar';
@@ -14,12 +18,19 @@ import {localEncounters} from './encounters';
 import {resolveRoad} from '../contracts/connections';
 import {whitePlaceNames} from './white-place-names';
 import {canGuideOpeningActivity,firstStopSite} from './opening-interview';
+import {arrivalTopic} from './topics';
+import {instrumentJob,fieldTrial,validTrialMoves} from '../contracts/field-trial';
+import {windowRhythm} from '../contracts/window-rhythm';
+import {memories} from './river-lights';
 
 export type Goal = {id:string;title:string;area:string;target?:string;text:string;hint?:string;done:boolean;declined?:boolean};
 export function availableActivities(s:World,catalog:RegionCatalog,excludePerson?:string) {
   const result:{id:string;title:string;action:string}[]=[];
   const geo=knownGeography(s,catalog);
-  for(const g of goals(s,catalog)) {
+  // The nearest offer can be beyond the old three-item cutoff. Keep authored
+  // order within each group and prefer actions in the current scene.
+  const here=(g:Goal)=>Number(g.area===s.player.region);
+  for(const g of goals(s,catalog).sort((a,b)=>here(b)-here(a))) {
     if(g.done || g.declined || excludePerson && g.target===excludePerson || g.id==='seed/white/wish' || g.id===s.whitebriar?.destination?.eventId) continue;
     const view=describeGoal(s,catalog,g,geo);
     if(!view.reachable || view.waiting || view.ended) continue;
@@ -72,7 +83,8 @@ export function goals(s:World,catalog:RegionCatalog):Goal[] {
       const approach=w.passApproach;
       const wagon=s.player.region===white.village && !approach?.stampEvent && !s.facts.visited.includes(white.pass);
       if(wagon) result.push(seed('seed/white/chapter','残甲在追什么？',white.wagon,
-        '两副残甲都扑向了车印。可以看看车轮旁，也可以沿村东的路去断旗关。'));
+        w.bridgeRun?.landings[2]?'可以查看车轮下的东西，或沿村东的路去断旗关。':
+          '车轮下夹着东西。桥下有人喊救命！问问车夫，或直接往东闯关。'));
       else if(s.player.region===white.pass && !approach?.plan && canPreparePass(w,'screen')) {
         const target=!approach?.stampEvent?white.passCrank:w.inscription?white.passSignal:white.inscription;
         result.push(seed('seed/white/chapter','进入断旗关',target,target===white.passCrank?
@@ -82,7 +94,12 @@ export function goals(s:World,catalog:RegionCatalog):Goal[] {
         text:'沿村东的大路去断旗关。',done:false});
     }
     else result.push(seed('seed/white/chapter','断旗关已开',white.gate,'命令符文熄灭了。你带着通行路引，可以从敞开的关门出发。',true));
-    if((villageClear(w) || !w.alarm && s.pinnedGoal==='seed/white/wish') && !w.destination)
+    if(w.victory && memories(s,catalog).length>=3 && catalog.locate(white.mara)) {
+      result.push(seed('seed/white/lanterns','三盏归灯',white.mara,w.riverLight?
+        '桥下的灯漂远了。有一盏跟着我上了路。':'玛菈留了三盏河灯，等你拿沿途的故事来换。',!!w.riverLight));
+    }
+    if((villageClear(w) || !w.alarm && s.pinnedGoal==='seed/white/wish') && !w.destination &&
+        !s.activePackages.some(p=>p.anchorId===white.gate))
       result.push(seed('seed/white/wish','路引上的第一站',w.victory?white.gate:white.ivy,'告诉伊芙想去哪里，到了要做什么。'));
     if(w.destination) {
       const site=firstStopSite(s,catalog);
@@ -99,6 +116,24 @@ export function goals(s:World,catalog:RegionCatalog):Goal[] {
         '背篓人已经进关。可以去旧号台给药车指路。':'石棚里有人朝城门挥旗。可以去城门内侧偏南的旧号台回号。',!!w.watchSignals?.deliveryEvent));
     if(catalog.locate(white.saddle)) result.push(seed(white.saddle,'替粮仓配平驮架',white.saddle,
       w.packSaddle?.completedEvent?'货装稳了，你收下了一份口粮。':'去村南粮仓前，把货分到驮架两边，牵驴试走。',!!w.packSaddle?.completedEvent));
+    if(w.victory && catalog.locate(vale.trail)) {
+      const lead=valeLead(s);
+      result.push(seed(vale.journey,valeGoal,lead.at,lead.text,!!w.vale?.bond));
+    }
+    const here=catalog.get(s.player.region),warm=findSpot(s,here);
+    if(warm) result.push(seed(vale.footprint,'栗米的发现',warm.id,'青铃在响。去「'+displayedClue(here,warm,s.decisions).name+'」旁看看栗米找到了什么。'));
+    const run=w.bridgeRun;
+    if(run?.landings[0]) {
+      const cache=caches[run.finds?.length ?? 0];
+      result.push({id:'seed/white/patrol',title:'船长的私藏',area:white.village,
+        text:cache?.clue ?? '巡队的蓝帽子回到了船长头上。',done:!cache});
+    }
+    if(catalog.locate(white.boat)) result.push(seed(white.boat,'桥下的船长',white.boat,
+      run?.landings[2]?'托比和三只鸡都平安上岸了。':run?.landings[1]?'驾小艇进旧磨坊急弯，救起托比。':
+        run?.landings[0]?'回到木桥下的小艇，接回两只雏鸡。':'到旅店西南的木桥边，划小艇去救落水的船长。',!!run?.landings[2]));
+    if(run?.landings[2]) result.push(seed('seed/white/sunken-bell','沉铃湾的金光',run.landings[3]?white.toby:white.boat,
+      run.bell?run.bell.to==='inn'?'旅店门口又响起了开饭铃。':'船长带着铜铃上路了。':
+        run.landings[3]?'找岸边的托比，决定把铜铃挂在哪里。':'从木桥边划去沉铃湾，捞起两片铜铃。',!!run.bell));
     if(learned || rowanCanTeach(s)) result.push(seed('seed/white/ability','向洛安学招式',white.rowan,
       learned?'跟洛安学会了'+abilities[learned].name+'。':w.victory?'关门西北边能见到洛安。出发前可以试招，选一招学。':
         '村口安全了。马车西边的洛安愿意教你一招。可以先去试招，也可以直接进关。',!!learned));
@@ -139,6 +174,14 @@ export function goals(s:World,catalog:RegionCatalog):Goal[] {
     }
     if(w.rowanFollowup) result.push(seed('seed/white/rowan-note','洛安的巡关笔记',white.rowanNote,
       '洛安把巡关笔记留在关里西北边的墙脚下。',!!w.rowanNote));
+  }
+  for(const id of s.facts.visited) {
+    for(const p of catalog.all[id]?.places ?? []) {
+      if(!p.visitor || !p.text) continue;
+      const done=!!s.readTopics?.[arrivalTopic(p)];
+      if(!done || s.pinnedGoal===p.id) result.push({id:p.id,title:p.name+'来了',target:p.id,area:id,
+        text:done?'你和'+p.name+'说过话了。':'去听听'+p.name+'想说什么。',done});
+    }
   }
   if (d) {
     result.push(channelInquiry(d,s.player.region,catalog),
@@ -227,11 +270,11 @@ export type QuestMarker = {
 function episodeAction(s:World,catalog:RegionCatalog,g:Goal) {
   const region=catalog.all[g.id], episode=region?.episode;
   if(!episode) return;
-  const {node,past}=episodeState(episode,s.decisions?.[g.id]);
+  const {node,past,steps}=episodeState(episode,s.decisions?.[g.id]);
   const contract=episode.playContract;
   const at=node?.on==='choice'?catalog.locate(eventPlace(region,node.at)):undefined;
   const promises=contract?.promises ?? [];
-  if(!node || !at) return {node,past,offer:false,turnIn:undefined,blocked:undefined};
+  if(!node || !at) return {node,past,steps,offer:false,turnIn:undefined,blocked:undefined};
   const offer=promises.some(p=>p.acceptedBy.nodeId===node.id && !episodeChoiceProblem(s,catalog,region,node,p.acceptedBy.choiceIndex,false));
   const payoffs=promises.flatMap(p=>{
     const record=s.promiseLedger?.[region.id+'|'+p.id];
@@ -245,16 +288,19 @@ function episodeAction(s:World,catalog:RegionCatalog,g:Goal) {
     .map(entry=>entry.by.choiceIndex) ?? [];
   const choices=[...payoffs,...settlements];
   const turnIn=choices.find(index=>!episodeChoiceProblem(s,catalog,region,node,index,false));
-  return {node,past,at,offer,turnIn,blocked:turnIn===undefined?choices[0]:undefined};
+  return {node,past,steps,at,offer,turnIn,blocked:turnIn===undefined?choices[0]:undefined};
 }
 function status(s:World,catalog:RegionCatalog,g:Goal,step=episodeAction(s,catalog,g)):GoalState {
   const records=Object.values(s.promiseLedger ?? {}).filter(p=>p.regionId===g.id);
   if(g.declined) return 'declined';
   if(records.some(p=>p.state==='deferred')) return 'waiting';
   if(g.done) return records.some(p=>p.state==='failed' || p.state==='abandoned')?'ended':'done';
-  if(g.id==='seed/white/ability') return 'offer';
+  if(g.id==='seed/white/ability' || g.id==='seed/white/lanterns') return 'offer';
   if(g.id===white.saddle) return s.whitebriar?.packSaddle?'active':'offer';
+  if(g.id===white.boat) return s.whitebriar?.bridgeRun?'active':'offer';
+  if(g.id==='seed/white/sunken-bell') return g.target===white.toby?'ready_to_turn_in':'offer';
   if(g.id===white.watchSignals) return s.whitebriar?.watchSignals?'active':'offer';
+  if(g.id===vale.journey) return s.whitebriar?.vale?.call?'ready_to_turn_in':s.whitebriar?.vale?'active':'offer';
   if(g.id==='seed/white/chapter' && s.whitebriar?.alarm && !s.whitebriar.sword) return 'offer';
   if(g.id==='seed/white/wish' && s.whitebriar?.destination && (!s.whitebriar.victory || !firstStopSite(s,catalog))) return 'waiting';
   if(g.id==='seed/white/bread') {
@@ -288,11 +334,16 @@ function automatic(s:World,catalog:RegionCatalog,list:Goal[]) {
   const intent=s.whitebriar?.destination?.eventId ?? s.intentEvents?.[river.elder];
   const sequence=(id?:string)=>Number(id?.split(':').at(-1) ?? 0);
   const chapter=by('seed/white/chapter');
+  if(s.player.region===vale.id && by(vale.journey)) return by(vale.journey);
   if(chapter && !chapter.done) return chapter;
   if(!s.whitebriar && s.quest.stage==='active' && (!intent || sequence(s.quest.eventId)>sequence(intent))) return by('seed/supplies');
   const here=actionable.find(g=>g.area===s.player.region && catalog.all[g.id]?.story && s.errands?.[g.id]);
   if(here) return here;
-  const related=intent && episodesForQuestion(s,catalog,intent);
+  const related=intent?episodesForQuestion(s,catalog,intent):undefined;
+  if(!s.whitebriar && s.elderLead && intent && !related?.size) {
+    const request=list.find(g=>g.id==='seed/elder-news');
+    if(request)return request;
+  }
   const episodes=actionable.filter(g=>catalog.all[g.id]?.episode);
   const allEpisodes=list.filter(g=>catalog.all[g.id]?.episode);
   const promised=episodes.filter(g=>!related || related.has(g.id));
@@ -307,17 +358,26 @@ function automatic(s:World,catalog:RegionCatalog,list:Goal[]) {
   const engaged=Object.values(s.experienceLedger ?? {}).filter(e=>e.state==='engaged' && (!related || related.has(e.regionId) || e.eventSeq>sequence(intent)))
     .sort((a,b)=>b.eventSeq-a.eventSeq).map(e=>by(e.regionId)).find(g=>g && !g.done);
   const openingActivity=s.whitebriar?.victory && s.whitebriar.destination && !firstStopSite(s,catalog)
-    ? actionable.find(g=>(g.id===white.watchSignals || g.id===white.saddle) && g.area===s.player.region) : undefined;
-  return engaged ?? pending.find(g=>!g.done && s.decisions?.[g.id]?.length) ?? followup
-    ?? pending.find(g=>!g.done && g.area===s.player.region) ?? pending.find(g=>!g.done)
+    ? actionable.find(g=>g.area===s.player.region && (g.id===white.watchSignals || g.id===white.saddle ||
+      g.id===white.boat || g.id===vale.journey || g.id==='seed/white/ability')) : undefined;
+  const arrival=actionable.find(g=>g.area===s.player.region && g.id===g.target && catalog.locate(g.id)?.place.visitor);
+  const local=pending.find(g=>g.area===s.player.region);
+  const chapterNow=s.chapters?.at(-1),plan=s.upcomingPlan;
+  const leaving=chapterNow && (!chapterNow.result || (plan?.parentChapterRoot===chapterNow.rootEventId &&
+    plan.status!=='cancelled' && plan.status!=='promoted'));
+  // Arrivals are optional. Don't hide the work a route or a promise has just opened here.
+  return engaged ?? pending.find(g=>s.decisions?.[g.id]?.length)
+    ?? (followup?.area===s.player.region?followup:local) ?? arrival ?? followup ?? pending[0]
     ?? actionable.find(g=>s.errands?.[g.id]) ?? by('seed/white/bread') ?? (s.whitebriar?by('seed/white/wish'):by('seed/elder-news'))
-    ?? openingActivity ?? (s.ferryErrand && by('seed/watermark')) ?? by('seed/goals/channel') ?? by('seed/supplies');
+    ?? openingActivity ?? by(vale.footprint) ?? (s.ferryErrand && by('seed/watermark')) ?? by('seed/goals/channel') ?? by('seed/supplies')
+    ?? (!leaving?by('seed/white/lanterns'):undefined);
 }
 
 function instructions(s:World,catalog:RegionCatalog,g:Goal,state:GoalState,step:ReturnType<typeof episodeAction>,name?:string):Pick<NextActionView,'actionKind'|'instruction'|'requirementText'> {
   const say=(actionKind:NextActionView['actionKind'],instruction:string,requirementText?:string)=>({actionKind,instruction,requirementText});
   if(state==='ended' || state==='done' || state==='declined') return say('wait',g.text);
   const w=s.whitebriar;
+  if(g.id===g.target && catalog.locate(g.id)?.place.visitor) return say('talk',g.text);
   switch(g.id) {
     case 'seed/white/chapter':
       if(!w?.alarm) return say(g.target===white.ivy?'talk':'inspect',g.text);
@@ -331,7 +391,11 @@ function instructions(s:World,catalog:RegionCatalog,g:Goal,state:GoalState,step:
       return say('fight','避开守门人的重锤，等锤头卡住再出剑。');
     case 'seed/white/ability':
       return say('talk',w?.victory?'去关门西北边找洛安试招。':'出村前可以找马车西边的洛安试招。');
-    case white.saddle: case white.watchSignals:
+    case 'seed/white/sunken-bell': return say(g.target===white.toby?'turn_in':'inspect',g.text);
+    case 'seed/white/lanterns': return say('talk',s.player.region===white.village?
+      '去旅店找玛菈，一起到桥头放河灯。':'想歇脚时，回木桥村找玛菈放河灯。也可以继续赶路。');
+    case vale.journey: return say(g.target===vale.camp?'turn_in':'inspect',g.text);
+    case vale.footprint: case 'seed/white/patrol': case white.boat: case white.saddle: case white.watchSignals:
       return say('inspect',g.text);
     case 'seed/white/bread':
       if(!w?.breadSack?.decision) return state==='waiting'?
@@ -361,7 +425,7 @@ function instructions(s:World,catalog:RegionCatalog,g:Goal,state:GoalState,step:
       if(state==='ready_to_turn_in') return say('turn_in','回渡口告诉阿芦，石柱露出了几道刻痕。','选择“报水痕，领 3 金币”。');
       return say('inspect','去北路东边的望台，看石柱上露出了几道水痕。');
     case 'seed/elder-news':
-      if(state==='waiting') return say('wait','等桑婆婆打听到消息，再去井边问她。');
+      if(state==='waiting') return say('wait',g.text+'　有了消息，再去井边问桑婆婆。');
       return say('talk',g.target===FERRY_DOCK?'去渡口找阿芦，问下一趟船去哪。':'去井边找桑婆婆，问附近的去处。');
     case 'seed/goals/channel':
       return say('inspect','去'+(name ?? '北坡')+'查看水痕，找昨夜的水从哪边退走。');
@@ -394,20 +458,54 @@ function instructions(s:World,catalog:RegionCatalog,g:Goal,state:GoalState,step:
   const place=name ?? '约好的地方';
   switch(node?.on) {
     case 'choice': {
+      const trial=fieldTrial(region.episode,node);
+      if(trial){
+        const memo=s.trialNotes?.[region.id];
+        if(memo && memo.hash===region.contentHash && memo.node===node.id && memo.moves.length && validTrialMoves(trial,memo.moves)){
+          const saved=trial==='echo'?'上次的 '+memo.moves.length+' 个音还在。':'上次的进度还在。';
+          return say('inspect','回到'+place+'继续'+instrumentJob(trial,place)[0]+'。'+saved);
+        }
+        return say('inspect','到'+place+'，'+instrumentJob(trial,place)[1]+'。');
+      }
+      const rhythm=windowRhythm(region.episode,node);
+      if(rhythm)return say('inspect','去找'+place+'，试试'+(rhythm.well?'井边':rhythm.rail?'木轨上':'敲窗')+'的暗号。');
+      const single=node.choices.length===1?node.choices[0]:undefined;
+      if(single?.action?.kind==='fixture' && single.action.operation==='start-performance')
+        return say('inspect','到'+place+'，给乐手开场的信号。');
+      if(single?.action?.kind==='fixture' && single.action.operation==='rest-stage')
+        return say('inspect','听够了就回到'+place+'，示意收场。');
+      if(step?.steps.some(s=>s.node.trial && s.node.at===node.at) && node.choices.length>1)
+        return say('inspect','在'+place+'旁，决定下一步怎么做。');
+      const depart=gateDeparture(s,region);
+      if(depart?.node===node.id) return say('reach','在关门处选择“'+node.choices[depart.index].label+'”。');
       const target=g.target && catalog.locate(g.target);
       const cost=node.choices.length===1 && node.choices[0].pay;
       if(cost && cost.item!=='gold' && step?.past.at(-1)?.gain?.item===cost.item && name)
         return say('turn_in','带'+cost.amount+'份'+(cost.item==='grain'?'粮食':'草药')+'去找'+name+'。');
-      if(target && ['sign','anchor'].includes(target.place.kind)) return say('inspect','查看'+place+'。');
+      if(target && ['sign','anchor'].includes(target.place.kind)) {
+        const action=node.choices.length===1 && node.choices[0].label.trim();
+        if(action && !cost && !node.choices[0].gain && !node.choices[0].open && !node.choices[0].via &&
+          action.length<=22 && /^(跟着|沿着|托起|顺着|照着|拨动|推开|取下|转动|扶起|扶正|点亮|摇响|拼回|敲响|点起|对照|翻开|比对|调好|拉动|绕过)/.test(action))
+          return say('inspect',action.replace(/[。！]$/,'')+'。');
+        return say('inspect','查看'+place+'。');
+      }
       return say('talk',name?'去找'+name+'，听听对方怎么说。':'位置还没找到。');
     }
-    case 'reach': return say('reach',name?'走到'+name+'附近。':'走到地图标出的调查范围。');
+    case 'reach': return say('reach',name?(node.tile?'走到'+name+'上。':'走到'+name+'附近。'):'走到地图标出的地点。');
     case 'enter': return say('reach','前往'+(catalog.all[g.area]?.name ?? '约好的地区')+'。');
     case 'harvest': return say('collect',name?'采集'+name+'。':'到当地采'+(node.item==='herb'?'草药':node.item==='grain'?'野麦':'约好的东西')+'。');
-    case 'victory': case 'evade': return say('fight',(node.on==='victory'?'击退':'避开攻击，躲过')+(name ?? '当地的敌人')+'。');
+    case 'victory': return say('fight','击退'+(name ?? '当地的敌人')+'。');
+    case 'evade': {
+      const ghost=localEncounters(s,g.id).find(e=>e.observation==='trace');
+      const fox=localEncounters(s,g.id).find(e=>e.behavior==='fox' && e.observation==='evade');
+      const moth=localEncounters(s,g.id).find(e=>e.behavior==='moth' && e.observation==='evade');
+      if(moth) return say('fight','走近'+moth.name+'，先留在圆心。外圈一散就走开一步。');
+      if(fox)return say('fight','走近'+fox.name+'，等第二声再离开爪印。');
+      return say('fight',ghost?'靠近'+ghost.name+'留下的余影，脚下亮起蓝叉后走开一步。':'避开攻击，躲过'+(name ?? '当地的敌人')+'。');
+    }
     case 'rest': return say('reach','到当地的营火旁休息。');
     case 'buy': case 'sell': return say('talk','去当地货摊'+(node.on==='buy'?'买下':'卖掉')+(node.item==='herb'?'草药':node.item==='grain'?'粮食':'约好的东西')+'。');
-    case 'traverse': return say('reach','沿约好的路口走过去。');
+    case 'traverse': return say('reach',g.hint ?? '沿约好的路口走过去。');
     case 'work': return say('inspect','去'+place+'，选择“'+node.choices[0].label+'”。');
     default: return say('inspect',name?'去查看'+name+'。':'位置还没找到。');
   }
@@ -419,7 +517,7 @@ export function describeGoal(s:World,catalog:RegionCatalog,g:Goal,geo=knownGeogr
   const target=g.target && catalog.locate(g.target);
   const areaId=target?target.region.id:g.area;
   const area=geo.known.has(areaId)?catalog.get(areaId):undefined;
-  const targetPlace=target && target.region.id===area?.id?target.place:undefined;
+  const targetPlace=target && target.region.id===area?.id?displayedClue(target.region,target.place,s.decisions):undefined;
   const path=routeTo(s,catalog,areaId,geo);
   const here=area?.id===s.player.region;
   let marker:MapMarker|undefined=path.marker;
@@ -441,7 +539,14 @@ export function describeGoal(s:World,catalog:RegionCatalog,g:Goal,geo=knownGeogr
         const x=Math.floor(bounds.x/4)*4,y=Math.floor(bounds.y/4)*4;
         targetArea={x,y,w:Math.min(4,(area.grid?.width ?? WIDTH)-x),h:Math.min(4,(area.grid?.height ?? HEIGHT)-y)};
       }
-      if(here) marker={...targetArea,kind:'area',name:'约好的调查范围'};
+      if(here) {
+        const east=(bounds.x+bounds.w/2)/(area.grid?.width ?? WIDTH);
+        const south=(bounds.y+bounds.h/2)/(area.grid?.height ?? HEIGHT);
+        const side=(east<.35?'西':east>.65?'东':'')+(south<.35?'北':south>.65?'南':'');
+        const land=node.tile==='changed-land' && past.flatMap(c=>c.land?[c.land.tile]:[]).at(-1);
+        const noun=land?{b:'新铺的木板',p:'新开的土路',c:'石路',s:'浅滩',g:'草地',w:'水边'}[land]:'标记点';
+        marker={...targetArea,kind:'area',name:(side?side+'侧':'中间')+noun};
+      }
     }
     if(here && node?.on==='traverse') {
       marker=node.choices.map(c=>catalog.connections[resolveRoad(g.id,c.via!)]).flatMap(road=>{
@@ -451,11 +556,12 @@ export function describeGoal(s:World,catalog:RegionCatalog,g:Goal,geo=knownGeogr
     }
     if(here && (node?.on==='victory' || node?.on==='evade')) {
       const promise=Object.values(s.promiseLedger ?? {}).find(p=>p.regionId===g.id && p.state==='progress');
-      const foes=localEncounters(s).filter(f=>f.hp>0 && (!promise || promise.targetRefs.includes(f.id)));
+      const foes=localEncounters(s).filter(f=>node.on==='evade'? f.behavior!=='pursue' && (f.hp>0||f.observation==='trace') :
+        f.hp>0 && (!promise || promise.targetRefs.includes(f.id)));
       if(foes.length===1) {
         const foe=foes[0];
         actionTarget=foe.id;
-        marker={x:foe.x,y:foe.y,name:foe.name,kind:'area'};
+        marker={x:foe.x,y:foe.y,name:foe.name+(foe.observation==='trace'?'的余影':''),kind:'area'};
       }
     }
   }
@@ -472,6 +578,20 @@ export function describeGoal(s:World,catalog:RegionCatalog,g:Goal,geo=knownGeogr
   const evidence=Object.values(s.edits?.evidence ?? {}).filter(e=>receipts.some(r=>r.eventId===e.eventId) || e.at===g.target);
   const note=promises.find(p=>p.state==='deferred')?.defer?.remaining;
   const actionDetails=instructions(s,catalog,g,state,step,here?marker?.name ?? targetPlace?.name:targetPlace?.name);
+  if((step || g.id==='seed/white/lanterns') && !here && !waiting && !ended && path.marker && path.path.length) {
+    const first=path.path[0].ends.find(end=>end.region!==s.player.region);
+    const via=first && catalog.get(first.region).name;
+    if(g.id==='seed/white/lanterns' && via && path.path.length>1) {
+      actionDetails.instruction='玛菈邀你回木桥村放河灯。想回去的话，先往'+via+'走。';
+    }else if(via && step?.node?.on==='traverse' && g.hint && path.path.length===1 && path.marker.kind==='exit'){
+      actionDetails.instruction=g.hint;
+    }else if(via) {
+      const how=path.marker.kind!=='place'?'沿出口':
+        path.marker.action==='map-person:'+white.gate?'从断旗关出发，':'从'+path.marker.name+'身旁的通道';
+      actionDetails.instruction=(path.path.length>1?'先':'')+how+'去'+via+'。'+
+        (path.path.length===1 && targetPlace?'到那里找'+targetPlace.name+'。':'');
+    }
+  }
   const nextAction:NextActionView={goalId:g.id,state,...actionDetails,
     ...(!waiting && !ended && {regionId:area?.id,targetId:actionTarget,targetArea,nextExit:!here?path.marker:undefined}),
     ...(!waiting && !ended && !here && !path.marker && {requirementText:path.reason})};

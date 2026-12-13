@@ -302,7 +302,7 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
     await crossing?.afterArrival(first);
     log('实际进入首站',{hash:first.contentHash,region:first.regionId});
     await captureFixtures();
-    await page.waitForTimeout(240); // The ordinary crossing flash lasts 180 ms.
+    await page.waitForTimeout(240); // Let the arrival UI settle before recording it.
     await page.screenshot({path:path.join(art,'首站.png')});
     await performanceCheck?.entry(first,await saved());
     if(process.argv.includes('--check-concert-arrival')) {

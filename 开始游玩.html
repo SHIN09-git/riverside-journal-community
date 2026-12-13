@@ -1,38 +1,96 @@
 <!doctype html>
-<html lang="zh-CN" data-archive="">
+<html lang="zh-CN" data-archive="" data-player="">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>开始游玩 · 无名旅人拒绝终章</title>
 <style>
   * { box-sizing: border-box; }
-  :root { color-scheme: light; font: 17px/1.65 system-ui, "Microsoft YaHei", sans-serif; color: #26392e; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #203a34; }
-  main { width: min(1080px, 94vw); margin: 5vh auto; background: #fbf5e7; box-shadow: 0 16px 60px #12262080; }
-  header {
-    display: flex; align-items: end; min-height: clamp(190px, 34vh, 390px); padding: 28px clamp(24px, 5vw, 70px);
-    background: linear-gradient(0deg, #17332dde, transparent 72%), url('./src/client/assets/river-dawn.webp') center 55% / cover;
+  :root { color-scheme: dark; --gold:#ffe4a2; --text:#fff2d8; --ink:#261e32; --serif: KaiTi, STKaiti, "Songti SC", SimSun, serif;
+    color:var(--text); background:#151c31; font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif; }
+  body, p, h1, h2 { margin:0; }
+  #dawn, .opening-art, #dawn::after { position:absolute; inset:0; }
+  main { height:100vh; height:100dvh; min-height:540px; position:relative; isolation:isolate; display:grid; justify-items:center; }
+  #dawn { z-index:-1; background:linear-gradient(#1e2847 5%,#704e6b 32%,#935958 51%,#1b2133 80%); }
+  .opening-art { display:grid; place-content:center; overflow:hidden; }
+  canvas { display:block; image-rendering:pixelated; }
+  #dawn::after { content:""; background:linear-gradient(transparent 66%,#0a102534 76%,#080e2385),radial-gradient(ellipse at 50% 42%,transparent 57%,#060b1f83); }
+  header { position:absolute; top:10%; display:grid; justify-items:center; font-family:var(--serif); text-shadow:0 2px #662f39, 0 4px #24162b, 0 6px 14px #1c1830; }
+  h1 { font-size:clamp(30px,min(8.3vw,10.7vh),132px); letter-spacing:.08em; text-indent:.08em; line-height:1.35; color:var(--gold); }
+  header p { font-weight:700; font-size:clamp(16px,2.7vh,32px); letter-spacing:.23em; text-indent:.23em; }
+  .rule { height:2px; margin:.75em 0; width:59%; position:relative; background:linear-gradient(90deg,transparent,#ffdfa0 45%,#ffdfa0 55%,transparent); }
+  .rule::before { content:""; width:7px; height:7px; position:absolute; top:50%; left:50%; background:#ab4147; border:2px solid #ffe09c; outline:2px solid #46273c; transform:translate(-50%,-50%) rotate(45deg); }
+  footer { position:absolute; bottom:6.5%; inset-inline:5.8%; display:flex; justify-content:space-between; align-items:center; font-size:clamp(15px,min(1.5vw,2.3vh),24px); text-shadow:0 2px #090c1d,0 0 8px #090c1d; }
+  .steps { max-width:39vw; }
+  .steps b { display:block; font:bold 1.5em/1.45 var(--serif); color:var(--gold); margin-bottom:.18em; }
+  .steps p { line-height:1.72; }
+  .actions { display:grid; justify-items:center; position:relative; gap:.55em; }
+  button { color:inherit; font:inherit; border:0; cursor:pointer; background:transparent; }
+  .travel { display:flex; align-items:center; justify-content:center; gap:.7em; background:#f6d394; padding:.68em 1.6em; font-weight:700; font-size:1.22em; color:#382439;
+    border:2px solid #ffecaf; box-shadow:inset 0 -3px #db9a68,0 0 0 2px #985341,0 0 0 4px #261d33,0 4px 0 4px #130f21; }
+  .travel svg { height:1.1em; width:1.1em; fill:currentColor; }
+  .travel:hover { background:#ffe7ad; }
+  .travel:active { transform:translateY(2px); }
+  .quiet { padding:.28em .7em; font-size:.94em; text-shadow:0 1px 3px #080b23; color:#f6ddb2; }
+  .quiet:hover { text-decoration:underline; text-underline-offset:.28em; color:white; }
+  :focus-visible { outline:3px solid #fff5ca; outline-offset:6px; }
+  output { font-size:.94em; color:var(--gold); }
+  #status { position:absolute; bottom:calc(100% + 1.1em); padding:.2em .7em; white-space:nowrap; background:#15192be8; }
+  #status:empty { display:none; }
+  dialog { background:#20253a; border:2px solid #ffda98; box-shadow:0 0 0 3px #25162f,0 14px 54px #08091a9e; width:min(620px,91vw); color:inherit; padding:clamp(18px,3vw,36px); }
+  dialog::backdrop { background:#10112bbc; }
+  h2 { color:var(--gold); font:bold 29px/1.35 var(--serif); }
+  dialog p { margin:.8em 0; }
+  textarea { width:100%; padding:12px 16px; background:#161a2d; color:#fff5db; font:inherit; border:1px solid #8d7767; resize:vertical; }
+  .choices { display:flex; gap:16px; align-items:center; margin-top:16px; flex-wrap:wrap; }
+  .choices .travel { padding:.45em 1.2em; font-size:1em; }
+  #version { position:absolute; bottom:1.5%; left:5.8%; font:13px/1.2 system-ui,sans-serif; color:#d4c1af; letter-spacing:.05em; }
+  @media (max-width:810px) {
+    footer { inset-inline:4%; bottom:4%; font-size:14px; }
+    .steps { max-width:42vw; }
+    .steps b { font-size:1.36em; }
+    .travel { font-size:1.06em; padding:.7em 1em; }
+    #version { left:4%; bottom:1%; font-size:11px; }
   }
-  h1 { color: #fff1d1; margin: 0; font: bold clamp(40px, 6vw, 76px)/1.24 "Songti SC", SimSun, serif; letter-spacing: .12em; }
-  section { padding: 24px clamp(24px, 5vw, 70px) 32px; }
-  p { margin: 0 0 14px; }
-  textarea { display: block; width: 100%; padding: 15px 18px; border: 1px solid #bdba9e; border-radius: 3px; resize: vertical;
-    background: #fffdf5; color: inherit; font: inherit; line-height: 1.65; }
-  footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 16px; }
-  button { border: 1px solid #294938; border-radius: 3px; padding: 10px 24px; background: #294938; color: #fff4da; font: inherit; font-weight: 650; cursor: pointer; }
-  button:hover { background: #385f46; }
-  :focus-visible { outline: 3px solid #a77325; outline-offset: 3px; }
-  output { font-size: .92rem; color: #4a5b4f; }
+  @media (max-width:600px) {
+    footer { background:#10142be3; padding:1em; flex-direction:column; gap:1em; bottom:0; inset-inline:0; }
+    .steps { max-width:none; text-align:center; }
+    .steps b { display:none; }
+    .actions { display:flex; }
+    #version { top:1%; bottom:auto; }
+    .quiet { padding:.25em; }
+    header { top:12%; }
+  }
 </style>
 <main>
-  <header><h1>无名旅人拒绝终章</h1></header>
-  <section>
-    <p>把指令发给能操作你电脑的 Agent。收到本机链接后，打开游戏。在木桥村先找带标记的引路人伊芙，告诉她你想去哪里。</p>
-    <textarea id="prompt" aria-label="游玩指令" readonly rows="4"></textarea>
-    <footer><button id="copy" type="button">复制游玩指令</button><output id="status" aria-live="polite"></output></footer>
-  </section>
+  <div id="dawn" aria-hidden="true"><div class="opening-art"></div></div>
+  <header><h1>无名旅人拒绝终章</h1><div class="rule"></div><p>下一站，你想去哪里？</p></header>
+  <footer>
+    <div class="steps">
+      <b>从木桥村出发</b>
+      <p>把指令发给能操作电脑的 Agent。<br>打开它发回的本机链接，去村中找伊芙。</p>
+    </div>
+    <div class="actions">
+      <output id="status" aria-live="polite"></output>
+      <button class="travel" id="copy" type="button">
+        <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 1h10v2H3v9H1zM5 5h10v10H5zM7 7v6h6V7z" fill-rule="evenodd"/></svg>复制游玩指令</button>
+      <button class="quiet" id="show" type="button" aria-haspopup="dialog">查看指令与续玩方式</button>
+    </div>
+  </footer>
+  <small id="version"></small>
 </main>
+<dialog aria-labelledby="instructions">
+  <h2 id="instructions">踏上旅途</h2>
+  <p>在 Agent 里选好游戏文件夹，再发送下面的指令。首次安装需要联网。后台续写会用到你的作者额度，使用聊天续写时请保持会话运行。</p>
+  <textarea id="prompt" aria-label="游玩指令" readonly rows="5"></textarea>
+  <p>下次把同一句话发到同一文件夹的会话里，用原来的浏览器和地址继续。出发后按 Esc 可查看新地图进度。</p>
+  <div class="choices">
+    <button class="travel" id="copy-again" type="button">复制游玩指令</button>
+    <button class="quiet" id="close" type="button">返回</button>
+    <output id="feedback" aria-live="polite"></output>
+  </div>
+</dialog>
 <script>
-  const archive = document.documentElement.dataset.archive;
+  const {archive, player} = document.documentElement.dataset;
   let source = new URL(archive || './', location.href);
   let kind = archive ? '源码包' : '项目目录';
   if (!archive && location.protocol !== 'file:') {
@@ -51,17 +109,32 @@
   const address = source.protocol === 'file:'
     ? (source.host ? '//' + source.host : '') + decodeURIComponent(source.pathname).replace(/^\/(?=[A-Za-z]:\/)/, '')
     : source.href;
-  const prompt = document.querySelector('#prompt');
-  prompt.value = '请按 PLAY.md 在我当前选中的项目文件夹启动或续玩《无名旅人拒绝终章》。' + kind + '在「' + address +
-    '」。由你用当前模型和思考档位接手续写，把实际游戏目录和本机游玩链接发给我。';
-  document.querySelector('#copy').addEventListener('click', async () => {
+  const promptBox = document.querySelector('#prompt');
+  const local = player && location.protocol === 'file:' && !archive;
+  document.querySelector('#version').textContent = local ? 'v' + player : '';
+  const locationHint = local
+    ? '本地玩家包 v' + player + ' 在「' + address + '」，如需安装请用包内安装器的 --from-player，保留已有存档。'
+    : kind + '在「' + address + '」。';
+  promptBox.value = '请按 PLAY.md 在我当前选中的项目文件夹启动或续玩《无名旅人拒绝终章》。' + locationHint +
+    '由你用当前模型和思考档位接手续写，把实际游戏目录和本机游玩链接发给我。';
+  const dialog = document.querySelector('dialog');
+  const statusLine = document.querySelector('#status');
+  const feedback = document.querySelector('#feedback');
+  document.querySelector('#show').onclick = () => { feedback.textContent = ''; dialog.showModal(); };
+  document.querySelector('#close').onclick = () => dialog.close();
+  promptBox.onclick = () => promptBox.select();
+  async function copy() {
     let copied = false;
-    try { await navigator.clipboard.writeText(prompt.value); copied = true; }
+    try { await navigator.clipboard.writeText(promptBox.value); copied = true; }
     catch {
-      prompt.focus(); prompt.select();
+      if (!dialog.open) dialog.showModal();
+      promptBox.focus(); promptBox.select();
       try { copied = document.execCommand('copy'); } catch {}
     }
-    document.querySelector('#status').textContent = copied ? '已复制，发给你的 Agent 即可。' : '指令已选中，请用系统复制快捷键复制。';
-  });
+    const msg = copied ? '已复制，发给你的 Agent 即可。' : '已选中指令，请按系统复制快捷键。';
+    statusLine.textContent = feedback.textContent = msg;
+  }
+  document.querySelector('#copy').onclick = document.querySelector('#copy-again').onclick = copy;
 </script>
+<script src="./scripts/invitation-art.js"></script>
 </html>

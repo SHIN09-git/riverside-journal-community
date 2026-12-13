@@ -150,7 +150,7 @@ export async function checkConfiguredAuthor(config = snapshotAuthorSettings()) {
 export async function openConfiguredAuthor(dir,config,signal,{meter,providerSessionId} = {}) {
   const route = authorRoute(config.route);
   if (config.connectionFingerprint && config.connectionFingerprint !== authorConnectionFingerprint(route))
-    throw Error('原作者的连接配置已更改。请用当前作者设置继续保留的草稿。');
+    throw Object.assign(Error('原作者的连接配置已更改。请用当前作者设置继续保留的草稿。'),{code:'author_connection_changed'});
   if (config.route === 'mock') throw Error('本地模拟作者直接使用游戏测试稿。');
   if (config.route === 'host') return authorTransportWriter(config,hostAuthorTransport(config),meter);
   if (codex(config.route)) return openSceneStream(dir,await sceneCli(),signal,{meter,config,providerSessionId});

@@ -9,11 +9,13 @@ import {deliveryScope} from '../contracts/scene-authoring.ts';
 export {sceneAuthoringContract} from '../contracts/scene-authoring.ts';
 import { authorFactPredicates } from '../contracts/candidate.ts';
 import { episodePrompt,knownEpisodeFacts,openingConcert } from './episode-author.mjs';
+import {availablePlaybooks,expandPlaybook,playbookShape,selectedPlaybook,selectedBrief,submittedPlaybook,revisePlaybookBrief} from './playbooks.mjs';
 import {mechanicPrompt,mechanicShapeFor,requestsSluice,sluiceBrief} from './mechanic-author.mjs';
 import { sampleEpisode } from '../../content/authoring/sample-episode.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {languageProfileIdentity,recordLanguageProfile} from './author-language.mjs';
 import { Authors } from './authors.mjs';
+import {branchAction,branchPrompt,branchShape} from './branch-action.mjs';
 import { authorUsage } from './author-usage.mjs';
 import { runtimeDir } from './local.mjs';
 import {collectPlayerText} from './player-text.mjs';
@@ -30,8 +32,12 @@ export const authors = new Authors(async (target,signal,config,{providerSessionI
   await mkdir(dir, { recursive: true });
   return openConfiguredAuthor(dir,config,signal,{meter:authorUsage(target),providerSessionId});
 },snapshotAuthorSettings);
+import {coastBrief,coastDraft,coastShape,registeredCoast} from './coast.mjs';
 export function destinationPrompt(request, feedback) {
+  if(registeredCoast(request))return coastBrief(request,feedback);
   if(request.activity?.world && requestsSluice(request)) return sluiceBrief(request,feedback);
+  const book=request.activity?.world && selectedPlaybook(request);
+  if(book) return selectedBrief(request,book,feedback);
   if (request.activity?.world) return [episodePrompt(request, feedback),
     !request.deliveryScope && !openingConcert(request) && request.planningFacts?.capabilities.includes('interaction/v1') && mechanicPrompt].filter(Boolean).join('\n\n');
   const activity = request.activity;
@@ -88,6 +94,12 @@ export async function generateDestination(dir,request,signal,feedback,progress =
   const authorConfig = recovery.authorConfig ?? request.authorConfig ?? snapshotAuthorSettings(request.authorPreference);
   const options = { authorConfig,capture:recovery.capture,providerSessionId:recovery.providerSessionId,attemptId:recovery.attemptId,
     recoveredText:recovery.recoveredText };
+  if(recovery.designReplan?.format==='branch_action_v1'){
+    const grant=recovery.designReplan,plan=branchAction(grant.draft,grant);
+    if(!plan)throw Error('分支设计所依据的场景已改变。');
+    return authors.draft(request.target,dir,branchShape(plan),branchPrompt(grant.draft,plan,request.journey?.goal),
+      signal,progress,{...options,repair:true,artifactKind:'patch'});
+  }
   if(textRepair && authorConfig.route!=='mock') {
     const {draft,paths}=textRepair;
     const fields=collectPlayerText(draft).filter(field=>paths.includes(field.path));
@@ -109,13 +121,15 @@ export async function generateDestination(dir,request,signal,feedback,progress =
       feedback,JSON.stringify(recovery.repair)].filter(Boolean).join('\n\n');
     return authors.draft(request.target,dir,draftPatchSchema,prompt,signal,progress,{...options,repair:true,artifactKind:'patch'});
   }
-  let prompt = destinationPrompt(request,feedback);
+  const previous=submittedPlaybook(recovery.fullRevision?.draft);
+  const revising=previous && availablePlaybooks(request).includes(previous) && !recovery.designReplan ? previous : undefined;
+  let prompt = revising ? revisePlaybookBrief(request,revising,recovery.fullRevision) : destinationPrompt(request,feedback);
   if (recovery.designReplan) prompt += '\n\n宿主批准在尚未发布的草稿中重拟指定分支。提交同一输出结构的完整候选。'+
     '仅重拟所列根节点、专属后继及其操作、结尾和回访；新节点必须接在这些分支上。可调整直接前驱介绍该分支的句子。'+
     '逐项保留范围外节点和选项、开场入口、地点身份、已有线路、已知事实引用、玩家确认意图、已接受约定和原存档状态。'+
     '只有修复分支实际引用的新人物才能加入场景。玩家实际做完才发生变化。不要输出宿主权限或控制字段。\n'+
     JSON.stringify(recovery.designReplan);
-  else if (recovery.fullRevision) prompt += '\n\n上一稿的实际校验结果及原稿如下。保留仍有效的地点、角色、事实和玩家目标，只补齐缺失部分或改正列出的错误。\n'+
+  else if (recovery.fullRevision && !revising) prompt += '\n\n上一稿的实际校验结果及原稿如下。保留仍有效的地点、角色、事实和玩家目标，只补齐缺失部分或改正列出的错误。\n'+
     (recovery.fullRevision.reviewedCopyPaths ? '只改 reviewedCopyPaths 列出的已有文字，按审读意见同步各处陈述。其他字段和数组顺序均保留原样。\n' : '')+
     JSON.stringify(recovery.fullRevision);
   else if (recovery.partial) prompt += '\n\n这是上次中断前的公开草稿。可以沿用其中已有的有效内容，按本轮事实补成完整候选。\n'+
@@ -129,6 +143,7 @@ export async function generateDestination(dir,request,signal,feedback,progress =
         const {sampleMechanic} = await import('../../content/authoring/sample-mechanic.mjs');
         return sampleMechanic(request);
       }
+      if(registeredCoast(request))return coastDraft(request);
       return sampleEpisode(request,feedback);
     }
     const sampleDraft = JSON.parse(
@@ -192,7 +207,7 @@ export async function generateDestination(dir,request,signal,feedback,progress =
       arrival: '船工记下了你的口信「' + request.intent.slice(0, 40) + '」，请从旧驿门循绿棚而来。'
     };
   }
-  const shape = destinationSchema(request);
+  const shape = destinationSchema(request,revising);
   const planned = Boolean(activity?.world && request.planningFacts);
   let reportedKind;
   const onProposalKind = kind => {
@@ -208,7 +223,8 @@ export async function generateDestination(dir,request,signal,feedback,progress =
   return normalizeDestinationDraft(request,result);
 }
 
-export function destinationSchema(request) {
+export function destinationSchema(request,revisionBook) {
+  if(registeredCoast(request))return coastShape;
   const activity = request.activity;
   const sluice=requestsSluice(request);
   const scope=!sluice && request.deliveryScope ? deliveryScope.parse(request.deliveryScope) : undefined;
@@ -225,9 +241,16 @@ export function destinationSchema(request) {
       return [p];
     });
     const basis={causes:z.array(z.enum(ids)).min(1).max(6),reads:z.array(z.union(predicates)).max(8)};
+    const compact=sluice?undefined:playbookShape(request);
+    if(compact && revisionBook && availablePlaybooks(request).includes(revisionBook)) {
+      const content=compact.safeExtend({playbook:z.literal(revisionBook)});
+      return z.strictObject({proposal:z.strictObject({kind:z.literal('episode'),...basis,content})});
+    }
+    const selected=compact&&selectedPlaybook(request);
+    const episode=selected?compact:compact?z.union([shape,compact]):shape;
     return z.strictObject({proposal:z.union([
-      ...(sluice?[]:[z.strictObject({kind:z.literal('episode'),...basis,content:shape})]),
-      ...(!scope && request.planningFacts.capabilities.includes('interaction/v1')?[z.strictObject({kind:z.literal('mechanic'),
+      ...(sluice?[]:[z.strictObject({kind:z.literal('episode'),...basis,content:episode})]),
+      ...(!selected && !scope && request.planningFacts.capabilities.includes('interaction/v1')?[z.strictObject({kind:z.literal('mechanic'),
         ...basis,content:mechanicShapeFor(activity.world)})]:[]),
       z.strictObject({kind:z.enum(['capability_gap','asset_gap']),need:z.string().min(2).max(160)})
     ])});
@@ -240,6 +263,7 @@ export function parseDestinationDraft(request,raw) {
 }
 
 function normalizeDestinationDraft(request,result) {
+  if(registeredCoast(request))return coastDraft(request,result.proposal.content);
   if (!request.activity?.world || !request.planningFacts) return result;
   if (['capability_gap','asset_gap'].includes(result.proposal.kind)) {
     const resource=result.proposal.kind==='asset_gap';
@@ -248,13 +272,24 @@ function normalizeDestinationDraft(request,result) {
     else error.capabilityGap=true;
     throw error;
   }
-  return {...result.proposal.content,...(result.proposal.kind==='mechanic' && {_mechanic:true}),
+  const content=result.proposal.content;
+  if(result.proposal.kind==='episode' && !content.playbook && request.deliveryScope) {
+    // At the transport boundary only. Validation, restart, review and game code
+    // consume exactly the same canonical draft that existing authors produce.
+    for(const node of content.episode.moments) {
+      if(node.on!=='choice' && node.reading===null) delete node.reading;
+      for(const choice of node.choices) {
+        if(!Object.hasOwn(choice,'open')) Object.assign(choice,{open:false,pay:null,gain:null,land:null,witness:null,visitor:null});
+      }
+    }
+  }
+  return {...(content.playbook?expandPlaybook(request,content):content),...(result.proposal.kind==='mechanic' && {_mechanic:true}),
     authorBasis:{causes:result.proposal.causes,reads:result.proposal.reads}};
 }
 export async function generateStructuredDraft(dir, shape, prompt, signal, progress, options = {}) {
   recordLanguageProfile(dir);
   await writeFile(path.join(dir, 'prompt.txt'), prompt);
-  const schema = z.toJSONSchema(shape);
+  const schema = z.toJSONSchema(shape,{reused:'ref'});
   delete schema.$schema;
   const schemaFile = path.join(dir, 'draft.schema.json'),
     out = path.join(dir, options.repair ? 'repair.json' : 'draft.json');

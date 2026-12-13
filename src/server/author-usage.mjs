@@ -35,6 +35,7 @@ class WorldUsage {
     const totals={calls:0,input_tokens:0,output_tokens:0};
     let missing=0;
     for(const records of this.branches.values()) for(const r of records.values()) {
+      if(r.stage==='not_submitted')continue;
       totals.calls++;
       if(!Number.isSafeInteger(r.usage?.input_tokens) || !Number.isSafeInteger(r.usage?.output_tokens)) missing++;
       for(const k of ['input_tokens','output_tokens']) totals[k]+=r.usage?.[k] ?? 0;

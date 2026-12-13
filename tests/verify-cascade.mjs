@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {enterGame,revealReply} from './game-input.mjs';
+import {walker} from './verify-water-day.mjs';
 
 async function pageListeners(page) {
   const devtools=await page.context().newCDPSession(page),counts={};
@@ -89,14 +90,14 @@ export async function verifyCascade({page,btn,saved,tile,travel,until,whenState,
       source:c.provenance.mode,residentAreas:c.affectedRegionIds,at:Date.now()});
     return {ref,seq};
   }
-  const dismiss=async()=>{ if(await page.locator('dialog').isVisible()) await page.keyboard.press('Escape'); };
+  const {dismiss}=walker(page,saved,whenState);
   let withhold = true;
   await page.route('**/api/offers/decision',route=>withhold ? route.abort() : route.continue());
   await page.keyboard.press('e');
   await btn('我去梯田找粮仓').click();
   const old=await waitJob(j=>j.story?.choice==='terraces','running');
   await page.keyboard.press('e');
-  await btn('婆婆，我改主意了').click(); await btn('我去芦湾找药船').click();
+  await (await revealReply(page,'婆婆，我改主意了')).click(); await btn('我去芦湾找药船').click();
   await waitJob(j=>j.id===old.id,'superseded');
   const surviving=await waitJob(j=>j.story?.choice==='reeds','published');
   const one=await installed(surviving,initial.eventSeq,'intent_expressed');
@@ -107,12 +108,12 @@ export async function verifyCascade({page,btn,saved,tile,travel,until,whenState,
   withhold=false;
   await gate(one.ref,'already_activated');
   await page.keyboard.press('e');
-  await btn('沿旧渠走进芦湾分水塘').click();
+  await (await revealReply(page,'沿旧渠走进芦湾分水塘')).click();
   await whenState(s=>s.player.region===one.ref.regionId,'走入分水塘');
   await page.waitForFunction(()=>document.querySelector('#phaser canvas')?.getAttribute('aria-label')?.startsWith('芦湾分水塘游戏地图'));
   assert.equal(await tileSize(),initialTile,'进入不同尺寸的地图也保持同一角色倍率');
   await tile(12,7);
-  await btn('把水引入苗圃').click(); await dismiss();
+  await (await revealReply(page,'把水引入苗圃')).click(); await dismiss();
   const second=await waitJob(j=>j.basis?.text.includes('水进了苗圃'),'published');
   const two=await installed(second,one.seq,'choice_committed');
   await tile(8,7);
@@ -123,20 +124,26 @@ export async function verifyCascade({page,btn,saved,tile,travel,until,whenState,
   assert.equal(new Set(records.map(r=>r.signature.structure)).size,3);
   await travel('河岸镇','town');
   await tile(26,15);
-  await btn('替行人指路').click(); await dismiss();
+  await (await revealReply(page,'替行人指路')).click(); await dismiss();
   await whenState(s=>s.decisions?.[three.ref.regionId]?.length===1,'陶叔收到了新桥的走法');
   await travel('林地','woods'); await tile(3,10);
   const sign=page.getByRole('dialog',{name:'林地木牌'}).getByText('去苗圃的人，请沿新桥直走。',{exact:true});
-  await sign.waitFor();
+  const readSign=async()=>{
+    const more=page.locator('[data-act="reading-next"]');
+    await sign.or(more).first().waitFor();
+    while(!await sign.isVisible() && await more.isVisible()) await more.click();
+    await sign.waitFor();
+  };
+  await readSign();
   await whenState(s=>Object.keys(s.readTopics ?? {}).some(k=>k.startsWith(three.ref.contentHash+'|')),'看见写在原地的新路签');
   await dismiss();await tile(3,10);
   assert.equal(await sign.isVisible(),false,'已读路签不能遮住尚未回答的事情');
-  await btn('这件事我不参与').click();
+  await (await revealReply(page,'这件事我不参与')).click();
   const refused = await whenState(s=>Object.values(s.experienceLedger??{}).some(e=>e.contentHash===two.ref.contentHash && e.state==='declined'),'当面谢绝留种');
   const herb = refused.player.bag.herb;
   await tile(3,10);
   await (await revealReply(page,page.locator('[data-act^="topic:'+three.ref.contentHash+'|"]'))).click();
-  await sign.waitFor();
+  await readSign();
   await page.screenshot({path:path.join(art,'v02-b-old-sign.png')});
   const final=await saved(), log=Object.values(final.experienceLedger);
   assert.equal(final.player.bag.herb,herb);

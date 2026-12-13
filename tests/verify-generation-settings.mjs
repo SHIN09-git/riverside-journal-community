@@ -40,6 +40,9 @@ export async function verifyRecovery({page,btn,saved,whenState,until,origin,art,
         await page.locator('[data-act="generation-change"]').click();await leaveMenus();report.actions.push('重试期间改走旧王道');
       }
     }
+    if(recovery==='network') {
+      await whenState(s=>s.whitebriar.destination?.words===firstStops[1],'确认切换的目标已保存');
+    }
     const completed=await until(async()=>{const s=await saved();return s.activePackages[0] && s;},'恢复后实际接入游戏',48000);
     assert.equal(completed.worldId,initial.worldId);assert.equal(completed.branchId,initial.branchId);
     const ref=completed.activePackages[0];
@@ -48,7 +51,14 @@ export async function verifyRecovery({page,btn,saved,whenState,until,origin,art,
     report.hash=ref.contentHash;report.finalIntent=completed.whitebriar.destination.words;
     report.jobs=(await status()).recent.map(({id,stage,deliveryState})=>({id,stage,deliveryState}));
     assert.deepEqual(errors,[]);report.ok=true;
-  } catch(error) {report.error=error.message;throw error;}
+  } catch(error) {
+    report.error=error.message;
+    const jobs=await status().catch(()=>undefined),s=await saved().catch(()=>undefined);
+    report.last={destination:s?.whitebriar?.destination,paused:s?.directorPaused,generation:s?.generationControl,
+      jobs:jobs?.recent?.map(({id,stage,deliveryState,reason,error,triggerEventId})=>({id,stage,deliveryState,reason,error,triggerEventId})),
+      latest:jobs?.latest,errors};
+    throw error;
+  }
   finally {report.endedAt=Date.now();await writeFile(path.join(art,'故障恢复.json'),JSON.stringify(report,null,2));}
 }
 

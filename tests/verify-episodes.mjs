@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFile, writeFile } from 'node:fs/promises';
 import { register } from 'tsx/esm/api';
-import { enterGame, screenTile } from './game-input.mjs';
+import { enterGame, screenTile, revealReply } from './game-input.mjs';
 import {readPlayWorld,routeBetween} from './play-world.mjs';
 import {walker} from './verify-water-day.mjs';
 register();
@@ -28,9 +28,7 @@ export async function verifyEpisodes({ page, btn, saved, tile:click, travel, unt
     assert.ok(p.region.episode);
     return p.region;
   }
-  const dismiss = async () => {
-    if (await page.locator('dialog').isVisible()) await page.keyboard.press('Escape');
-  };
+  const dismiss=walking.dismiss;
   const place = async id => {
     const {catalog}=await reader.world(await saved()),at=catalog.locate(id);
     assert.ok(at,'现场应有 '+id);
@@ -48,7 +46,7 @@ export async function verifyEpisodes({ page, btn, saved, tile:click, travel, unt
     const s=await saved(), {catalog}=await reader.world(s),route=routeBetween(catalog,s.player.region,id);
     assert.ok(route,'已开放的道路应通到 '+id);
     for(const link of route) {
-      if(link.place) {await tile(link.place.x,link.place.y);await btn(link.label).click();}
+      if(link.place) {await tile(link.place.x,link.place.y);await (await revealReply(page,link.label)).click();}
       else await page.locator('[data-exit][data-tile="'+link.tile.x+','+link.tile.y+'"]').click();
       await whenState(now=>now.player.region===link.to,'由现场走到'+link.to);
       await page.waitForFunction(name=>document.querySelector('#phaser canvas')?.getAttribute('aria-label')?.startsWith(name+'游戏地图'),catalog.get(link.to).name);
@@ -85,7 +83,7 @@ export async function verifyEpisodes({ page, btn, saved, tile:click, travel, unt
       const obj = await place(local(node.at));
       await go(obj.map.id); await tile(obj.p.x,obj.p.y);
       const buttons = page.locator('[data-act^="event:' + m.id + ':' + node.id + ':"]:enabled');
-      await buttons.first().waitFor();
+      await revealReply(page,buttons.first());
       await page.screenshot({ path:path.join(art,'world-event-' + record + '.png') });
       await buttons.first().click(); await dismiss();
     } else {
@@ -160,15 +158,16 @@ export async function verifyEcology({page,btn,saved,tile,travel,whenState,origin
   await travel('林地','woods');
   await tile(10,15);
   await whenState(s => s.player.bag.herb === 2,'采到草药');
+  // New offers wait behind open dialogue. Wait for the invitation to
+  // reach the world before we read the sign.
+  await whenState(s=>s.activePackages.length>0,'新的林地故事已经接入');
   await tile(3,10);
-  const leave = page.getByRole('button',{name:/留一株草药做种/});
-  await leave.waitFor();
-  await leave.click();
+  await (await revealReply(page,page.getByRole('button',{name:/留一株草药做种/,includeHidden:true}))).click();
   await whenState(s => s.player.bag.herb === 1,'把真实物资留在林地');
   await page.keyboard.press('Escape');
   await travel('河岸镇','town');
   await tile(11,14);
-  await btn('休息一夜').click();
+  await (await revealReply(page,'休息一夜')).click();
   const next = await whenState(s => Object.keys(s.visitors ?? {}).some(id => id.endsWith('/gardener')),'过夜后苗师来到原来的林地');
   const [id, guest] = Object.entries(next.visitors).find(([id]) => id.endsWith('/gardener'));
   assert.equal(next.player.bag.herb,3);
@@ -179,12 +178,25 @@ export async function verifyEcology({page,btn,saved,tile,travel,whenState,origin
   const walking=walker(page,saved,whenState,readPlayWorld(origin).world);
   await walking.dismiss();await walking.walk(p=>p.x===guest.x && p.y===guest.y);
   await page.locator('[data-context]').filter({hasText:'苗师阿葵'}).waitFor();
+  const checkPair=async()=>{
+    const point=await screenTile(page,guest.x+7/16,guest.y);
+    assert.ok(point.visible);
+    await page.mouse.move(point.x,point.y);
+    const label=page.locator('#field-label');
+    await label.waitFor({state:'visible'});
+    assert.match(await label.innerText(),/苗师阿葵/);
+    assert.equal(await label.evaluate(e=>Number(e.style.getPropertyValue('--object-x'))),guest.x+.5+7/16);
+    return point;
+  };
+  await checkPair();
+  await page.screenshot({path:path.join(art,'world-event-passing.png')});
   await page.keyboard.press('e');
   await page.getByRole('heading',{name:'苗师阿葵',exact:true}).waitFor();
   await page.screenshot({path:path.join(art,'world-event-visitor.png')});
   await page.reload(); await enterGame(page);
   assert.deepEqual((await saved()).visitors[id],guest);
-  await tile(guest.x,guest.y);
+  const point=await checkPair();
+  await page.mouse.click(point.x,point.y);
   await page.getByRole('heading',{name:'苗师阿葵',exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   console.log('林地采药触发旧地事件，留种消耗草药，过夜后苗师抵达；重开后在原处再次交谈。');

@@ -20,9 +20,12 @@ import {
 import type { Direction, Item, Place, Point, Region, RegionId } from '../../content/seed/regions';
 import { elderDetail, elderReply, type ElderReply, type StoryLead } from '../contracts/story';
 import { activeRefSchema, canonical, offerDecision, type Offer, type OfferDecision, type PreparedMap, type ActiveRef } from '../contracts/content';
-import { authoredDestination, distinctChoiceResults, episodeState } from '../contracts/episode';
+import { authoredDestination, distinctChoiceResults, episodeState, maxEpisodeMoments } from '../contracts/episode';
 import { describeRoad } from '../contracts/connections';
-import { actionConsequences, playerChoice, factsForCandidate, experiences, eventPlace, roadOpening } from './episodes';
+import { actionConsequences, playerChoice, factsForCandidate, experiences, eventPlace, roadOpening,gateDeparture,episodeChoiceProblem } from './episodes';
+import {maxTrialMoves,validTrialMoves,fieldTrial} from '../contracts/field-trial';
+import {fish,fishNames,type Fish} from '../contracts/fish';
+import {besideWater,nextFish} from './waterside';
 import {fixtureObservation,fixtureReceiptText} from '../contracts/site-fixtures';
 import { candidateProblem, experienceRecord } from '../contracts/candidate';
 import {promiseRecord} from '../contracts/play-contract';
@@ -30,21 +33,32 @@ import {abandonPromises} from './promises';
 import {episodeFieldProblem} from '../contracts/episode-work';
 import { journalKind, type EventDetail, type PlayerEventV2, type WaitEnd } from '../contracts/observation';
 import { appendEvent, eventIdAt } from './events';
+import {revealVale,valeArrival,valley} from '../../content/seed/moon-vale';
+import {vale,valeAction} from '../contracts/moon-vale';
+import {playVale,resolveValeFoe} from './moon-vale';
 import { river, waterCatalog } from '../../content/seed/water-day';
 import {whiteCatalog,openBannerPass,syncWhitePlaces,villageObstacle,whiteNewFooting,whiteStart} from '../../content/seed/white-maps';
 import {freshWhite,openingActivityId,white,whiteOpening,type OpeningActivityId,type WhiteAction} from '../contracts/whitebriar';
 import {openingAnswerLimit,openingWords} from '../contracts/opening-interview';
 import {abilities,abilityState} from '../contracts/abilities';
+import {travelPin} from '../contracts/whitebriar';
+import {hasPin,healingFrom,pins,travelStamps} from './travel-pins';
+import {restAtInn,crestNames} from './hearth';
+import {keepLight,lightNames,memories} from './river-lights';
 import {rememberReading,rememberWhiteReading,restoreReadings,rememberOpeningLesson,type OpeningLesson,type ReadingRecord} from './readings';
-import {chapterGoal,chapterIntentActor,journeyChapter,upcomingIdentity,upcomingIntentActor,upcomingPlan,upcomingPlanSource,
+import type {Practice} from '../contracts/continuity';
+import {shortTrip,invitationRecord,chapterGoal,chapterIntentActor,journeyChapter,upcomingIdentity,upcomingIntentActor,upcomingPlan,upcomingPlanSource,
   type JourneyChapter,type UpcomingPlan} from '../contracts/chapter';
-import {chapterEarlyLead,chapterRegions,chapterStartPlace,currentChapter,normalizeChapterGoal,openUpcomingBinding,settleChapter} from './chapters';
+import {advanceTrip,consentFor,derivedAllowed,endTrip} from './trip';
+import {answerInvitation,chapterInvitation,expireInvitations,openOffer,chapterEarlyLead,chapterRegions,chapterStartPlace,currentChapter,normalizeChapterGoal,openUpcomingBinding,settleChapter} from './chapters';
 import {openingAction,soundAlarm,villageClear,whiteBattle,whiteStrike,whiteTurn,type WhiteResult} from './whitebriar';
 import {canGuideOpeningActivity,hasOpeningInterview,nextOpeningDraft} from './opening-interview';
 import {abilityPracticeAt,abilityTurn,applyPlayerDamage,availableAbility,clearBrace,damageText} from './abilities';
 import { cargoKind, newWaterDay, waterActions, waterDay, preparations, preparedFood } from '../contracts/water-day';
 import { freightCauses, receiveShipments, settleStall, waterAction } from './water-day';
 import {performedWork} from './field-work';
+import {atStudio,takeImprint} from './postcards';
+import {printCard} from './postcard-game';
 import {workId,workPlace} from '../contracts/field-work';
 import { describeGoal, goals } from './goals';
 import {topicsAt} from './topics';
@@ -55,7 +69,10 @@ import {restoreEdits} from './patches';
 import {installedMechanic} from '../contracts/interaction';
 import {enactTurn,installMechanic,MechanicConflict,type CalculatedTurn} from './mechanisms';
 import {dependencies,moduleIdentity,upgradeV1,versionFields} from './versions';
-import {clearEncounterAttack,closestFoe,dangerTiles,encounterHealth,encounterVulnerable,enemyStep,installEncounters,localEncounters,mirrorWoods,nearbyDrop,range,restEncounters,seedEncounters,settleEncounterTiles} from './encounters';
+import {starArchive} from '../contracts/stars';
+import {traceStar,type StarMove} from './stargazing';
+import {isWatchSpirit} from '../contracts/encounter';
+import {activeEncounter,clearEncounterAttack,closestFoe,dangerTiles,encounterHealth,encounterVulnerable,enemyStep,installEncounters,localEncounters,mirrorWoods,nearbyDrop,observeAnimal,range,restEncounters,seedEncounters,settleEncounterTiles,syncObservation} from './encounters';
 import {
   installedMarket,
   quantity as tradeQuantity,
@@ -132,14 +149,22 @@ export const worldV1Schema = z.object({
   waterDay: waterDay.optional(),
   whitebriar:whiteOpening.optional(),
   abilities:abilityState.optional(),
+  starBook:starArchive.optional(),
+  fishBook:z.partialRecord(z.enum(fishNames),z.strictObject({region:regionId,seen:count.min(1)})).optional(),
   chapters:z.array(journeyChapter).optional(),
   upcomingPlan:upcomingPlan.optional(),
+  invitations:z.array(invitationRecord).optional(),
+  shortTrip:shortTrip.optional(),
   pinnedGoal:z.string().min(1).max(160).nullable().optional(),
   openingActivity:openingActivityId.optional(),
   productionProfile:z.enum(['standard','large']).optional(),
   edits:worldEdits.optional(),
   errands: z.record(regionId, z.enum(['active', 'found', 'done'])).optional(),
-  decisions: z.record(regionId, z.array(z.number().int().min(0).max(3)).max(12)).optional(),
+  decisions: z.record(regionId, z.array(z.number().int().min(0).max(3)).max(maxEpisodeMoments)).optional(),
+  trialNotes:z.record(regionId,z.strictObject({
+    hash:z.string().regex(/^[a-f0-9]{64}$/),node:regionId,
+    moves:z.array(z.number().int().min(0).max(8)).min(1).max(maxTrialMoves)
+  })).optional(),
   visitors: z.record(regionId,point.extend({region:regionId.optional()})).optional(),
   directorPaused: z.boolean().optional(),
   generationControl: z.strictObject({revision:count,eventSeq:count,jobId:z.uuid().optional()}).optional(),
@@ -209,7 +234,16 @@ export function decodeSave(raw: unknown, buildId: string): WorldV1|World {
     world.buildId = buildId;
     world.stateRevision++;
   }
-  if(world.schemaVersion===2) restoreReadings(world, originalBuildId);
+  if(world.schemaVersion===2) {
+    const stay=world.whitebriar?.hearth;
+    if(stay && (!world.whitebriar?.victory || stay.night>world.facts.rests))
+      throw Error('旅店小旗的记录比这段旅程走得更远。');
+    if(world.whitebriar?.wornPin && !hasPin(world,world.whitebriar.wornPin))throw Error('这段旅程还没取得存档中的旅扣。');
+    const light=world.whitebriar?.riverLight;
+    if(light && (!world.whitebriar?.victory || travelStamps(world)<3 || !memories(world).some(e=>e.eventId===light.eventId)))
+      delete world.whitebriar!.riverLight;
+    restoreReadings(world, originalBuildId);
+  }
   return world;
 }
 export function parseSave(raw:unknown,buildId:string):World {
@@ -289,6 +323,8 @@ export function face(from: Point, to: Point): Direction {
 }
 export class WorldStore {
   private listeners = new Set<Listener>();
+  allowTrips=true;
+  onDeparture?: (region:string,via:'walk'|'passage'|'ferry')=>void;
   private tail: Promise<void> = Promise.resolve();
   private events?: PlayerEventV2[];
   private presentation?: CombatPresentationEvent[];
@@ -314,6 +350,8 @@ export class WorldStore {
       const previous = this.state;
       const draft = new WorldStore(previous, this.catalog);
       draft.economyRevision = this.economyRevision;
+      draft.onDeparture=this.onDeparture;
+      draft.allowTrips=this.allowTrips;
       draft.events = [];
       draft.presentation = [];
       let change: Change = 'action';
@@ -334,6 +372,7 @@ export class WorldStore {
   }
   private expireOpeningActivity(next:World,catalog:RegionCatalog) {
     const id=next.openingActivity,from=this.state.player.region;
+    if(next.starBook?.open && next.starBook.open!==next.player.region)next.starBook={...next.starBook,open:undefined};
     if(id && (!canGuideOpeningActivity(next,catalog,id) ||
       from!==next.player.region && this.catalog.locate(id)?.region.id===from)) delete next.openingActivity;
   }
@@ -371,7 +410,11 @@ export class WorldStore {
       }
       catalog = actionConsequences(this.state, next, catalog, kind, events, cause, proof,
         detail?.kind==='region_entered'?detail.payload.connectionId:undefined);
-      if(next.eventSeq!==this.state.eventSeq) settleChapter(next,catalog,events);
+      if(next.eventSeq!==this.state.eventSeq) {
+        settleChapter(next,catalog,events);
+        expireInvitations(next,catalog,events);
+        advanceTrip(next,catalog,detail?.kind==='region_entered'?cause:undefined,events,this.allowTrips);
+      }
       openUpcomingBinding(next,catalog,events);
       if (change === 'move' && next.eventSeq !== seq) change = 'action';
     }
@@ -504,7 +547,7 @@ export class WorldStore {
     if(!person || person.region.id!==this.state.player.region || !inReach(this.state.player,person.place)) return;
     const question=questionsFor(this.state,this.catalog,personId).find(q=>q.subjectEventId===subjectEventId);
     if(!question) return;
-    const availableHash=answerFor(this.state,this.catalog,subjectEventId)?.hash;
+    const availableHash=answerFor(this.state,this.catalog,subjectEventId,personId)?.hash;
     const id=this.logInquiry(personId===white.gate?'你在关门前照着路引找出发的路。':'你问'+person.place.name+'：“'+question.label+'”',{kind:'news_inquired',
       targetIds:[personId],causeEventIds:[subjectEventId],payload:{subjectEventId,...(availableHash && {availableHash}),
         ...(question.localRegion && {localRegion:question.localRegion})}});
@@ -514,14 +557,15 @@ export class WorldStore {
     const person=this.catalog.locate(inquiry.personId),answer=answerFor(this.state,this.catalog,inquiry.subjectEventId,inquiry.personId);
     if(!inquiry.id.startsWith(this.state.branchId+':') || answer?.hash!==hash || !person ||
       person.region.id!==this.state.player.region || !inReach(this.state.player,person.place)) return;
-    this.logInquiry(inquiry.personId===white.gate?'你在关门前确认了通往「'+answer.title+'」的路。':person.place.name+'捎来了「'+answer.title+'」的消息。',{kind:'news_heard',targetIds:[inquiry.personId,answer.regionId],
+    this.logInquiry(inquiry.personId===white.gate?'你在关门前确认了通往「'+answer.title+'」的路。':
+      answer.account?'你向'+person.place.name+'讲起了「'+answer.title+'」的经历。':person.place.name+'捎来了「'+answer.title+'」的消息。',{kind:'news_heard',targetIds:[inquiry.personId,answer.regionId],
       causeEventIds:answer.witnessEventId?[inquiry.id,answer.witnessEventId]:[inquiry.id],
       payload:{inquiryId:inquiry.id,contentHash:hash,...(answer.witnessEventId && {witnessEventId:answer.witnessEventId})}});
   }
   beginNewsWait(inquiry:Inquiry,beganAt:number) {
     const here=this.catalog.locate(inquiry.personId);
     if(!inquiry.id.startsWith(this.state.branchId+':') || !here || here.region.id!==this.state.player.region ||
-      !inReach(this.state.player,here.place) || answerFor(this.state,this.catalog,inquiry.subjectEventId)) return;
+      !inReach(this.state.player,here.place) || answerFor(this.state,this.catalog,inquiry.subjectEventId,inquiry.personId)) return;
     return this.logInquiry('你在原地等回音。',{kind:'news_wait_started',targetIds:[inquiry.personId],
       causeEventIds:[inquiry.id],payload:{inquiryId:inquiry.id,beganAt}});
   }
@@ -547,7 +591,8 @@ export class WorldStore {
     if(e && topic.node) this.record(next,'find','在'+person.place.name+'处听说「'+e.region.name+'」。',{
       kind:'opportunity_seen',targetIds:[personId,e.region.id],causeEventIds:topic.sourceEventIds,
       payload:{contentHash:e.ref.contentHash,opportunityId:e.region.id,nodeId:topic.node.id}});
-    else this.commit(next,'setting');
+    // Meeting the newcomer completes the local objective without spending a turn.
+    else this.commit(next,topic.condition==='arrival'?'action':'setting');
   }
   refuseOpportunity(regionId: string, nodeId: string, personId: string): Result {
     const e = experiences(this.state,this.catalog).find(e => e.region.id === regionId);
@@ -560,15 +605,38 @@ export class WorldStore {
       return fail('先到现场说清自己的打算。');
     const next=structuredClone(this.state);
     abandonPromises(next,regionId,eventIdAt(next,next.eventSeq+1));
+    delete next.trialNotes?.[regionId];
     return this.record(next,'quest','你决定不再参与「' + e.region.name + '」。',
       {kind:'opportunity_declined',targetIds:[regionId,personId],payload:{contentHash:e.ref.contentHash,opportunityId:regionId,nodeId}});
   }
-  decide(id: string, node: string, index: number, expectedHash?:string): Result {
+  // Partial inputs only resume a local puzzle. They are never evidence for
+  // an author, a quest choice or a reward. decide() replays the final proof.
+  trialProgress(id:string,nodeId:string) {
+    const s=this.state,r=this.catalog.all[id],memo=s.trialNotes?.[id];
+    if(!memo || !r?.episode || r.contentHash!==memo.hash || memo.node!==nodeId)return;
+    const {node}=episodeState(r.episode,s.decisions?.[id]);
+    const kind=fieldTrial(r.episode,node);
+    if(node?.id===nodeId && kind && validTrialMoves(kind,memo.moves))return memo.moves.slice();
+  }
+  noteTrial(id:string,nodeId:string,hash:string|undefined,moves:readonly number[]) {
+    const s=this.state,r=this.catalog.all[id];
+    if(!hash || !r?.episode || r.contentHash!==hash || !s.activePackages.some(p=>p.regionId===id && p.contentHash===hash)) return false;
+    const {node}=episodeState(r.episode,s.decisions?.[id]);
+    const kind=fieldTrial(r.episode,node);
+    if(!kind || node?.id!==nodeId || node.on!=='choice' || episodeChoiceProblem(s,this.catalog,r,node,0) ||
+       !validTrialMoves(kind,moves) || Object.values(s.experienceLedger??{}).some(e=>e.regionId===id && e.state==='declined'))return false;
+    const trialNotes={...s.trialNotes};
+    if(moves.length)trialNotes[id]={node:node.id,hash,moves:moves.slice()};
+    else delete trialNotes[id];
+    return this.commit({...s,trialNotes},'setting');
+  }
+  decide(id: string, node: string, index: number, expectedHash?:string, moves?:readonly number[],practice?:Practice): Result {
     const next = structuredClone(this.state);
     let result;
-    try { result = playerChoice(next,this.catalog,id,node,index,expectedHash); }
+    try { result = playerChoice(next,this.catalog,id,node,index,expectedHash,moves); }
     catch(error) {if(error instanceof PatchConflict) return fail(error.message); throw error;}
     if(!result) return fail('这项选择现在无法实行，请看看现场和行囊。');
+    delete next.trialNotes?.[id];
     const pack=next.activePackages.find(ref=>ref.regionId===id);
     const text=result.receipt ? fixtureReceiptText(result.receipt) : result.choice.outcome;
     const reading=pack && rememberReading(next,{
@@ -578,13 +646,39 @@ export class WorldStore {
     },pack.contentHash);
     if (!this.commit(next, 'action', 'change', text, {
       kind: 'choice_committed',causeEventIds:result.causes, payload: { opportunityId: id, nodeId: node, option: index,
-        step:this.state.decisions?.[id]?.length ?? 0, terminal:!result.choice.next,
+        step:this.state.decisions?.[id]?.length ?? 0, terminal:!result.choice.next,...(practice && {practice}),
         ...(result.receipt && {fixtureReceipt:result.receipt}) }, targetIds:result.targets
     }, result.catalog))
       return fail('这项选择现在无法实行，请看看现场和行囊。');
     return {...ok(text),reading};
   }
+  leavePostcard(placeId:string,expectedHash:string,moves:readonly number[],practice:Practice):Result {
+    const site=atStudio(this.state,this.catalog,placeId);
+    if(!site || site.hash!==expectedHash || site.record)return fail('再到原地看看，纸张可能已经收好了。');
+    const stamp=takeImprint(site,moves),card=printCard(stamp);
+    if(!card || !practice.handsOn || practice.steps<moves.length || !['manual','assisted'].includes(practice.mode))
+      return fail('还有几笔没落下。');
+    const next=structuredClone(this.state);
+    const reading=rememberReading(next,{id:site.id,sourceId:placeId,category:'document',
+      title:'海边小笺 · '+card.title,body:card.body,postcard:stamp},site.hash);
+    const text='把《'+card.title+'》夹进了《河岸行记》。';
+    if(!this.commit(next,'action','find',text,{kind:'postcard_printed',targetIds:[site.region,placeId],
+      causeEventIds:[site.trigger],payload:{region:site.region,contentHash:site.hash,postcard:stamp,
+        practice:{...practice,kind:'card-'+site.stop}}}))return fail('纸张没收好，请再试一次。');
+    return {...ok(text),reading};
+  }
   takePassage(id: string): Result {
+    if(id===vale.id) {
+      const p=this.state.player,trail=this.catalog.locate(vale.trail);
+      if(!this.state.whitebriar?.victory || !trail || p.region!==trail.region.id || !inReach(p,trail.place)) return fail('先去断旗关南墙的小羊铃旁。');
+      const next=structuredClone(this.state),catalog=revealVale(this.catalog);
+      if(!next.whitebriar!.vale) {
+        next.whitebriar!.vale={entered:eventIdAt(next,next.eventSeq+1),tune:[]};
+        installEncounters(next.encounters,valley);
+      }
+      return this.arrive(next,id,valeArrival,vale.road,catalog);
+    }
+    this.onDeparture?.(id,'passage');
     const region = this.catalog.all[id], episode = region?.episode;
     if(this.state.whitebriar && episode?.anchor===white.gate && !this.state.whitebriar.victory) return fail('旧王的禁令仍锁着关门。');
     if (episode?.route) return fail('这段路要从地图上的路口步行进入。');
@@ -594,6 +688,13 @@ export class WorldStore {
     if(retained) return fail('从'+retained.source.name+'的路牌走去'+region.name+'。');
     const entrance = this.catalog.locate(episode.anchor), p = this.state.player;
     if (!entrance || entrance.region.id !== p.region || !inReach(p,entrance.place)) return fail('先走到入口旁。');
+    const depart=gateDeparture(this.state,region);
+    if(depart) {
+      const choice=this.decide(id,depart.node,depart.index,region.contentHash);
+      if(!choice.ok) return choice;
+      const arrival=this.arrive(structuredClone(this.state),id,region.episodeSpawn);
+      return arrival.ok ? ok(choice.text) : arrival;
+    }
     return this.arrive(structuredClone(this.state), id, region.episodeSpawn);
   }
   storyLeads(): StoryLead[] {
@@ -644,13 +745,13 @@ export class WorldStore {
   }
   saveOpeningWords(at:string,text:string) {
     const s=this.state,w=s.whitebriar,draft=w?.interview?.draft;
-    if(!w || !hasOpeningInterview(w,at) || !this.nearOpeningSpeaker(at) || draft?.step!=='own' ||
+    if(!w || !hasOpeningInterview(w,at,s.activePackages) || !this.nearOpeningSpeaker(at) || draft?.step!=='own' ||
       draft.text===text || text.length>openingAnswerLimit(draft)) return;
     this.commit({...s,whitebriar:{...w,interview:{...w.interview!,draft:{...draft,text}}}},'setting');
   }
   answerOpening(at:string,command:string,raw=''):Result {
     const s=this.state,w=s.whitebriar;
-    if(!w || w.destination || w.interview?.farewell || !this.nearOpeningSpeaker(at) || !hasOpeningInterview(w,at))
+    if(!w || w.destination || w.interview?.farewell || !this.nearOpeningSpeaker(at) || !hasOpeningInterview(w,at,s.activePackages))
       return fail('现在不能写第一站的路引。');
     const draft=w.interview?.draft;
     if(command==='confirm') return draft?.step==='review'?this.chooseFirstStop(draft.words):fail('先让伊芙核对路引。');
@@ -670,7 +771,7 @@ export class WorldStore {
   finishOpeningConversation(at:string):Result {
     const s=this.state,w=s.whitebriar;
     if(!w?.interview?.farewell) return ok('');
-    if(!hasOpeningInterview(w,at) || !this.nearOpeningSpeaker(at)) return fail('先走到跟前。');
+    if(!hasOpeningInterview(w,at,s.activePackages) || !this.nearOpeningSpeaker(at)) return fail('先走到跟前。');
     const next=structuredClone(s);
     if(!w.alarm) return this.finishWhite(next,soundAlarm(next),true);
     delete next.whitebriar!.interview!.farewell;
@@ -761,13 +862,44 @@ export class WorldStore {
     chapters.push(chapter);
     (next.intentEvents ??= {})[chapterIntentActor]=chapter.intentEventId;
   }
-  reserveUpcomingPlan(raw:string,anchorId?:string,source:UpcomingPlan['source']='explicit-player'):Result {
+  noteInvitation(trigger:string,state:'seen'|'later'|'refused'):Result {
+    const s=this.state,invite=chapterInvitation(s,this.catalog,trigger);
+    if(!openOffer(invite))return fail('这张路条已经收起了。');
+    if(invite.record?.state===state || state==='seen' && invite.record)return ok('这件事记在手记里。');
+    if(state!=='seen' && !invite.record)return fail('你还没有见过这张路条。');
+    const next=structuredClone(s);
+    answerInvitation(next,invite,state,eventIdAt(s,s.eventSeq+1));
+    const text=state==='seen'?'你注意到一张路条。':state==='later'?'先忙眼前的事。想再看看时，翻到手记的下一站。':'这趟就不去了。';
+    return this.record(next,'quest',text,{kind:'invitation_changed',targetIds:[invite.link.issuerId],
+      causeEventIds:[invite.record?.seenEventId??trigger],payload:{...invite.link,state}},state==='seen'?'ambient':'action');
+  }
+  leaveTrip():Result {
+    const next=structuredClone(this.state),trip=next.shortTrip;
+    if(trip?.state!=='active')return fail('这趟同行已经结束。');
+    const detail=endTrip(next,trip,'withdrawn');
+    return this.record(next,'quest','你向同伴告别了。路过的地方仍然可以回访。',detail);
+  }
+  acceptInvitation(trigger:string,jobId?:string,follow=false):Result {
+    const s=this.state,invite=chapterInvitation(s,this.catalog,trigger);
+    if(invite?.record?.state==='accepted')return ok('这份打算已记在手记里。');
+    if(!openOffer(invite)||!invite.record)return fail('请先看清这张路条。');
+    const chapter=currentChapter(s)!;
+    if(s.upcomingPlan?.parentChapterRoot===chapter.rootEventId && ['queued','binding'].includes(s.upcomingPlan.status))
+      return fail('已有一份路引。可以在手记里撤回后再选。');
+    if(follow && (!invite.trip || !this.allowTrips || s.shortTrip?.state==='active'))return fail('这次只能先约一站。');
+    if(chapter.result)return this.beginChapter(invite.lead.words,undefined,jobId,false,invite.lead.anchorId,trigger,follow);
+    return this.reserveUpcomingPlan(invite.lead.words,invite.lead.anchorId,'accepted-early-lead',trigger,follow);
+  }
+  reserveUpcomingPlan(raw:string,anchorId?:string,source:z.infer<typeof upcomingPlanSource>='explicit-player',trigger?:string,follow=false):Result {
     const s=this.state,chapter=currentChapter(s),previous=s.upcomingPlan;
     if(!chapter || !s.whitebriar) return fail('先在行纪里定下当前旅程的目标。');
     const parsed=chapterGoal.safeParse(raw);
     if(!parsed.success || !upcomingPlanSource.safeParse(source).success) return fail('用 2 到 100 个字写下去处和打算。');
+    if(chapter.result) return fail('这段旅程已经结束，请直接定下新目标。');
+    const invite=source==='accepted-early-lead'?chapterInvitation(s,this.catalog,trigger):undefined;
+    if(follow && (!this.allowTrips||!invite?.trip||!invite.record||s.shortTrip?.state==='active'))return fail('这次只能先约一站。');
     if(source==='accepted-early-lead') {
-      const lead=chapterEarlyLead(s,this.catalog);
+      const lead=trigger?(openOffer(invite)?invite.lead:undefined):chapterEarlyLead(s,this.catalog);
       if(!lead || lead.words!==parsed.data || lead.anchorId!==anchorId) return fail('现场还没有这条路引。');
     }
     const words=parsed.data,normalized=normalizeChapterGoal(words);
@@ -784,11 +916,13 @@ export class WorldStore {
       selectedAtEventId,revision:sameParent?previous.revision+1:1,words,source,
       anchorId:spot.place.id,sourceRegion:spot.region.id,status:'queued',profile:s.productionProfile ?? 'standard'};
     next.upcomingPlan=plan;
+    if(invite)answerInvitation(next,invite,'accepted',selectedAtEventId);
+    const consent=follow&&invite?consentFor(next,invite,selectedAtEventId):undefined;
     if(!next.chapters?.length) this.saveChapter(next,structuredClone(chapter),false);
     (next.intentEvents ??= {})[upcomingIntentActor]=selectedAtEventId;
-    return this.record(next,'quest','你记下了下一站的打算。'+words,{kind:'upcoming_plan_selected',targetIds:[plan.anchorId],
-      causeEventIds:[chapter.intentEventId,...(sameParent?[previous.selectedAtEventId]:[])],
-      payload:{...upcomingIdentity(plan),words,source,anchorId:plan.anchorId,sourceRegion:plan.sourceRegion,profile:plan.profile}});
+    return this.record(next,'quest',consent?'约好同行两站，到'+consent.through+'为止。先忙完眼前的事。':'你记下了下一站的打算。'+words,{kind:'upcoming_plan_selected',targetIds:[plan.anchorId],
+      causeEventIds:[chapter.intentEventId,...(sameParent?[previous.selectedAtEventId]:[]),...(invite?.record?[invite.record.seenEventId]:[])],
+      payload:{...upcomingIdentity(plan),...(invite&&{triggerEventId:invite.link.triggerEventId}),...(consent&&{consent}),words,source,anchorId:plan.anchorId,sourceRegion:plan.sourceRegion,profile:plan.profile}});
   }
   cancelUpcomingPlan():Result {
     const s=this.state,plan=s.upcomingPlan;
@@ -822,10 +956,14 @@ export class WorldStore {
       payload:{...upcomingIdentity(plan),selectedAtEventId:plan.selectedAtEventId,
         bindingEventId:plan.bindingEventId,parentResultEventId:chapter.result.eventId}});
   }
-  beginChapter(raw:string,goalIndex?:number,jobId?:string,rewrite=false):Result {
+  beginChapter(raw:string,goalIndex?:number,jobId?:string,rewrite=false,originId?:string,trigger?:string,follow=false):Result {
     const s=this.state,previous=currentChapter(s);
     if(!s.whitebriar?.victory || !previous || !rewrite && !previous.result)
       return fail('先完成当前目标，或在行纪里放下这件事。');
+    const invite=trigger?chapterInvitation(s,this.catalog,trigger):undefined;
+    if(follow && (!this.allowTrips||!invite?.trip||!invite.record||s.shortTrip?.state==='active'))return fail('这次只能先约一站。');
+    if(trigger && (rewrite || goalIndex!==undefined || !openOffer(invite)||!invite.record ||
+        invite.lead.words!==raw || invite.lead.anchorId!==originId))return fail('这张路条已经不适用了。');
     const offer=goalIndex===undefined?undefined:previous.result?.nextGoals?.[goalIndex];
     if(goalIndex!==undefined && (!offer || previous.refusedGoals?.includes(goalIndex))) return fail('这条建议已经收起。');
     const parsed=chapterGoal.safeParse(offer?.words ?? raw);
@@ -833,18 +971,20 @@ export class WorldStore {
     if(!rewrite && (s.chapters ?? [previous]).some(chapter=>[chapter.goal,...(chapter.goalHistory ?? [])]
       .some(goal=>normalizeChapterGoal(goal)===normalizeChapterGoal(parsed.data))))
       return fail('这件事已经记在行纪里。换一个目标，或回到原来的地点。');
-    const spot=chapterStartPlace(s,this.catalog,parsed.data,offer?.anchorId ?? (rewrite?previous.anchorId:undefined));
+    const spot=chapterStartPlace(s,this.catalog,parsed.data,offer?.anchorId ?? (rewrite?previous.anchorId:originId));
     if(!spot) return fail('先到一个可以交谈或查看告示的地方。');
     const next=structuredClone(s),eventId=eventIdAt(next,next.eventSeq+1);
     const chapter={rootEventId:rewrite?previous.rootEventId:eventId,intentEventId:eventId,goal:parsed.data,
       kind:'chapter' as const,anchorId:spot.place.id,sourceRegion:spot.region.id,profile:s.productionProfile ?? 'standard'};
     this.setGenerationControl(next,false,jobId);
     this.clearUpcomingBinding(next);
+    if(invite)answerInvitation(next,invite,'accepted',eventId);
+    const consent=follow&&invite?consentFor(next,invite,eventId):undefined;
     this.saveChapter(next,chapter,rewrite);
     return this.record(next,'quest','你定下了新的旅程目标。'+parsed.data,
       {kind:'intent_expressed',targetIds:[spot.place.id],
-        causeEventIds:previous.result?[previous.result.eventId]:[previous.rootEventId],
-        payload:{words:parsed.data,inputSource:offer?'suggested':'free',chapter:this.chapterIntent(chapter)}});
+        causeEventIds:previous.result?[previous.result.eventId,...(invite?.record?[invite.record.seenEventId]:[])]:[previous.rootEventId],
+        payload:{...(trigger&&{triggerEventId:trigger}),...(consent&&{consent}),words:parsed.data,inputSource:offer||invite?'suggested':'free',chapter:this.chapterIntent(chapter)}});
   }
   chapterDecision(decision:'abandon'|'decline',goalIndex?:number):Result {
     const s=this.state,chapter=currentChapter(s);
@@ -886,7 +1026,8 @@ export class WorldStore {
       if(!place || place.region.id!==this.state.player.region || !inReach(this.state.player,place.place)) return fail('先走到跟前。');
     }
     const next=structuredClone(this.state);
-    const outcome=openingAction(next,action,at);
+    const valleyAction=valeAction.safeParse(action);
+    const outcome=valleyAction.success?playVale(next,valleyAction.data,at,this.catalog):openingAction(next,action,at);
     if(outcome.changed && action==='sword') rememberOpeningLesson(next,'alarm');
     if(outcome.changed && action==='later') rememberOpeningLesson(next,'wish');
     const reading=outcome.changed ? rememberWhiteReading(next,action,at,outcome.text) : undefined;
@@ -975,24 +1116,30 @@ export class WorldStore {
       return fail('这趟船没有通往所选地点。');
     const region = this.catalog.get(regionId);
     if (!region.ferrySpawn) return fail('目的地尚未通船。');
+    this.onDeparture?.(regionId,'ferry');
     return this.arrive(structuredClone(this.state), regionId, region.ferrySpawn);
   }
-  private arrive(next: World, region: string, arrival: Point, connectionId?:string) {
+  private arrive(next: World, region: string, arrival: Point, connectionId?:string, catalog=this.catalog) {
     for(const foe of localEncounters(next)) clearEncounterAttack(foe);
+    if(next.whitebriar?.vale) delete next.whitebriar.vale.held;
     if(next.player.region!==region && next.abilities?.trial && !next.abilities.learned) delete next.abilities;
     Object.assign(next.player, arrival, { region });
-    if (!next.facts.visited.includes(region)) next.facts.visited.push(region);
-    const road=connectionId ? this.catalog.connections[connectionId] : undefined;
-    const openedBy=road && roadOpening(next,this.catalog,road);
+    const firstVisit=!next.facts.visited.includes(region);
+    const light=firstVisit && catalog.all[region]?.episode?.site && next.whitebriar?.wornPin==='lamp'
+      ? Math.min(2,MAX_HP-next.player.hp) : 0;
+    if (firstVisit) next.facts.visited.push(region);
+    next.player.hp+=light;
+    const road=connectionId ? catalog.connections[connectionId] : undefined;
+    const openedBy=road && roadOpening(next,catalog,road);
     const firstPassage=road && openedBy && !next.firstPassages?.[road.id];
     if(firstPassage) (next.firstPassages ??= {})[road.id]=eventIdAt(next,next.eventSeq+1);
     const opening=next.whitebriar;
-    let catalog=this.catalog;
     if(region===white.pass && opening?.rowanAwaitingDeparture) {
       delete opening.rowanAwaitingDeparture;
       catalog=syncWhitePlaces(catalog,opening);
     }
-    return this.record(next, 'travel', (road?.name?'沿'+road.name:'')+'进入' + this.catalog.get(region).name + '。',
+    return this.record(next, 'travel', (road?.name?'沿'+road.name:'')+'进入' + catalog.get(region).name + '。'+
+      (light?'萤灯亮起，恢复 '+light+' 点体力。':''),
       { kind: 'region_entered', targetIds: connectionId?[region,connectionId]:[region], causeEventIds:openedBy?[openedBy]:[],
         payload: { from: this.state.player.region, to: region,...(connectionId && {connectionId}),...(firstPassage && {firstPassage:true}) } },'action',[],catalog);
   }
@@ -1002,10 +1149,10 @@ export class WorldStore {
   stepNear(direction:Direction):boolean|string {
     return this.takeStep(direction,true);
   }
-  private stepBlocked(target:Point) {
+  stepBlocked(target:Point) {
     const s=this.state,region=s.player.region;
     return !this.catalog.walkable(region,target) || whiteBattle(s)?.foes.some(f=>f.hp>0 && same(f,target)) ||
-      localEncounters(s).some(e=>e.hp>0 && same(e,target));
+      localEncounters(s).some(e=>e.hp>0 && e.observation!=='friendly' && same(e,target));
   }
   useAbility(direction=this.state.player.facing):Result {
     const initial=this.state,id=availableAbility(initial),state=initial.abilities;
@@ -1026,7 +1173,7 @@ export class WorldStore {
       if(same(start,this.state.player)) return fail('前面有阻挡，侧步迈不出去。');
     }
     const next=structuredClone(this.state),p=next.player,a=next.abilities!;
-    a.cooldown=abilities[id].cooldown;
+    a.cooldown=abilities[id].cooldown-(a.learned && next.whitebriar?.wornPin==='wind'?1:0);
     if(!roll) {
       p.facing=direction;a.brace=direction;a.braceTurns=2;
       if(practiceAt) a.practice=true;
@@ -1067,6 +1214,7 @@ export class WorldStore {
       }
       if(exit && !villageClear(this.state.whitebriar)) return false;
     }
+    if(exit)this.onDeparture?.(exit.to,'walk');
     if (exit) this.arrive(next, exit.to, exit.arrival,this.catalog.walkedRoad(player.region,exit)?.id);
     else if(!this.commit(next,'move',undefined,undefined,undefined,this.catalog,[],mapWalk?'move':undefined) && mapWalk)
       return '前面会触发任务，接下来的几步请亲自走。';
@@ -1150,7 +1298,9 @@ export class WorldStore {
   trade(side: 'buy' | 'sell', item: Item, traderId?:string, quantity=1): Result {
     if(!tradeQuantity.safeParse(quantity).success) return fail('请选择货单上的数量。');
     const here = this.catalog.get(this.state.player.region);
-    const trader=here.places.find(o=>o.kind==='merchant' && (!traderId || o.id===traderId) && distance(o,this.state.player)===1);
+    const atCart=traderId===white.wagon && here.id===white.village && !!this.state.whitebriar?.victory;
+    const trader=here.places.find(o=>(o.kind==='merchant' || atCart && o.id===white.wagon) &&
+      (!traderId || o.id===traderId) && distance(o,this.state.player)===1);
     if(!trader) return fail('请先走到货摊旁。');
     if(here.market?.merchantId===trader.id)
       return fail('请向掌柜确认当前报价。');
@@ -1180,13 +1330,52 @@ export class WorldStore {
         payload: { side, item, amount: quantity, gold: price,...(cargo.length && {cargo}) } }
     );
   }
+  stargaze(region:string,move:StarMove):Result {
+    if(this.state.player.region!==region)return fail('已经离开刚才的地方。');
+    const next={...this.state},result=traceStar(next,this.catalog,move);
+    if(result.ok && !this.commit(next,'setting'))return fail('等站稳了再试。');
+    return result;
+  }
+  finishSketch(species:Fish,region:string):Result {
+    const s=this.state,spot=besideWater(s,this.catalog);
+    if(!spot || s.player.region!==region || nextFish(s,spot.water)!==species)
+      return fail('鱼群游远了，换个角度再看看。');
+    const first=s.fishBook?.[species];
+    const fishBook={...s.fishBook,[species]:{region:first?.region??region,seen:(first?.seen??0)+1}};
+    if(!this.commit({...s,fishBook},'setting'))return fail('等站稳了再画。');
+    return ok(fish[species][0]+(first?'添上了新的一笔。':'收进了《河岸行记》。'));
+  }
+  launchLights(slips:readonly string[],answers:readonly number[],keep:number):Result {
+    const light=keepLight(this.state,this.catalog,slips,answers,keep);
+    if(!light || this.activating) return fail('回到旅店，和玛菈重新对一遍灯笺吧。');
+    const next=structuredClone(this.state);
+    next.whitebriar!.riverLight=light;
+    if(!this.commit(next,'setting'))return fail('先站稳再放灯。');
+    return ok('你留下了'+lightNames[light.tone]+'。按背包里的灯可以收起它。');
+  }
+  turnLight():Result {
+    if(!this.state.whitebriar?.riverLight || this.activating)return fail('行囊里还没有河灯。');
+    const next=structuredClone(this.state),light=next.whitebriar!.riverLight!;
+    light.lit=!light.lit;
+    if(!this.commit(next,'setting'))return fail('先站稳再收拾行囊。');
+    return ok((light.lit?'点亮':'收好')+lightNames[light.tone]+'。');
+  }
+  wearPin(key:string):Result {
+    const id=travelPin.safeParse(key),s=this.state;
+    if(!id.success || !hasPin(s,id.data) || this.activating) return fail('你还没拿到这枚旅扣。');
+    const next=structuredClone(s),w=next.whitebriar!,removing=w.wornPin===id.data;
+    if(removing)delete w.wornPin;
+    else w.wornPin=id.data;
+    this.commit(next,'setting');
+    return ok((removing?'收好':'别上')+pins[id.data].name+'。');
+  }
   use(item: Item): Result {
     const p = this.state.player;
     if (p.bag[item] < 1) return fail('行囊里已经没有' + items[item].name + '了。');
     if (p.hp === MAX_HP) return fail('目前体力充沛，可以留着稍后使用。');
     const n = structuredClone(this.state);
     n.player.bag[item]--;
-    n.player.hp = Math.min(MAX_HP, p.hp + items[item].heal);
+    n.player.hp = Math.min(MAX_HP, p.hp + healingFrom(n,item));
     return this.record(n, 'rest', '使用' + items[item].name + '，恢复 ' + (n.player.hp - p.hp) + ' 点体力。',
       { kind: 'item_used', targetIds: ['player'], payload: { item, healing: n.player.hp - p.hp } });
   }
@@ -1221,7 +1410,8 @@ export class WorldStore {
     switch (obj.kind) {
       case 'grain':
       case 'herb':
-        if (s.entities.harvested.includes(obj.id)) return fail('已经采过了。在渡口营火休息后会重新生长。');
+        if (s.entities.harvested.includes(obj.id)) return fail(s.whitebriar?'已经采过了。回木桥村，在玛菈的旅店住一晚就会重新长出。':
+          '已经采过了。在渡口营火休息后会重新生长。');
         n.player.bag[obj.kind]++;
         n.entities.harvested.push(obj.id);
         return this.record(n, 'gather', '采得' + items[obj.kind].name + ' ×1。',
@@ -1264,6 +1454,7 @@ export class WorldStore {
       return this.finishWhite(next,whiteStrike(next,id));
     }
     const s = this.state, enemy=closestFoe(s,id);
+    if(enemy?.observation) return fail(observeAnimal(enemy));
     const n = structuredClone(s),p=s.player;
     const slash:Extract<CombatPresentation,{kind:'attack'}>={kind:'attack',regionId:p.region,attackKind:'player_slash',phase:'resolve',
       sourceId:'player',sourceTile:{x:p.x,y:p.y},facing:enemy?face(p,enemy):p.facing,dangerTiles:[],outcomes:[]};
@@ -1276,9 +1467,12 @@ export class WorldStore {
     if(!encounterVulnerable(foe)) {
       slash.outcomes.push({targetId:foe.id,targetTile:{x:foe.x,y:foe.y},result:'blocked'});
       this.commit(n,'action',undefined,undefined,undefined,this.catalog,[slash]);
-      return fail('剑被挡开了。等它砸完，趁它收招时靠近。');
+      return fail(foe.behavior==='fox'?'狐火护住了它。等第二声响，离开爪印，再趁它落地反击。':foe.behavior==='charge'?'卷角弹开了剑。站到它的正前方，引它撞空。':'剑被挡开了。等它砸完，趁它收招时靠近。');
     }
     foe.hp=Math.max(0,enemy.hp-2);
+    // A blow between the two beats breaks this listening attempt. The player
+    // can still stand through another full pattern if they put the sword away.
+    if(foe.id===vale.moth && n.whitebriar?.vale) delete n.whitebriar.vale.held;
     const dealt=enemy.hp-foe.hp;
     slash.outcomes.push({targetId:foe.id,targetTile:{x:foe.x,y:foe.y},result:'hit',damage:dealt});
     const hit:EventDetail={kind:'combat_resolved',targetIds:[foe.id,foe.regionId],
@@ -1286,11 +1480,26 @@ export class WorldStore {
     if (!foe.hp) {
       foe.drop={x:foe.x,y:foe.y};clearEncounterAttack(foe);
       mirrorWoods(n);
-      return this.record(n,'battle','赶走了'+foe.name+'。地上落下一'+items[foe.loot].unit+items[foe.loot].name+'。',hit,'action',[slash]);
+      syncObservation(n.encounters,this.catalog.get(foe.regionId),n,this.catalog);
+      const settled=resolveValeFoe(n,foe,'defeat');
+      return this.record(n,'battle',(settled ?? '赶走了'+foe.name+'。')+'地上落下一'+items[foe.loot].unit+items[foe.loot].name+'。',hit,'action',[slash]);
     }
-    if(foe.behavior==='guard') foe.guard!.recovery=0;
+    if(foe.behavior==='guard' || foe.behavior==='charge') foe.guard!.recovery=0;
     mirrorWoods(n);
     return this.record(n,'battle','击中'+foe.name+'，造成 '+dealt+' 点伤害。',hit,'action',[slash]);
+  }
+  stayAtInn(story:string,priorNights:number):Result {
+    const tale=restAtInn(this.state,this.catalog,story,priorNights);
+    if(!tale)return fail('回到旅店，和玛菈重新选一段故事吧。');
+    const n=structuredClone(this.state);
+    n.player.hp=MAX_HP;
+    n.entities.harvested=[];
+    n.facts.rests++;
+    n.gameTick=(n.gameTick??0)+1;
+    n.whitebriar!.hearth={crest:tale.crest,stamps:travelStamps(n),night:n.facts.rests};
+    return this.record(n,'rest','天亮了。玛菈把绣着'+crestNames[tale.crest]+'的小旗挂在旅店门边。体力已恢复，野外的植物发了新芽。',
+      {kind:'rested',targetIds:[white.mara,...(tale.region?[tale.region]:[])],
+        ...(tale.eventId && {causeEventIds:[tale.eventId]}),payload:{elapsedTicks:1}});
   }
   takeDrop(id?:string): Result {
     const s=this.state,foe=nearbyDrop(s,id);
@@ -1338,41 +1547,67 @@ export class WorldStore {
     }
     for(const previous of localEncounters(this.state)) {
       const s=this.state,player=s.player;
-      if(player.region!==previous.regionId || !previous.hp || (!previous.aim && !previous.guard?.recovery && distance(player,previous)>range(previous))) continue;
+      if(player.region!==previous.regionId || !activeEncounter(previous) || (!previous.aim && !previous.guard?.recovery && distance(player,previous)>range(previous))) continue;
       const n=structuredClone(s),foe=n.encounters.members[previous.id],result=enemyStep(foe,n,this.catalog);
       if(!result) continue;
+      if(previous.guard?.recovery===1 && previous.id===vale.ram) {
+        const calm=resolveValeFoe(n,foe,'settle');
+        if(calm) {
+          this.record(n,'battle',calm,{kind:'frontier_action',targetIds:[vale.ram,vale.north],payload:{action:'vale-still'}},'ambient');
+          continue;
+        }
+      }
       mirrorWoods(n);
-      const starting=!previous.aim && !!foe.aim,attackState=starting?foe:previous;
-      const guardKind=attackState.guard?.kind,attackKind=guardKind==='shock'?'landing_shock':guardKind==='line'?'warden_slam':'creature_strike';
-      const impactTile=attackState.aim ?? {x:player.x,y:player.y};
+      const echo=foe.guard?.kind==='prints' && !!foe.aim && previous.guard?.ticks===2;
+      const starting=!previous.aim && !!foe.aim,attackState=starting||echo?foe:previous;
+      const guardKind=attackState.guard?.kind,attackKind=guardKind==='shock'?'landing_shock':guardKind==='line'?'warden_slam':
+        guardKind==='prints'?'fox_print':guardKind==='rush'?'antler_rush':guardKind==='ring'?'wing_ring':guardKind==='bloom'?'wing_bloom':'creature_strike';
+      const impactTile=(guardKind==='rush'?attackState.guard?.tiles.at(-1):attackState.aim) ?? {x:player.x,y:player.y};
       const intent:Extract<CombatPresentation,{kind:'attack'}>={kind:'attack',regionId:foe.regionId,attackKind,
-        phase:starting?'telegraph':'resolve',sourceId:foe.id,sourceTile:{x:previous.x,y:previous.y},facing:face(previous,impactTile),
+        phase:starting||echo?'telegraph':'resolve',sourceId:foe.id,sourceTile:{x:previous.x,y:previous.y},facing:face(previous,impactTile),
         impactTile,dangerTiles:attackState.aim?dangerTiles(attackState):[],actionId:previous.actionId,outcomes:[]};
       const targetTile={x:player.x,y:player.y};
-      if(starting) {
-        foe.actionId=n.branchId+':attack:'+(n.stateRevision+1);intent.actionId=foe.actionId;
+      if(starting || echo) {
+        if(starting)foe.actionId=n.branchId+':attack:'+(n.stateRevision+1);
+        intent.actionId=foe.actionId;
         this.commit(n,'enemy',undefined,undefined,undefined,this.catalog,[intent]);
         continue;
       }
       if(!foe.aim) delete foe.actionId;
+      const quiet=result==='hit'||result==='evade'?resolveValeFoe(n,foe,result):undefined;
       if(result==='evade') {
         intent.outcomes.push({targetId:'player',targetTile,result:'evaded'});
-        this.record(n,'battle',foe.behavior==='guard'?'你躲过'+foe.name+'的攻击，它正忙着收招。':
-          '你让开泥印，'+foe.name+'的泥团落在空地上。',{kind:'combat_evaded',targetIds:[foe.id,foe.regionId],
+        this.record(n,'battle',quiet ?? (foe.observation==='trace'?'你让开了最后一道余影。脚下的痕迹渐渐淡去。':
+          guardKind==='ring'?'外圈的鳞粉散了，快离开中心。':
+          guardKind==='bloom' && foe.observation && !foe.guard?.heldCenter?'你只躲开了第二拍。再试一次，先留在圆心，外圈散了再走。':
+          foe.observation?'你闪到一旁，'+foe.name+'停了下来。':
+          guardKind==='prints'?'最后的爪印熄灭了，趁'+foe.name+'低头歇息时靠近。':
+          guardKind==='rush'?foe.name+'一头撞空，趁它摇头站不稳，靠近反击。':
+          guardKind==='bloom'?'最后的亮粉落了下来，'+foe.name+'正在歇翅。':
+          foe.behavior==='guard'?'你躲过'+foe.name+'的攻击，它正忙着收招。':
+          isWatchSpirit(foe.behavior,foe.name)?'你闪到一旁，'+foe.name+'眼里的红光在石缝间一晃，熄灭了。':
+          '你让开泥印，'+foe.name+'的泥团落在空地上。'),{kind:'combat_evaded',targetIds:[foe.id,foe.regionId],
           payload:{region:foe.regionId,tile:previous.aim!}},'action',[intent]);
       } else if(result==='move' || protectedAtStart || s.encounters.grace) {
         if(result==='move' || previous.aim) this.commit(n,'enemy');
       } else {
-        const {damage,rescued,guarded}=applyPlayerDamage(n,foe.behavior==='guard'?2:1,guardKind==='shock'?undefined:face(player,foe));
+        const heavy=foe.behavior==='guard' || foe.behavior==='charge';
+        const bell=n.whitebriar?.vale,cover=bell?.bell==='shield' && this.catalog.get(player.region).episode?.site && !bell.wards?.includes(player.region);
+        const source=guardKind==='shock' || guardKind==='prints' || foe.behavior==='moth'?undefined:face(player,foe);
+        const protectedByBell=cover && (heavy || !source || s.abilities?.brace!==source);
+        if(protectedByBell) (bell!.wards ??= []).push(player.region);
+        const {damage,rescued,guarded}=applyPlayerDamage(n,(heavy?2:1)-Number(!!protectedByBell),source);
         n.encounters.grace=2;
-        intent.outcomes.push({targetId:'player',targetTile,result:guarded?'blocked':'hit',damage,rescued});
+        intent.outcomes.push({targetId:'player',targetTile,result:guarded||protectedByBell?'blocked':'hit',damage,rescued});
+        if(protectedByBell) intent.text='栗米的铜铃一响，替你挡了一点伤。';
         if(rescued) {
           for(const local of localEncounters(n)) clearEncounterAttack(local);
           Object.assign(n.player,n.whitebriar?{region:white.pass,x:3,y:12}:{region:'town',x:10,y:14},{hp:MAX_HP,facing:'down'});
           Object.assign(foe,foe.home,{hp:encounterHealth(foe)});mirrorWoods(n);
         }
         this.record(n,'battle',rescued?'你退回安全的路口，重新包好了伤。背包里的东西都在。':
-          damageText(foe.name+(foe.behavior==='mark'?'的泥团':'的攻击'),damage,guarded),{kind:'combat_resolved',
+          protectedByBell?'铜铃替你挡了 1 点伤害。'+(damage?'你仍失去了 '+damage+' 点体力。':''):
+          damageText(foe.name+(isWatchSpirit(foe.behavior,foe.name)?'的红光':foe.behavior==='mark'?'的泥团':foe.behavior==='fox'?'的狐火':'的攻击'),damage,guarded),{kind:'combat_resolved',
           targetIds:['player',foe.regionId],actorId:foe.id,payload:{hpBefore:player.hp,hpAfter:n.player.hp,rescued}},'ambient',[intent]);
       }
     }
@@ -1531,6 +1766,7 @@ export class WorldStore {
     if (previousDecision?.decision === 'declined') return { phase:'stale', message: previousDecision.reason };
     const binding=m.upcomingBinding, plan=latest.upcomingPlan, parent=currentChapter(latest);
     if(binding && (!plan || plan.status!=='binding' || plan.branchId!==latest.branchId ||
+      !derivedAllowed(latest,plan) || (!this.allowTrips && !!plan.derived) ||
       plan.planId!==binding.planId || plan.revision!==binding.revision || plan.selectedAtEventId!==binding.selectedAtEventId ||
       plan.bindingEventId!==binding.bindingEventId || plan.parentResultEventId!==binding.parentResultEventId ||
       parent?.rootEventId!==binding.parentChapterRoot || parent.intentEventId!==binding.parentIntentEventId ||
@@ -1597,7 +1833,7 @@ export class WorldStore {
     const next = structuredClone(latest);
     if(binding && plan) {
       next.upcomingPlan!.status='promoted';
-      this.saveChapter(next,{rootEventId:binding.bindingEventId,intentEventId:binding.bindingEventId,
+      this.saveChapter(next,{rootEventId:binding.bindingEventId,intentEventId:binding.bindingEventId,orderedBy:binding.selectedAtEventId,
         goal:plan.words,kind:'chapter',anchorId:plan.bindingAnchorId!,sourceRegion:plan.bindingSourceRegion!,profile:plan.profile},false);
     }
     installEncounters(next.encounters,pack.region);

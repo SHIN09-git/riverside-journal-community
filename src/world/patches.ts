@@ -9,6 +9,17 @@ import {localEncounters} from './encounters';
 import {canRelocate} from '../../content/seed/people';
 
 const crossing={x:19,y:12};
+/** Evidence is a dated observation. Only compare it with later, witnessed changes from that same episode. */
+export function evidenceNotes(state:Pick<World,'edits'>,placeId:string) {
+  const records=Object.values(state.edits?.evidence ?? {}).reverse();
+  const here=records.find(e=>e.at===placeId);
+  if(!here) return [];
+  const later=records.find(e=>e.hash===here.hash);
+  return later && later.eventId!==here.eventId && later.text!==here.text
+    ? ['查验时 · '+here.text,'后来 · '+later.text]
+    : [here.text];
+}
+
 export function serviceOpen(world:World,id:'seed/river/wheel'|'seed/river/seedbed'|'seed/road/freight') {
   return world.edits?.services[id]?.open ?? serviceWithFlow(id,world.waterDay?.allocation);
 }

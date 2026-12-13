@@ -18,6 +18,7 @@ import {restoreEdits} from '../world/patches';
 import {retainVisitedPassages} from '../world/navigation';
 import {restoreMechanic} from '../world/mechanisms';
 import {checkEncounters} from '../world/encounters';
+import {validateVale} from '../world/moon-vale';
 import {restorePromises} from '../world/promises';
 import type { SaveCoordinator } from '../world/save';
 
@@ -107,7 +108,8 @@ export async function restoreWorld(raw: unknown, buildId: string, load = loadPac
     catalog=catalog.attach(pack.region,pack.spawn,ref.passagePort);
     if(pack.region.episode) {
       const {steps}=episodeState(pack.region.episode,state.decisions?.[pack.region.id]);
-      for(const {node,choice} of steps) catalog=applyWorldChange(catalog,pack.region,node,node.choices.indexOf(choice),state.visitors);
+      for(const {node,choice} of steps)
+        catalog=applyWorldChange(catalog,pack.region,node,node.choices.indexOf(choice),state.visitors,choice.visitor?state:undefined);
     }
     if(m.rule && (!state.entities.merchants?.[m.rule.merchantId] || !state.moduleStates[m.rule.moduleId]))
       throw Error('已接入粮栈的商人或成交记录缺失。');
@@ -115,10 +117,20 @@ export async function restoreWorld(raw: unknown, buildId: string, load = loadPac
   if (Object.keys(state.errands ?? {}).some((id) => !packs.some((p) => p.region.id === id && p.region.story)))
     throw Error('存档中的委托缺少对应地图。');
   if (Object.keys(state.decisions ?? {}).some(id => !catalog.all[id]?.episode)) throw Error('存档中的事件缺少对应内容。');
+  // Older builds could position a visitor on an isolated walkable cell.
+  // Record the corrected position once, before applying later migrations.
+  for(const [id,recorded] of Object.entries(state.visitors ?? {})) {
+    const visitor=catalog.locate(id);
+    if(visitor?.place.visitor && (visitor.place.x!==recorded.x || visitor.place.y!==recorded.y)) {
+      Object.assign(recorded,{x:visitor.place.x,y:visitor.place.y});
+      state.stateRevision++;
+    }
+  }
   catalog=restoreEdits(state,catalog);
   for(const pack of packs) if(pack.region.mechanic) catalog=restoreMechanic(state,catalog,pack);
   catalog=retainVisitedPassages(state,catalog);
   checkEncounters(state,catalog);
+  validateVale(state,catalog);
   restoreSaveFooting(state, catalog);
   restoreMechanicExperiences(state,packs);
   restorePromises(state,packs);
@@ -137,6 +149,7 @@ type Hooks = {
   activated?: (p:PreparedMap) => void;
   staged?: (pack: PreparedMap) => void;
   timing?: (receipt:DeliveryTiming) => void;
+  loadFailed?: (hash:string)=>void;
   canActivate?: (pack: PreparedMap) => boolean;
   safe: () => boolean;
   safeForEpisode?: () => boolean;
@@ -180,8 +193,12 @@ export class PackageManager {
       document.removeEventListener('visibilitychange', reconnect);
     }, { once: true });
   }
-  check(retry = false): Promise<void> {
-    if (this.checking) return retry ? this.checking.then(() => this.check(true)) : this.checking;
+  get canReload() {
+    return [...this.entries.values()].some(e=>e.stage==='failed' && !e.offer.withdrawalRequested);
+  }
+  check(retry: boolean|'failed' = false): Promise<void> {
+    if (this.checking) return retry ? this.checking.then(() => this.check(retry)) : this.checking;
+    if (retry==='failed' && !this.canReload) return Promise.resolve();
     this.checking = this.poll(retry)
       .catch((error) => {
         console.warn('地图投递检查失败',message(error));
@@ -202,7 +219,7 @@ export class PackageManager {
     offerSchema.parse(await response.json());
     await this.check(true);
   }
-  private async poll(retry: boolean) {
+  private async poll(retry: boolean|'failed') {
     const target = targetOf(this.world.state);
     const offers = z
       .array(offerSchema)
@@ -223,6 +240,7 @@ export class PackageManager {
         }
         continue;
       }
+      if (retry==='failed' && entry?.stage!=='failed') continue;
       if (entry && !(retry && (entry.stage === 'failed' || entry.stage === 'stale'))) continue;
       const next: Entry = { offer, stage: 'preparing', detail: '正在准备地图和素材', timing:entry?.timing ??
         (/^river\/(?:event|voyage|letter)-/u.test(offer.packageId)?{id:crypto.randomUUID(),started:performance.now(),safe:false}:undefined) };
@@ -249,8 +267,9 @@ export class PackageManager {
       } catch (error) {
         next.stage = 'failed';
         next.diagnostic = message(error);
+        this.hooks.loadFailed?.(offer.contentHash);
         console.warn('地图准备失败',next.diagnostic);
-        next.detail = '这张地图没能准备好。你可以先在这里游玩。';
+        next.detail = '地图还在，素材未载入。连接恢复后，在暂停菜单选「重新载入地图」。';
         this.hooks.release?.(offer.contentHash);
       }
       this.hooks.updated();

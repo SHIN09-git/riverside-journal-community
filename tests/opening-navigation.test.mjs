@@ -75,7 +75,15 @@ test('进度区别保存、未启用、排队、写作、接入失败和关门',
   assert.match(show({enabled:false}).title,/未开启/);
   assert.match(show({job}).title,/已排队/);
   assert.match(show({job:{...job,stage:'running',productionStatus:'authoring'}}).title,/正在准备/);
-  assert.match(show({job:{...job,stage:'published',productionStatus:'staged',entryState:'ready'},delivery:'failed'}).title,/未接入/);
+  const ready={...job,stage:'published',productionStatus:'staged',entryState:'ready'};
+  const retry=show({job:ready,delivery:'failed'});
+  assert.equal(retry.title,'地图暂时没能载入');
+  assert.match(retry.detail,/已交稿.*重新载入地图/);
+  for (const condition of [{delivery:'stale'}, {delivery:'failed',job:{...ready,deliveryState:'withdrawn'}}]) {
+    const expired=show({job:ready,...condition});
+    assert.match(expired.detail,/已失效.*重新选择/);
+    assert.doesNotMatch(expired.detail,/重新载入/);
+  }
   assert.match(show({place:'演出场地'}).detail,/先打开断旗关/);
   assert.match(show({place:'演出场地',gateOpen:true,connected:false}).detail,/从关门出发/);
 });

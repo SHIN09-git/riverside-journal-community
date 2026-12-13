@@ -74,6 +74,10 @@ export function clickFeedback(scene:Phaser.Scene,host:HTMLElement,x:number,y:num
       const duration=numerator/denominator;
       if(now-start<duration) {
         ctx!.clearRect(0,0,width,height);ctx!.drawImage(image,x,y,w,h,0,0,w,h);
+        ctx!.globalCompositeOperation='source-in';
+        ctx!.fillStyle=index<2?'#ffba3c':'#dd5539';
+        ctx!.fillRect(0,0,width,height);
+        ctx!.globalCompositeOperation='source-over';
         requestAnimationFrame(draw);
         return;
       }

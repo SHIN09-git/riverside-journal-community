@@ -3,6 +3,7 @@ import test from 'node:test';
 import {inReach} from '../content/seed/regions.ts';
 import {white} from '../src/contracts/whitebriar.ts';
 import {watchSignalsSchema} from '../src/contracts/watch-signals.ts';
+import {vale} from '../src/contracts/moon-vale.ts';
 import {whiteDialogue} from '../src/client/white-dialogue.ts';
 import {eventIdAt} from '../src/world/events.ts';
 import {face,newAdventure,parseSave,WorldStore} from '../src/world/store.ts';
@@ -59,6 +60,19 @@ test('关门等首站时提示附近的旧号台，并尊重玩家关闭追踪�
   assert.ok(gate.replies.some(reply=>reply.includes('news-activity:'+white.watchSignals)));
   assert.equal(resolveActiveGoal({...here,pinnedGoal:null},restored.catalog).detail,undefined);
   assert.equal(resolveActiveGoal({...here,player:{...here.player,region:white.village}},restored.catalog).detail.goal.id,white.saddle);
+});
+
+test('回完药车仍在等首站时，先提示南墙的羊铃，游玩进度优先推荐眼前能做的事',()=>{
+  const w=waitingWorld();
+  walkNear(w,white.watchSignals);
+  arrange(w,'lamp','flag');
+  assert.ok(act(w,'watch-send').ok);
+  arrange(w,'flag','lamp','lamp','lamp');
+  assert.ok(act(w,'watch-send').ok);
+  const here=w.state;
+  assert.equal(resolveActiveGoal(here,w.catalog).detail.goal.id,vale.journey);
+  assert.equal(availableActivities(here,w.catalog)[0].id,vale.journey);
+  assert.equal(resolveActiveGoal({...here,pinnedGoal:null},w.catalog).detail,undefined);
 });
 
 test('首站可出发时结束临时指引，读档保留旧钉选和玩家在手记里新增的钉选',()=>{

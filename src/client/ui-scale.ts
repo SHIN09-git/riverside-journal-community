@@ -1,5 +1,18 @@
 export const uiScales = [100, 125, 150, 175, 200];
 const defaultScale = 125;
+export const readingSizes = [100,115,130] as const;
+const readingKey = 'riverside.reading-scale.v1';
+export function readingSize() {
+  try { return readingSizes.find(value=>String(value)===localStorage.getItem(readingKey)) ?? 100; }
+  catch { return 100; }
+}
+export function applyReadingSize(value:number,remember=false) {
+  if(!readingSizes.some(size=>size===value))return '';
+  document.documentElement.style.setProperty('--reading-scale',String(value/100));
+  if(remember)try { localStorage.setItem(readingKey,String(value)); }
+  catch { return '这次已经放大文字，浏览器未能记住设置。'; }
+  return '';
+}
 const storageKey = 'riverside.ui-scale.v1';
 
 export function readUiScale() {

@@ -53,10 +53,16 @@ function firstSite(road) {
     ...(road?{}:{encounters:[{id:'buckler',name:'散落的旧盾灵',behavior:'mark',loot:'grain',x:17,y:6}]})};
 }
 
+import {trialDrafts,trialTrips} from './sample-playbooks.mjs';
+import {expandPlaybook} from '../../src/server/playbooks.mjs';
 export function sampleFrontier(request) {
   const a=request.activity, index=a.clues.length-1, clue=a.clues[index];
   const base={basisIndex:index,possibility:'接着旅人亲手留下的经过，在当地办成一件可回访的小事。'};
   const words=request.journey?.goal ?? request.story?.detail;
+  if(['chapter','opening'].includes(request.journey?.kind)&&request.deliveryScope!=='entry_fragment') {
+    const key=Object.keys(trialTrips).find(id=>words?.replace(/[。！？]$/u,'')===trialTrips[id].slice(0,-1));
+    if(key) return expandPlaybook(request,trialDrafts[key]);
+  }
   if(words?.replace(/[。！？]$/u,'')==='去桦林旧哨所，救出被困的送信人')
     return sampleRuinedPost(request);
   if(words===stationWish && request.journey?.kind!=='continuation') return sampleStationInquiry(request);

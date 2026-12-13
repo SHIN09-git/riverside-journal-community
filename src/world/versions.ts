@@ -100,6 +100,7 @@ export function forkWorld(backup:World,branchId=crypto.randomUUID()):World {
   next.ancestry.push({branchId:backup.branchId,throughEventSeq:backup.eventSeq,
     packages:backup.activePackages.filter(ref=>ref.target.branchId===backup.branchId).map(ref=>ref.contentHash)});
   next.branchId=branchId;
+  if(next.shortTrip)next.shortTrip.branchId=branchId;
   const plan=next.upcomingPlan;
   if(plan && (plan.status==='queued' || plan.status==='binding')) {
     plan.branchId=branchId;
@@ -110,6 +111,12 @@ export function forkWorld(backup:World,branchId=crypto.randomUUID()):World {
     delete plan.bindingSourceRegion;
     delete plan.departureEventId;
     (next.intentEvents ??= {})[upcomingIntentActor]=plan.selectedAtEventId;
+  } else if(plan?.status==='promoted' && next.shortTrip?.state==='active' &&
+            next.chapters?.at(-1)?.orderedBy===plan.selectedAtEventId) {
+    // This is a receipt for a map already in the save. Keep its provenance
+    // across a fork made between activation and actual entry. Never resubmit it.
+    plan.branchId=branchId;
+    delete next.intentEvents?.[upcomingIntentActor];
   } else {
     delete next.upcomingPlan;
     delete next.intentEvents?.[upcomingIntentActor];

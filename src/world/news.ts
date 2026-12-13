@@ -4,13 +4,26 @@ import type {RegionCatalog} from '../../content/seed/regions';
 import {isPerson} from '../../content/seed/people';
 import {episodesForQuestion,eventPlace,experiences,stepWitnesses} from './episodes';
 import {episodeState} from '../contracts/episode';
-import {goals} from './goals';
+import {goals,type Goal} from './goals';
 import type {World} from './store';
 import {describeRoad,roadDestination} from '../contracts/connections';
 import {serviceOpen} from './patches';
 import {currentChapter} from './chapters';
 
 export type Inquiry = {id:string; subjectEventId:string; personId:string};
+
+// When the person who sent us never witnessed the ending, the player
+// tells it. Only use an ending this save resolved, never an unchosen branch.
+function travelersAccount(s:World,e:ReturnType<typeof experiences>[number],speaker:string,subject:string) {
+  if(!e.completed || e.declined || e.module || e.episode.anchor!==speaker)return;
+  const last=e.steps.at(-1);
+  if(!last || last.node.id===subject || stepWitnesses(e.region,last.node,last.choice).has(speaker))return;
+  const receipt=Object.values(s.experienceLedger??{}).find(x=>x.state==='resolved' &&
+    x.contentHash===e.ref.contentHash && x.nodeId===last.node.id);
+  const journey=e.region.journey;
+  const result=journey && s.chapters?.find(ch=>ch.rootEventId===journey.rootEventId && ch.intentEventId===journey.intentEventId)?.result;
+  if(result?.state==='completed' && receipt?.summary===result.text)return result.text;
+}
 
 export function questionsFor(s:World,catalog:RegionCatalog,personId:string) {
   const questions:{subjectEventId:string;label:string;localRegion?:string}[]=[];
@@ -19,7 +32,7 @@ export function questionsFor(s:World,catalog:RegionCatalog,personId:string) {
   if(person && chapter?.kind==='chapter' && !chapter.result && chapter.anchorId===personId)
     questions.push({subjectEventId:chapter.intentEventId,label:isPerson(person.place)?'我上次说的去处，有消息了吗？':'查看上次留下的路引'});
   if(personId===white.gate && s.whitebriar?.victory && s.whitebriar.destination) {
-    questions.push({subjectEventId:s.whitebriar.destination.eventId,label:'按路引查看出发的路'});
+    questions.push({subjectEventId:s.whitebriar.destination.eventId,label:'按路引出关'});
     return questions;
   }
   if(!person || !isPerson(person.place)) return questions;
@@ -40,7 +53,11 @@ export function questionsFor(s:World,catalog:RegionCatalog,personId:string) {
   const witnessed=experiences(s,catalog).flatMap(e=>e.steps.flatMap(({node,choice})=>{
     if(!stepWitnesses(e.region,node,choice).has(personId)) return [];
     const step=settled.get(e.ref.contentHash+'|'+node.id);
-    return step?[{seq:step.eventSeq,regionId:e.region.id,subjectEventId:step.eventId,label:'「'+e.region.name+'」后来怎么样了？'}]:[];
+    if(!step)return [];
+    const account=!choice.witness && travelersAccount(s,e,personId,node.id) &&
+      !episodesForQuestion(s,catalog,step.eventId).size;
+    return [{seq:step.eventSeq,regionId:e.region.id,subjectEventId:step.eventId,label:account?
+      '想听听我在「'+e.region.name+'」遇到了什么吗？':'「'+e.region.name+'」后来怎么样了？'}];
   })).sort((a,b)=>b.seq-a.seq);
   const latest=witnessed[0],pinned=witnessed.find(q=>q.regionId===s.pinnedGoal);
   if(latest) questions.unshift(latest);
@@ -53,10 +70,30 @@ export function questionsFor(s:World,catalog:RegionCatalog,personId:string) {
   return questions;
 }
 
-export function answerFor(s:World,catalog:RegionCatalog,subjectEventId:string,speaker?:string) {
+type Answer={hash:string;regionId:string;title:string;goal?:Goal;reply:string;detail?:string;
+  account?:string;recall?:boolean;witnessEventId?:string};
+export function answerFor(s:World,catalog:RegionCatalog,subjectEventId:string,speaker?:string):Answer|undefined {
   const linkedIds=episodesForQuestion(s,catalog,subjectEventId);
   const linked=s.activePackages.filter(ref=>linkedIds.has(ref.regionId));
-  if(!linked.length) return;
+  // No new episode yet. Recall only the speaker's part of the chosen path.
+  if(!linked.length) {
+    if(!speaker) return;
+    const receipt=Object.values(s.experienceLedger ?? {}).find(entry=>entry.eventId===subjectEventId &&
+      (entry.state==='engaged' || entry.state==='resolved'));
+    if(!receipt) return;
+    const e=experiences(s,catalog).find(e=>e.ref.contentHash===receipt.contentHash);
+    const step=e?.steps.find(step=>step.node.id===receipt.nodeId);
+    if(!e || !step || !stepWitnesses(e.region,step.node,step.choice).has(speaker)) return;
+    const witness=step.choice.witness;
+    const direct=witness && eventPlace(e.region,witness.at)===speaker;
+    const account=!witness && travelersAccount(s,e,speaker,step.node.id);
+    const reply=direct ? witness.text : account ? '你翻到「'+e.region.name+'」的最后一页，讲起了回程前的事。' : step.node.on==='choice' && eventPlace(e.region,step.node.at)===speaker
+      ? step.choice.outcome : undefined;
+    if(!reply) return;
+    return {hash:e.ref.contentHash,regionId:e.region.id,title:e.region.name,
+      goal:goals(s,catalog).find(g=>g.id===e.region.id),reply,...(account?{account}:{}),
+      witnessEventId:receipt.eventId,recall:true as const};
+  }
   const localGoals=goals(s,catalog);
   let choices=linked.reverse().map(ref=>({ref,goal:localGoals.find(g=>g.id===ref.regionId)}));
   // The traveler tells a local which path they took. A person there can point out local activity or an entrance there.

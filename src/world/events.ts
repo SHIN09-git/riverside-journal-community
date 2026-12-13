@@ -46,7 +46,7 @@ export function appendEvent(before: World, next: World, category: PlayerEventV2[
       {...step,contentHash:ref.contentHash,eventId,eventSeq,summary:text};
   }
   collect?.push(event);
-  if(detail.kind==='news_wait_started' || detail.kind==='news_wait_ended') return eventId;
+  if(detail.kind==='invitation_changed' || detail.kind==='news_wait_started' || detail.kind==='news_wait_ended') return eventId;
   next.history.push({ seq: eventSeq, eventId, kind: category, text,
     ...(origin !== 'player' && { origin: 'world' as const }), ...(intermediate && { intermediate: true as const }) });
   if (next.history.length > 50) next.history.shift();

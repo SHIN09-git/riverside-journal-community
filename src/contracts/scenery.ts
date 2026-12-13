@@ -5,7 +5,8 @@ export const propKinds = [
 ] as const;
 export type PropKind = (typeof propKinds)[number];
 
-export const siteSoundscapes = ['quiet-field','roadside-inn','ruined-post','intentionally-quiet'] as const;
+export const siteSoundscapes = ['quiet-field','roadside-inn','ruined-post','intentionally-quiet',
+  'tidal-quay','working-mill','deep-wood','hollow-quarry','desert-wind'] as const;
 export type SiteSoundscape = (typeof siteSoundscapes)[number];
 
 type SceneRecipe = {

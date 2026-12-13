@@ -1,5 +1,7 @@
 import { blocks, passagePort, RegionCatalog, type Place, type Region } from './regions';
 import { whitePlaceNames } from '../../src/world/white-place-names';
+import {caches} from '../../src/contracts/bridge-run';
+import {revealVale,trailMarker} from './moon-vale';
 import { villageClear, white, type WhiteOpening } from '../../src/contracts/whitebriar';
 import type { Persona } from '../../src/contracts/people';
 import {rowanLocation,rowanTraining,rowanVillage,rowanWall} from '../../src/world/abilities';
@@ -42,6 +44,8 @@ const trail={...place('sign','village-trail','桥下的旧路桩',5,13),walkThro
 const postTag={...place('sign','post-tag','驿站的旧货签',19,14),walkThrough:true};
 const rowanNote={...place('sign','rowan-note','洛安的巡关笔记',15,8),walkThrough:true};
 const saddle={...place('sign','saddle','粮仓前的驮架',10,15),walkThrough:true};
+const boat={...place('sign','boat','木桥下的小艇',3,14),walkThrough:true};
+const toby:Place={...place('speaker','toby','送面包的托比',4,12),appearance:'red-satchel',occupation:'旅店的送货人'};
 const watchSignals={...place('sign','watch-signals','旧号台',21,14),walkThrough:true};
 const basketCarrier:Place={...place('speaker','watch-first-arrival','背篓人',19,15),walkThrough:true,
   appearance:'reed-cape',occupation:'背货的山民',text:'我在石棚等了一夜。看见回号，才敢把背篓背过门。'};
@@ -49,9 +53,9 @@ const herbDriver:Place={...place('speaker','watch-second-arrival','赶药车的�
   appearance:'red-satchel',occupation:'送药的车夫',text:'药都卸在墙根了。给你的那株，留着路上用吧。'};
 const storyPlaces=new Set<string>([white.rowan,white.ivy,white.ivyWaymark,white.breadRest,white.passScreen,
   white.breadNeighbor,white.breadGuest,white.postReceiver,white.villageTrail,white.postTag,white.rowanNote,
-  white.saddle,white.watchSignals,white.watchFirstArrival,white.watchSecondArrival]);
+  white.boat,white.toby,...caches.map(c=>c.id),white.saddle,white.watchSignals,white.watchFirstArrival,white.watchSecondArrival,trailMarker.id]);
 export const whiteNewFooting=(region:string,x:number,y:number)=>
-  (region===white.village?[neighbor,guest,receiver,ivyAtRoad]:region===white.pass?[rowanWall,rowanTraining]:[])
+  (region===white.village?[neighbor,guest,receiver,ivyAtRoad,toby]:region===white.pass?[rowanWall,rowanTraining]:[])
     .some(p=>p.x===x && p.y===y);
 const width = 30, height = 20;
 // Positions are measured at the foot of each sprite. The beds stay low enough to step over.
@@ -174,6 +178,7 @@ export function openBannerPass(region: Region): Region {
 
 export const whiteRegions: Record<string, Region> = whiteMaps;
 export function syncWhitePlaces(catalog:RegionCatalog,w:WhiteOpening) {
+  if(w.victory && w.vale) catalog=revealVale(catalog,!!w.vale.call);
   const village=catalog.get(white.village),pass=catalog.get(white.pass);
   const training=rowanLocation(w);
   const villagers:Place[]=training.region===white.village?[rowan]:[];
@@ -193,9 +198,14 @@ export function syncWhitePlaces(catalog:RegionCatalog,w:WhiteOpening) {
     if(bread.followup) passPlaces.push(postTag);
   }
   if(w.rowanFollowup) passPlaces.push(rowanNote);
-  if(villageClear(w)) villagers.push(saddle);
+  if(villageClear(w)) {
+    villagers.push(saddle,boat);
+    if(w.bridgeRun?.landings[2]) villagers.push(toby);
+    const cache=caches[w.bridgeRun?.finds?.length ?? 0];
+    if(w.bridgeRun?.landings[0] && cache) villagers.push({...cache,kind:'sign',walkThrough:true});
+  }
   if(w.victory) {
-    passPlaces.push(watchSignals);
+    passPlaces.push(watchSignals,trailMarker);
     if(w.watchSignals?.entryEvent) passPlaces.push(basketCarrier);
     if(w.watchSignals?.deliveryEvent) passPlaces.push(herbDriver);
   }

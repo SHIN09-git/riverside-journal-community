@@ -64,7 +64,7 @@ export async function verifyFreight({page,btn,saved,whenState,travel,until,origi
     const recent=await jobs();
     const diagnostics=await Promise.all(recent.map(async info=>{
       const savedJob=JSON.parse(await readFile(path.join(temp,'runtime','journeys',info.id,'state.json'),'utf8'));
-      return {stage:savedJob.stage,name:savedJob.name,trigger:savedJob.request.triggerEventId,error:savedJob.error,
+      return {stage:savedJob.stage,name:savedJob.name,trigger:savedJob.request.activity.trigger,error:savedJob.error,
         attempts:savedJob.attempts?.map(a=>a.error)};
     }));
     throw Error(error.message+' '+JSON.stringify(diagnostics));
@@ -74,7 +74,14 @@ export async function verifyFreight({page,btn,saved,whenState,travel,until,origi
   for(const id of [receipt.eventId,lot.deliveredBy,lot.orderedBy]) assert.ok(candidate.causeEventIds.includes(id),id);
   assert.ok(!candidate.causeEventIds.includes(day.shipments[other].orderedBy));
   const raw=JSON.parse(await readFile(path.join(temp,'runtime','journeys',job.id,'state.json'),'utf8')).request;
-  for(const id of [lot.deliveredBy,lot.orderedBy]) assert.ok(raw.relatedHistory.some(e=>e.id===id),id);
+  assert.equal(raw.triggerEventId,receipt.eventId);
+  assert.deepEqual(raw.responseEventIds,[receipt.eventId]);
+  assert.ok(raw.publicOpportunities.length<3,'不能用超过默认可见机会数来接单');
+  for(const id of [lot.deliveredBy,lot.orderedBy]) {
+    const record=raw.relatedHistory.find(e=>e.id===id);
+    if(record) assert.equal(record.relation,'cause');
+    else assert.ok(raw.activity.causalEvents.some(e=>e.eventId===id),'本批事实或关联往事必须包含货源 '+id);
+  }
   if(fork) {
     const earlier=raw.relatedHistory.find(e=>e.id===earlierTrade.eventId);
     assert.equal(earlier?.relation,'shared-target','作者应认出存档前在同一货台做过的另一笔交易');

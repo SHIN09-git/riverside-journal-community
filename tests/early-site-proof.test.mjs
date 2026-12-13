@@ -270,7 +270,9 @@ for(const [source,choice,proofStep,aid] of [['bridge',1,'walk-bridge',true],['wa
       assert.equal(game.state.player.bag.herb,herbs+1);
       assert.ok(authorWorld(game.state,game.catalog).localEvidence.some(e=>e.id.endsWith('/sample-taken')));
       const origin=observed.findLast(e=>e.kind==='choice_committed' && e.payload.opportunityId===next.id);
-      // The earlier published chapter offered this destination from its receipt book.
+      for(const end of next.episode.playContract.chapterEnds) {
+        assert.deepEqual(end.nextGoals,[{words:stoneFieldGoal,anchorId:'orders'}]);
+      }
       const orders=next.id.replace(/\/scene$/,'/orders');
       const third=await attachSample(game,installed,origin,'river/event-a10005',{
         kind:'chapter',anchorId:orders,sourceRegion:next.id,goal:stoneFieldGoal

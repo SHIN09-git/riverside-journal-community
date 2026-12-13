@@ -1,3 +1,5 @@
+import {marineTrial} from '../contracts/field-trial';
+import {voiceFor,type Recording} from './recordings';
 import {clickFeedback,setCombatEffects} from './combat-effects';
 import {
   distance,inReach,items,
@@ -17,18 +19,40 @@ import {cargoBalance,deliveredCargo} from '../world/freight';
 import { exportSave, type Checkpoint, type Slot, type SaveCoordinator, type SaveStatus } from '../world/save';
 import { MAX_HP, sceneText, type Result,type World, type WorldStore } from '../world/store';
 import {GameAudio,soundGroups,type SoundGroup} from './audio';
-import { episodeChoiceProblem, siteInteraction } from '../world/episodes';
+import {songLetters} from './box-letters';
+import {MusicBox} from './music-box';
+import {innTales} from '../world/hearth';
+import {Fireside} from './hearth';
+import {RiverLights} from './river-lights';
+import {lightStories} from '../world/river-lights';
+import {starHud,skyHint} from './star-book';
+import {activeSky,nightSky,skyCollection,type StarMove} from '../world/stargazing';
+import {RiverSketch} from './river-sketch';
+import {WindowMusic} from './window-music';
+import {StringWalk} from './string-walk';
+import {windowRhythm,stringCoda} from '../contracts/window-rhythm';
+import {handwork} from '../contracts/handwork';
+import {Handwork} from './handwork';
+import {atStudio} from '../world/postcards';
+import {followReadingScroll} from './dialogue';
+import {PostcardPlay,addStudio,CardAlbum} from './postcards';
+import {displayedClue} from '../world/displayed-clue';
+import {besideWater,shoal} from '../world/waterside';
+import {travelBag,showPin} from './travel-bag';
+import { episodeChoiceProblem, siteInteraction,siteGame,gateDeparture } from '../world/episodes';
+import {beaconReading,beaconState,chimes,instrumentJob,fieldTrial,nextTrialSeed,type TrialKind} from '../contracts/field-trial';
+import {InvitationView} from './invitation';
 import {chapterEarlyLead,chapterPlace,chapterRegions,chapterStartPlace,currentChapter} from '../world/chapters';
-import {displayedPlan,nextStopLabels,nextStopStatus} from './upcoming-plan';
+import {displayedPlan,nextStopLabel,nextStopStatus,departureNote,directDeparture} from './upcoming-plan';
 import type {Moment} from '../contracts/episode';
 import {openingTopic,topicsAt} from '../world/topics';
 import {answerFor,questionsFor,type Inquiry} from '../world/news';
 import type {WaitEnd} from '../contracts/observation';
-import {localEncounters,range} from '../world/encounters';
+import {activeEncounter,localEncounters,range} from '../world/encounters';
 import {nearbyTargets} from './targets';
 import { waterActionsAt, waterLabel, waterStatus } from '../world/water-day';
 import {river} from '../../content/seed/water-day';
-import {serviceOpen} from '../world/patches';
+import {evidenceNotes,serviceOpen} from '../world/patches';
 import { availableActivities, describeGoal, goals, goalStates, resolveActiveGoal, type Goal } from '../world/goals';
 import { PackageManager, restoreWorld } from '../runtime/packages';
 import { Journey } from '../runtime/journey';
@@ -42,8 +66,9 @@ import { escapeHtml } from './text';
 import { icon, iconUrl } from './icons';
 import { backupPreview, btn, panelContent, quantityPicker, shopGoods, settingsPanel, saveSlots, titles, type Panel } from './panels';
 import { controls, KeyBindings, readingKey, type Control } from './controls';
-import { applyUiScale, readUiScale, rememberUiScale, uiScales } from './ui-scale';
+import { applyReadingSize, readingSize, applyUiScale, readUiScale, rememberUiScale, uiScales } from './ui-scale';
 import { composeReply, DialoguePages, dialogue, elderDialogue, freightBook, inlineDialogue, renderDialogue, speakerSkin, type Dialogue } from './dialogue';
+import {FieldTrial} from './field-trial';
 import {ValleyMap} from './valley-map';
 import {Journal} from './journal';
 import {carriageGoal,OpeningNavigation} from './onboarding';
@@ -56,16 +81,21 @@ import shell from './shell.html?raw';
 import {openingActivityId,wardenRule,wardenSecondPhase,white,type WhiteAction} from '../contracts/whitebriar';
 import {isPackSaddleAction} from '../contracts/pack-saddle';
 import {isWatchSignalsAction} from '../contracts/watch-signals';
+import {caches,channels,isBoatAction,moored,newRun,voyage} from '../contracts/bridge-run';
+import {riverHint} from '../world/bridge-run';
 import {canGuideOpeningActivity,firstStopSite,hasOpeningInterview,ivyGreeting} from '../world/opening-interview';
 import {abilities} from '../contracts/abilities';
 import {availableAbility} from '../world/abilities';
 import {whiteDialogue} from './white-dialogue';
+import {findSpot} from '../world/moon-vale';
+import {melody,vale,valeAction} from '../contracts/moon-vale';
 import {combatWarning} from './combat-warning';
 import {firstStopProgress,generationProgress,hostProgress,productionReadout} from './generation';
 import {mountAuthorSettings} from './author-settings';
 import {generationFailure} from '../contracts/generation-feedback';
 import './generation.css';
 import './reading.css';
+import './bridge-run.css';
 import {openingLessons,pendingLessons,type OpeningLesson,type ReadingRecord} from '../world/readings';
 import {canPullWardenBell,villageClear,wardenEngaged,whiteBattle} from '../world/whitebriar';
 
@@ -110,6 +140,7 @@ export class GameUI {
     this.world.state.player.region === 'road';
   private backupRegion = '';
   private currentPanel?: Panel;
+  private invitations:InvitationView;
   private settlingPanel = false;
   private submittingReading = false;
   private readingResult?: ReadingRecord;
@@ -118,8 +149,16 @@ export class GameUI {
   private resumeLessonAt?:number;
   private readingPages = new DialoguePages();
   private shownTalk?: Dialogue;
-  private currentVoice?: string;
+  private currentVoice?: Recording;
   private talking?: Place;
+  private trial?:FieldTrial;
+  private windowMusic?:WindowMusic|StringWalk|Handwork|PostcardPlay;
+  private readonly album:CardAlbum;
+  private practiceSeeds=new Map<string,number>();
+  private musicBox?:MusicBox;
+  private fireside?:Fireside;
+  private lights?:RiverLights;
+  private sketch?:RiverSketch;
   private currentTopic?: string;
   private cargoPage?:'list'|CargoKind;
   private revising = false;
@@ -155,6 +194,7 @@ export class GameUI {
   private capture?: Control;
   private changingGeneration=false;
   private generationFrom:'settings'|'pause'='pause';
+  private reloadingMap=false;
   private returnToMenu = false;
   private slots?: Partial<Record<Slot, Checkpoint>>;
   constructor(
@@ -162,7 +202,11 @@ export class GameUI {
     private saves: SaveCoordinator
   ) {
     this.audio=new GameAudio(world);
+    this.album=new CardAlbum(this.audio);
+    this.invitations=new InvitationView(world);
+    this.book.allowTrips=world.allowTrips;
     applyUiScale(this.uiScale);
+    applyReadingSize(readingSize());
     el('app').innerHTML = shell;
     this.journey = new Journey(world, () => this.journeyChanged());
     this.director = new Director(
@@ -192,7 +236,10 @@ export class GameUI {
         const profile=input.value==='large'?'large':'standard';
         void this.world.perform(draft=>draft.setProductionProfile(profile)).catch(this.actionError);
       }
-      if(input instanceof HTMLInputElement && input.id==='chapter-intent') this.updateChapterStart(input.value);
+      if(input instanceof HTMLInputElement && (input.id==='chapter-intent'||input.id==='upcoming-intent')){
+        this.book.remember(this.world.state,input.id,input.value);
+        if(input.id==='chapter-intent') this.updateChapterStart(input.value);
+      }
       if(input instanceof HTMLInputElement && input.id==='opening-intent' && this.talking) {
         const at=this.talking.id,value=input.value;
         void this.world.perform(draft=>draft.saveOpeningWords(at,value)).catch(this.actionError);
@@ -212,7 +259,8 @@ export class GameUI {
   isPaused = () => !this.ready || this.opening || !!this.currentPanel || this.world.activating;
   audioMode() {
     if(!this.ready || this.opening || this.restoring) return 'away' as const;
-    if(this.talking || this.currentPanel==='journal' || this.currentPanel==='map') return 'conversation' as const;
+    if(this.windowMusic || this.trial?.kind==='echo' || this.talking?.id===vale.tree && !this.world.state.whitebriar?.vale?.call) return 'instrument' as const;
+    if(this.sketch || this.talking || this.currentPanel==='journal' || this.currentPanel==='map') return 'conversation' as const;
     return this.currentPanel?'menu' as const:'field' as const;
   }
   private playScreen():PlayScreen {
@@ -220,7 +268,8 @@ export class GameUI {
     if(this.newsWait) return 'wait';
     if(this.readingFromLog) return 'readback';
     if(this.lessons.length && !this.inquiry && this.readingPages.page<this.lessons.reduce((n,id)=>n+openingLessons[id].body.length,0)) return 'tutorial';
-    if (this.talking && speakerSkin(this.talking)) return 'dialogue';
+    if(this.trial || this.windowMusic || this.sketch)return 'instrument';
+    if(this.talking || this.readingResult)return 'dialogue';
     return menuRoot(this.currentPanel) || this.currentPanel==='map' || this.currentPanel==='bag' || this.currentPanel==='journal' ? 'menu' : 'field';
   }
   isSafeForEpisode = () => !!this.newsWait && !this.settlingPanel && !this.restoring && !this.world.activating && !document.hidden;
@@ -231,20 +280,30 @@ export class GameUI {
       !document.hidden &&
       !wardenEngaged(s) &&
       !whiteBattle(s)?.foes.some(f=>f.hp && distance(s.player,f)<=6) &&
-      !localEncounters(s).some(e=>e.hp && (e.aim || distance(s.player,e)<=range(e)))
+      !localEncounters(s).some(e=>activeEncounter(e) && (e.aim || distance(s.player,e)<=range(e)))
     );
   };
   updateDelivery = () => {
     const readingArrival=document.getElementById('talk-update');
     if(readingArrival) {
       const staged=[...(this.packages?.entries.values() ?? [])].some(entry=>entry.stage==='staged');
-      const text=staged?'新的旅途消息已备好。合上面板后可接入。':'';
+      const first=this.world.state.whitebriar?.destination?.eventId;
+      const hash=staged && first && this.jobForIntent(first)?.hash;
+      const ready=hash && this.packages?.entries.get(hash)?.stage==='staged';
+      const text=ready?'第一站已备好。合上面板后可接入。':staged?'新的旅途消息已备好。合上面板后可接入。':'';
+      readingArrival.toggleAttribute('data-first',!!ready);
       if(readingArrival.textContent!==text) readingArrival.textContent=text;
     }
     if (this.currentPanel==='generation') this.updateGeneration();
     const node = el('delivery-status'),
       manager = this.packages;
     if (!node || !manager) return;
+    const reload=el('reload-map');
+    reload.hidden=!(this.currentPanel==='generation'||this.currentPanel==='pause'&&!this.backup) ||
+      (!this.reloadingMap&&!manager.canReload);
+    const retry=reload.querySelector('button')!;
+    retry.disabled=this.reloadingMap;
+    retry.textContent=this.reloadingMap?'正在核对地图…':'重新载入地图';
     const entries = [...manager.entries.values()];
     node.dataset.stage = entries.map((e) => e.stage).join(' ') || 'idle';
     node.textContent =
@@ -298,7 +357,18 @@ export class GameUI {
     document
       .querySelectorAll<HTMLElement>('[data-panel],[data-combat-panel]')
       .forEach((b) => (b.onclick = () => this.open((b.dataset.panel ?? b.dataset.combatPanel) as Panel)));
-    el('quest').onclick=()=>{this.book.showGoal(this.world.state,this.world.catalog);this.open('journal');};
+    const showNext=()=>{this.book.showNextStop(this.world.state);this.open('journal');};
+    el('quest').onclick=()=>{
+      if(!el('quest-next').hidden) return showNext();
+      this.book.showGoal(this.world.state,this.world.catalog);this.open('journal');
+    };
+    el('quest-next').onclick=()=>{
+      const note=this.departure();
+      if(note?.pastime?.act==='sketch:find') return this.scene?.walkToWater();
+      if(note?.pastime?.act==='sky:page') return void this.skyAction('page');
+      if(!note?.canAsk) return showNext();
+      void this.world.perform(d=>d.requestUpcomingDeparture()).then(result=>this.toast(result.text)).catch(this.actionError);
+    };
     el('quest-locate').onclick=()=>{
       const id=this.tracked?.id;
       if(id) void this.trackAndLocate(id,!openingActivityId.safeParse(id).success).catch(this.actionError);
@@ -314,6 +384,7 @@ export class GameUI {
     el('quest').onkeydown=e=>{if(e.key==='Enter' || e.key===' '){e.preventDefault();el('quest').click();}};
     el('skip-opening').onclick = () => this.dismissOpening();
     el('x-close').onclick = () => this.back();
+    followReadingScroll(el<HTMLDialogElement>('dialog'));
     el('journal').addEventListener('click', e=>{
       const b=(e.target as HTMLElement).closest<HTMLButtonElement>('button');
       if (!b) return;
@@ -340,11 +411,12 @@ export class GameUI {
       }
       if(select instanceof HTMLInputElement && select.id==='sound-auto-voice') {
         this.audio.set({...this.audio.settings,autoVoice:select.checked});
-        if(!select.checked) this.audio.skipWarden();
+        if(!select.checked) this.audio.stopVoice();
         return;
       }
       if(select instanceof HTMLInputElement && select.id==='quest-edge'){this.scene?.setQuestEdgeHint(select.checked);return;}
       if(select instanceof HTMLSelectElement && select.id==='opening-hints'){this.onboarding.setMode(select.value);return;}
+      if(select instanceof HTMLSelectElement && select.id==='combat-pace'){this.scene?.setCombatPace(select.value);return;}
       if(select instanceof HTMLInputElement && select.id==='combat-fx') {
         setCombatEffects(select.checked);
         return;
@@ -355,6 +427,11 @@ export class GameUI {
         return;
       }
       if(select instanceof HTMLInputElement && select.id==='sound-volume') {this.audio.play('confirm');return;}
+      if (select instanceof HTMLSelectElement && select.id==='reading-size') {
+        this.message=applyReadingSize(Number(select.value),true);
+        el('dialog-feedback').textContent=this.message;
+        return;
+      }
       if (!(select instanceof HTMLSelectElement) || select.id !== 'ui-scale') return;
       const value = Number(select.value);
       if (!uiScales.includes(value)) return;
@@ -420,11 +497,82 @@ export class GameUI {
       }
       if (typing(e.target) && e.code !== 'Escape') return;
       const action = this.keys.action(e.code);
+      if(!action && !this.isPaused() && /^(Digit|Numpad)[1-9]$/.test(e.code) &&
+        !e.altKey && !e.ctrlKey && !e.metaKey && activeSky(this.world.state,this.world.catalog)) {
+        const index=Number(e.code.slice(-1))-1;
+        const target=el('star-route').querySelector<HTMLButtonElement>('[data-sky="to:'+index+'"]');
+        if(target) {
+          e.preventDefault();
+          if(!e.repeat) {this.audio.unlock();target.click();}
+          return;
+        }
+      }
       if(this.currentPanel && (this.settlingPanel || this.submittingReading)) {
         if(!['Tab','ShiftLeft','ShiftRight'].includes(e.code)) e.preventDefault();
         return;
       }
+      if(this.sketch && (action==='left'||action==='right')){
+        e.preventDefault();this.sketch.steer(e.code,action==='left'?-1:1);return;
+      }
+      if(this.lights && /^(Digit|Numpad)[1-3]$/.test(e.code)){
+        e.preventDefault();
+        if(!e.repeat)void this.action('lights:pick-'+(Number(e.code.slice(-1))-1)).catch(this.actionError);
+        return;
+      }
+      if(this.fireside && /^(Digit|Numpad)[1-9]$/.test(e.code)){
+        e.preventDefault();
+        if(!e.repeat)this.fireside.input('tale-'+(Number(e.code.slice(-1))-1));
+        return;
+      }
+      if(this.musicBox && /^(Digit|Numpad)[1-5]$/.test(e.code)){
+        e.preventDefault();
+        if(!e.repeat)this.musicBox.input(String(Number(e.code.slice(-1))-1));
+        return;
+      }
       if(this.shownTalk && this.currentPanel) {
+        if(this.windowMusic instanceof PostcardPlay){
+          const direction=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].indexOf(e.code);
+          const digit=/^(Digit|Numpad)[1-6]$/.test(e.code)?Number(e.code.slice(-1))-1:-1;
+          const key=digit>=0?digit:this.windowMusic.site.stop==='ice'?direction:-1;
+          if(key>=0){
+            e.preventDefault();
+            if(!e.repeat)el('dialog-body').querySelector<HTMLButtonElement>('[data-act="card:pick-'+key+'"]:not([hidden])')?.click();
+            return;
+          }
+        }
+        if(this.windowMusic instanceof Handwork && /^(Digit|Numpad)[1-9]$/.test(e.code)){
+          e.preventDefault();
+          if(!e.repeat)this.windowMusic.input('pick-'+(Number(e.code.slice(-1))-1));
+          return;
+        }
+        if(this.windowMusic instanceof StringWalk && /^(Digit|Numpad)[1-5]$/.test(e.code)){
+          e.preventDefault();
+          if(!e.repeat)this.windowMusic.input(String(Number(e.code.slice(-1))-1));
+          return;
+        }
+        if(this.windowMusic instanceof WindowMusic && e.code==='Space' && !(e.target as HTMLElement).closest('button:not([data-act="beats:tap"]),summary')) {
+          e.preventDefault();
+          if(!e.repeat)void this.action('beats:tap').catch(this.actionError);
+          return;
+        }
+        if(this.trial && this.readingPages.last && /^(Digit|Numpad)[1-9]$/.test(e.code)) {
+          e.preventDefault();
+          const n=Number(e.code.slice(-1))-1;
+          if(!e.repeat)el('dialog-body').querySelector<HTMLButtonElement>('[data-act="trial:'+n+'"]')?.click();
+          return;
+        }
+        if((this.trial?.kind==='quarry'||this.trial?.kind==='patrol') && this.readingPages.last && action && ['left','up','down','right'].includes(action)) {
+          e.preventDefault();
+          const n=['left','up','down','right'].indexOf(action);
+          if(!e.repeat) el('dialog-body').querySelector<HTMLButtonElement>('[data-act="trial:'+n+'"]')?.click();
+          return;
+        }
+        if(this.talking?.id===white.boat && this.readingPages.last &&
+          (action==='up' || action==='right' || action==='down' || action==='left')) {
+          e.preventDefault();
+          if(!e.repeat) el('dialog-body').querySelector<HTMLButtonElement>('[data-act="white:boat-'+action+'"]')?.click();
+          return;
+        }
         const key=readingKey(e.code,action), target=e.target as HTMLElement;
         const button=target.closest('button,summary');
         if((key || e.code==='Space') && e.repeat) {e.preventDefault();return;}
@@ -437,7 +585,7 @@ export class GameUI {
           }
         }
       }
-      const digit=/^Digit([1-3])$/.exec(e.code);
+      const digit=/^Digit([1-9])$/.exec(e.code);
       if(!action && digit && this.currentPanel && el('dialog').dataset.layout==='conversation') {
         const button=el('talk-options').querySelector<HTMLButtonElement>('[data-shortcut="'+digit[1]+'"]');
         if(button && !button.disabled && this.readingPages.last && !e.repeat) {e.preventDefault();button.click();}
@@ -463,6 +611,7 @@ export class GameUI {
       else this.scene?.down(action,e.code);
     });
     window.addEventListener('keyup', (e) => {
+      this.sketch?.up(e.code);
       const direction = this.keys.action(e.code);
       if (direction === 'up' || direction === 'down' || direction === 'left' || direction === 'right')
         this.scene?.up(e.code);
@@ -476,6 +625,7 @@ export class GameUI {
     window.addEventListener('offline',()=>{this.updateWaybill();if(this.currentPanel==='generation') this.updateGeneration();});
     window.addEventListener('pagehide',()=>this.finishNewsWait('pagehide'),{once:true});
     document.addEventListener('visibilitychange', () => {
+      if(!document.hidden && this.currentPanel)this.invitations.observe(el('dialog-body'));
       this.scene?.clearInput();
       if(document.hidden) this.finishNewsWait('hidden');
       if (this.currentPanel === 'merchant' && this.ruleMerchant()) {
@@ -501,6 +651,10 @@ export class GameUI {
       } else if (change === 'action' || change === 'transaction' || change === 'ambient') this.render();
       else this.renderContext();
       if(moment) this.toast(moment.text);
+    });
+    el('star-route').addEventListener('click',e=>{
+      const cmd=e.target instanceof Element && e.target.closest<HTMLButtonElement>('[data-sky]')?.dataset.sky;
+      if(cmd&&!this.isPaused())void this.action('sky:'+cmd).catch(this.actionError);
     });
     el('exits').addEventListener('click', (e) => {
       const button=(e.target as HTMLElement).closest<HTMLElement>('[data-exit]');
@@ -528,7 +682,7 @@ export class GameUI {
         const pos = '--sign-position:calc(var(--map-' + axis + ') + var(--tile-size) * ' + at + ')';
         const dest = escapeHtml(this.world.catalog.get(e.to).name);
         const connection = e.connectionId ? this.world.catalog.connections[e.connectionId] : undefined;
-        if(connection?.mode==='passage') {
+        if(connection?.mode==='passage' && e.x>0 && e.y>0 && e.x!==(r.grid?.width ?? WIDTH)-1 && e.y!==(r.grid?.height ?? HEIGHT)-1) {
           const style='--sign-left:calc(var(--map-left) + var(--tile-size) * '+(e.x+.5)+');'+
             '--sign-top:calc(var(--map-top) + var(--tile-size) * '+(e.y+.5)+')';
           return '<button class="exit local-passage" style="'+style+'" data-tile="'+e.x+','+e.y+'" data-exit="'+escapeHtml(e.to)+
@@ -550,17 +704,21 @@ export class GameUI {
     el('vitals').innerHTML = '<span class="heart-row" aria-hidden="true">' + hearts + '</span>' +
       '<small aria-label="体力 ' + p.hp + ' / ' + MAX_HP + '">' + p.hp + ' / ' + MAX_HP + '</small>';
     el('gold').innerHTML = icon('coin') + '<b aria-label="' + p.gold + ' 金币">' + p.gold + '</b>';
+    showPin(el('worn-pin'),s);
     const available=goals(s,this.world.catalog);
     const goal=this.activeGoal=resolveActiveGoal(s,this.world.catalog,available);
+    const route=goal.detail?.nextAction.nextExit;
+    for(const sign of el('exits').querySelectorAll<HTMLElement>('.exit'))
+      sign.toggleAttribute('data-tracked',route?.kind==='exit' && sign.dataset.tile===route.x+','+route.y);
     this.tracked=goal.detail?.goal;
-    const tag=goal.detail?goalStates[goal.detail.state]:'自由探索';
+    const tag=goal.detail?goalStates[goal.detail.state]:'';
     const symbol=goal.detail?.state==='offer'?'！':goal.detail?.state==='ready_to_turn_in'?'？':'';
     el('quest-tag').textContent=symbol+tag;el('quest-tag').className='quest-tag';
     el('quest').innerHTML='<h2>'+escapeHtml(goal.title)+'</h2><p>'+escapeHtml(goal.action)+'</p><small>'+escapeHtml(goal.location)+'</small>';
     el('quest-locate').hidden=!goal.detail?.area || goal.detail.waiting || goal.detail.ended;
     const chapter=currentChapter(s),summary=el('chapter-summary');
     summary.hidden=!chapter;
-    summary.textContent=chapter?.result?'查看这段旅程的结果':'旅程目标';
+    summary.textContent=chapter?.result?'旅程结果与下一站':'旅程目标';
     if(this.currentPanel==='map' || this.currentPanel==='journal') this.paintDialog();
     const miniPins=[...groupedQuestPins(s,this.world.catalog).values()].filter(pin=>pin.symbol!=='◇');
     el('mini-quests').innerHTML=miniPins.map(pin=>{
@@ -596,6 +754,7 @@ export class GameUI {
   }
   private renderContext() {
     const s=this.world.state,p=s.player;
+    starHud(el('game'),s,this.world.catalog);
     const boss=wardenEngaged(s)?s.whitebriar?.boss:undefined;
     if(!!this.activeGoal?.combat!==!!boss) {this.render();return;}
     const hint=el('navigation-hint');
@@ -604,16 +763,21 @@ export class GameUI {
       const label=this.keys.label('journal');
       if(el('navigation-key').textContent!==label) el('navigation-key').textContent=label;
     }
-    const firstStop=firstStopSite(s,this.world.catalog);
-    const showFirst=!!s.whitebriar?.destination && (firstStop ? !s.facts.visited.includes(firstStop.id) : p.region===white.village || p.region===white.pass);
-    el('opening-generation').hidden=this.isPaused() || !!boss || !(this.upcomingHudStatus() || showFirst);
+    el('opening-generation').hidden=this.isPaused() || !!boss || !this.showWaybill;
     const focus=this.scene?.focus(),available=focus?.available ?? nearbyTargets(this.world),chosen=focus?.target ?? available[0];
     const near=chosen?.kind==='place'?chosen.place:undefined,foe=chosen?.kind==='enemy'?chosen:undefined;
     let verb = '',
       subject = '';
-    if (chosen?.kind==='drop') {
+    if(chosen?.kind==='star'){
+      verb='点亮';subject=chosen.name;
+    } else if(chosen?.kind==='shoal'){
+      verb='写生';subject='水里的鱼影';
+    } else if (chosen?.kind==='drop') {
       verb = '拾取';
       subject = chosen.name;
+    } else if (foe && s.encounters.members[foe.id]?.observation) {
+      verb=s.encounters.members[foe.id].observation==='friendly'?'亲近':'观察';
+      subject=foe.name;
     } else if (near) {
       verb = {
         elder: '交谈',
@@ -629,9 +793,12 @@ export class GameUI {
         sign: '阅读'
       }[near.kind];
       verb = siteInteraction(s,this.world.catalog,near)?.verb ?? verb;
-      subject = near.name;
+      subject = displayedClue(this.world.catalog.get(s.player.region),near,s.decisions).name;
       if(near.id===white.bellRope || near.id===white.ropeTrace || near.id===white.breadShelf || near.id===white.breadSack) verb='查看';
       if(near.id===white.bellRope && s.whitebriar && canPullWardenBell(s.whitebriar)) subject='军钟可拉 · '+near.name;
+      if(near.id===white.boat) verb='划船';
+      if(near.id===white.wagon)verb=s.whitebriar?.victory?'补给':'查看';
+      if(caches.some(c=>c.id===near.id)) verb='挖开';
       if(near.sprite) verb={sluice:'分水',timber:'推木',millwheel:'磨面',seedbed:'照看',watermark:'查看',crate:'验货','high-ruts':'辨辙','tow-marks':'察看'}[near.sprite];
       if (near.kind === 'anchor' && this.world.catalog.get(p.region).exits.some((exit) => same(exit, near)))
         verb = '进门';
@@ -663,21 +830,37 @@ export class GameUI {
     if(available.length>1 && !boss) html+='<button data-cycle aria-label="切换附近目标">'+key(escapeHtml(this.keys.label('target'))) +
       '切换 '+(available.indexOf(chosen)+1)+'/'+available.length+'</button>';
     const ability=availableAbility(s);
-    if(ability) {
+    // Leave the extra action on screen while it is useful. The hotkey
+    // remains available for positioning on an otherwise quiet map.
+    if(ability && (ability!=='ability/brace' || boss || foe || s.abilities?.brace || s.abilities?.cooldown ||
+      localEncounters(s).some(activeEncounter) || region.id===white.pass && !s.whitebriar?.victory)) {
       const cooldown=s.abilities?.cooldown;
       const braced=ability==='ability/brace' && !!s.abilities?.brace;
       const status=braced?'格挡中':cooldown?'恢复中 '+cooldown:'';
       html+='<button data-ability'+(cooldown?' disabled':'')+'>'+key(escapeHtml(this.keys.label('ability')))+
         '<b>'+abilities[ability].name+'</b>'+(status?'<span class="context-divider"></span>'+status:'')+'</button>';
     }
-    const warning=combatWarning(s,this.keys.label('attack'));
+    const run=s.whitebriar?.bridgeRun,cache=caches[run?.finds?.length ?? 0];
+    if(p.region===white.village && run?.landings[0] && cache) {
+      const meters=distance(p,cache);
+      if(meters<=6 && meters>1) html+='<div class="combat-warning">'+
+        (meters>4?'船长竖起了尾巴。':'咯咯咯！船长在啄地上的亮点。')+'</div>';
+    }
+    const warning=combatWarning(s,this.keys.label('attack'),this.world);
     el('game').toggleAttribute('data-warden-active',!!boss);
     el('warden-status').hidden=!boss;
     if(boss) {
       el('warden-objective').textContent=this.activeGoal?.title ?? '';
       el('warden-phase').textContent=boss.rulesVersion===2?(wardenSecondPhase(boss)?'第二阶段':'第一阶段'):'';
-      el('warden-player-vitals').textContent=p.hp+' / '+MAX_HP;
-      el('warden-vitals').textContent=boss.hp+' / '+wardenRule(boss).maxHp;
+      const meter=(id:string,hp:number,limit:number)=>{
+        const b=el(id),value=hp+' / '+limit;
+        if(b.textContent===value) return;
+        b.textContent=value;
+        b.parentElement!.style.setProperty('--health',100*hp/limit+'%');
+        b.parentElement!.style.setProperty('--unit',100/limit+'%');
+      };
+      meter('warden-player-vitals',p.hp,MAX_HP);
+      meter('warden-vitals',boss.hp,wardenRule(boss).maxHp);
       const hint=el('warden-warning');
       if(hint.textContent!==warning) hint.textContent=warning;
       hint.hidden=!warning;
@@ -739,7 +922,7 @@ export class GameUI {
   }
   private async performAction(action:(w:WorldStore)=>Result) {
     const person=this.talking;
-    const offers=person?[...groupedQuestPins(this.world.state,this.world.catalog).values()].flatMap(p=>p.entries)
+    const offers=person && person.id!==white.boat?[...groupedQuestPins(this.world.state,this.world.catalog).values()].flatMap(p=>p.entries)
       .filter(e=>e.kind==='offer' && e.targetId===person.id):[];
     const result=await this.world.perform(action);
     if(result.ok && offers.length) {
@@ -787,13 +970,72 @@ export class GameUI {
         this.open('look', o);
     }
   }
-  private open(panel: Panel, o?: Place) {
+  private starSong?:number;
+  private singStar(n:number) {this.audio.note(n%5,n<5?65:77);}
+  private singSky(line:readonly number[]) {
+    window.clearInterval(this.starSong);
+    let i=0;
+    this.singStar(line[i++]);
+    this.starSong=window.setInterval(()=>{
+      if(i>=line.length || document.hidden){window.clearInterval(this.starSong);return;}
+      this.singStar(line[i++]);
+    },240);
+  }
+  touchStar=(index:number)=>{
+    if(!this.isPaused())void this.traceSky(index).catch(this.actionError);
+  };
+  private async traceSky(move:StarMove) {
+    const id=this.world.state.player.region;
+    this.scene?.clearInput();
+    const result=await this.world.perform(d=>d.stargaze(id,move));
+    if(this.world.state.player.region!==id)return;
+    if(result.ok && typeof move==='number'){
+      const sky=activeSky(this.world.state,this.world.catalog);
+      if(sky?.complete)this.singSky(sky.steps);
+      else {
+        this.singStar(move);
+        el('float-note').classList.remove('visible');
+        return;
+      }
+    }
+    if(result.ok && move==='open' && this.currentPanel==='journal')await this.close();
+    if(this.currentPanel){
+      this.message=result.text;
+      this.paintDialog();
+    }else this.toast(result.text);
+  }
+  private async skyAction(cmd:string) {
+    if(cmd==='page'){this.book.showSky(this.world.state);this.open('journal');return;}
+    const {state,catalog}=this.world;
+    if(cmd.startsWith('to:')) {this.scene?.walkToStar(Number(cmd.slice(3)));return;}
+    if(cmd.startsWith('play:')){
+      const song=skyCollection(state,catalog)[Number(cmd.slice(5))];
+      if(song)this.singSky(song.page.steps);
+      return;
+    }
+    if(cmd==='hint'){
+      const sky=activeSky(state,catalog);
+      if(!sky)return;
+      const text=skyHint(sky);
+      if(this.currentPanel){this.message=text;el('dialog-feedback').textContent=text;}
+      else this.toast(text);
+      return;
+    }
+    if(cmd==='open'||cmd==='close'||cmd==='back'||cmd==='show'||cmd==='hide')await this.traceSky(cmd);
+  }
+  observeWater=()=>{
+    if(this.currentPanel)return;
+    const here=besideWater(this.world.state,this.world.catalog);
+    if(here)this.open('look',undefined,new RiverSketch(this.world,here.water,this.audio));
+  };
+  private open(panel: Panel, o?: Place, sketch?:RiverSketch) {
     if (!this.ready || this.opening || this.restoring || this.world.activating) return;
     if(panel==='generation') this.generationFrom=this.currentPanel==='settings'?'settings':'pause';
     if(panel==='map')this.atlas.open();
     this.acceptedGoal=undefined;
     const fromJournal=panel==='map' && this.currentPanel==='journal';
     const returningToJournal=panel==='journal' && this.currentPanel==='map' && this.mapFromJournal;
+    if(panel!=='journal'&&!fromJournal)this.book.finishVisit();
     this.mapFromJournal=fromJournal;
     this.finishNewsWait('left');
     this.inquiry=undefined;
@@ -821,7 +1063,10 @@ export class GameUI {
     this.scene?.clearInput();
     this.settlingPanel = true;
     this.resetReading();
+    this.sketch=sketch;
     this.currentPanel = panel;
+    delete el('dialog-body').dataset.riverChannel;
+    delete el('dialog-body').dataset.riverLog;
     this.gatePreview = undefined;
     this.gateReading = undefined;
     this.gateBusy = false;
@@ -911,6 +1156,11 @@ export class GameUI {
   }
   private back() {
     if (this.restoring || this.settlingPanel || this.submittingReading) return;
+    if(this.musicBox || this.fireside || this.lights){
+      this.resetReading();this.paintDialog();this.audio.play('book-close');
+      el('dialog-body').querySelector<HTMLElement>('.talk-reading')?.focus({preventScroll:true});
+      return;
+    }
     if(this.readingFromLog) {this.returnToReadingLog();return;}
     if(this.currentPanel==='map' && this.mapFromJournal){this.open('journal');return;}
     const book=this.currentPanel==='journal' || this.currentPanel==='map';
@@ -946,10 +1196,11 @@ export class GameUI {
   private async close(preferHash?: string) {
     if (this.restoring) return;
     const at=this.talking?.id,w=this.world.state.whitebriar;
-    if(at && w?.interview?.farewell && hasOpeningInterview(w,at)) {
+    if(at && w?.interview?.farewell && hasOpeningInterview(w,at,this.world.state.activePackages)) {
       const result=await this.submitReading(draft=>draft.finishOpeningConversation(at));
       if(!result.ok) {el('dialog-feedback').textContent=result.text;return;}
     }
+    this.invitations.disconnect();
     this.finishNewsWait('left');
     this.inquiry=undefined;
     if (this.askingForNews && this.journey.job?.times.ready) this.heardLetter = true;
@@ -961,6 +1212,7 @@ export class GameUI {
     this.quoting = false;
     this.backup = undefined;
     const closingBook=this.currentPanel==='journal' || this.currentPanel==='map' || !!this.readingResult;
+    this.book.finishVisit();
     this.currentPanel = undefined;
     this.scene?.clearInput();
     if(closingBook) this.audio.play('book-close');
@@ -975,7 +1227,9 @@ export class GameUI {
       if (this.currentPanel) return;
       el<HTMLDialogElement>('dialog').close();
       el('field').focus({ preventScroll: true });
-      this.renderContext();
+      // Quiet saves (lanterns, sketches, unfinished puzzles) have no world
+      // event. Update the objective once, after the last panel has closed.
+      this.render();
     };
     const commit = this.packages?.safePoint(preferHash);
     if (commit) return commit.finally(dismiss);
@@ -984,6 +1238,7 @@ export class GameUI {
   private paintDialog() {
     const panel = this.currentPanel;
     if (!panel || this.settlingPanel) return;
+    this.director.clock.show(this.playScreen());
     const glyph = {
       elder: 'flag',
       merchant: 'coin',
@@ -1001,10 +1256,23 @@ export class GameUI {
       letter: 'leaf',
       routes: 'map'
     }[panel];
-    const modal = el('dialog'), body = el('dialog-body'), person = this.talking;
+    const modal = el('dialog'), body = el('dialog-body');
+    const person=this.talking && displayedClue(this.world.catalog.get(this.world.state.player.region),this.talking,this.world.state.decisions);
     modal.dataset.view = panel;
     let talk: Dialogue | undefined;
-    if(this.readingResult) {
+    if(this.sketch) {
+      modal.dataset.view='sketch';
+      this.sketch.mount(body);
+    } else if(this.lights){
+      modal.dataset.view='river-lights';
+      this.lights.mount(body);
+    } else if(this.fireside) {
+      modal.dataset.view='fireside';
+      this.fireside.mount(body);
+    } else if(this.musicBox) {
+      modal.dataset.view='music-box';
+      this.musicBox.mount(body);
+    } else if(this.readingResult) {
       talk=dialogue();
       talk.lines.push(...this.readingResult.body);
       talk.waybill=!this.readingFromLog && this.readingResult.id.startsWith('white:destination:');
@@ -1024,19 +1292,31 @@ export class GameUI {
         talk = this.interactionDialogue(panel, person);
         if(this.lessons.length) {
           talk.lines.unshift(...this.lessons.flatMap(id=>[...openingLessons[id].body]));
-          talk.voiceByPage=undefined;
         }
         const opening=this.world.state.whitebriar;
-        if (person && panel !== 'letter' && panel !== 'routes' && !(opening && hasOpeningInterview(opening,person.id))) {
+        if (person && panel !== 'letter' && panel !== 'routes' && !(opening && hasOpeningInterview(opening,person.id,this.world.state.activePackages))) {
           this.addWorldEvents(talk, person);
           const chapter=currentChapter(this.world.state);
           if(chapter && !chapter.result && chapterPlace(this.world.state,this.world.catalog,person.id)) {
             const lead=chapterEarlyLead(this.world.state,this.world.catalog);
-            if(speakerSkin(person) || lead?.anchorId===person.id)
+            const waiting=directDeparture(this.world.state,this.world.catalog);
+            if(waiting?.anchorId===person.id) {
+              if(waiting.pastime && !this.revising) talk.replies.push(btn(waiting.pastime.act,waiting.pastime.name));
+            } else if(speakerSkin(person) || lead?.anchorId===person.id)
               talk.replies.push(btn('upcoming-open',lead?.anchorId===person.id?lead.label:'问问下一程的路'));
           }
-          if(chapter?.result?.nextGoals?.some((goal,index)=>goal.anchorId===person.id && !chapter.refusedGoals?.includes(index)))
-            talk.replies.push(btn('chapter-open','看看接下来能做什么'));
+          if(chapter?.result) {
+            const departure=departureNote(this.world.state,this.world.catalog,this.director.status?.upcomingPlan);
+            const offer=chapter.result.nextGoals?.some((goal,index)=>goal.anchorId===person.id && !chapter.refusedGoals?.includes(index));
+            if(departure?.anchorId===person.id) {
+              talk.replies.push(btn('upcoming-open','问问托你备的路'));
+              if(departure.pastime && speakerSkin(person) && !this.revising)
+                talk.replies.push(btn(departure.pastime.act,departure.pastime.name));
+            }
+            if(offer) talk.replies.push(btn('chapter-open','看看接下来能做什么'));
+            else if(!departure && opening?.victory && !this.revising && speakerSkin(person) &&
+              chapterPlace(this.world.state,this.world.catalog,person.id)) talk.replies.push(btn('upcoming-open','问问下一程的路'));
+          }
           if(!this.revising && (speakerSkin(person) || person.id===white.gate || chapter?.anchorId===person.id)) for(const q of questionsFor(this.world.state,this.world.catalog,person.id))
             talk.replies.push(btn('news-ask:'+q.subjectEventId,q.label));
         }
@@ -1048,14 +1328,13 @@ export class GameUI {
       if(body.dataset.journalHtml!==html || !body.querySelector('.journal-book,.chapter-detail,.book-help')) {
         const active=document.activeElement;
         const focus=active instanceof HTMLElement && body.contains(active)?active:undefined;
-        const oldInput=body.querySelector<HTMLInputElement>('#chapter-intent,#upcoming-intent');
-        const value=oldInput?.value;
         const editing=body.querySelector<HTMLDetailsElement>('.next-stop-editor')?.open;
         body.innerHTML=html;
         body.dataset.journalHtml=html;
         const editor=body.querySelector<HTMLDetailsElement>('.next-stop-editor');
         if(editor && editing) editor.open=true;
-        const input=oldInput && body.querySelector<HTMLInputElement>('#'+oldInput.id);
+        const input=body.querySelector<HTMLInputElement>('#chapter-intent,#upcoming-intent');
+        const value=input && this.book.draftFor(this.world.state,input.id);
         if(input && value) {input.value=value;if(input.id==='chapter-intent') this.updateChapterStart(value);}
         if(focus) {
           const action=focus.dataset.act;
@@ -1066,7 +1345,8 @@ export class GameUI {
       const notice=document.getElementById('chapter-notice');
       if(notice) notice.textContent=this.chapterNotice();
     } else {
-      body.innerHTML = panel === 'settings' ? settingsPanel(this.uiScale, this.keys, this.audio.settings,this.capture,this.scene?.questEdgeHintEnabled() ?? true,this.onboarding.mode)
+      body.innerHTML = panel==='bag' && this.world.state.whitebriar ? travelBag(this.world.state,this.scene?.portrait('hero'))
+        : panel === 'settings' ? settingsPanel(this.uiScale, this.keys, this.audio.settings,this.capture,this.scene?.questEdgeHintEnabled() ?? true,this.onboarding.mode)
         : panel === 'generation' ? this.generationPanel()
         : panel === 'saves' ? this.backup ? backupPreview(this.backup, this.backupRegion) : saveSlots(this.slots)
         : panelContent(panel, this.world.state, this.world.catalog);
@@ -1079,14 +1359,20 @@ export class GameUI {
     if(talk) {
       if(this.acceptedGoal && this.world.state.pinnedGoal!==this.acceptedGoal && this.world.state.pinnedGoal!==undefined)
         talk.replies.unshift(btn('pin-accepted','改为追踪这件事'));
+      if(!this.readingFromLog && !this.inquiry && person && !this.revising && !this.trial){
+        const studio=atStudio(this.world.state,this.world.catalog,person.id);
+        if(studio)addStudio(talk,studio,this.readingResult?.id);
+      }
+      if(this.readingResult?.postcard?.stop==='stage')talk.replies.push(btn('card:again','听听纸灯'));
       this.showDialogue(talk,person);
       if((el<HTMLDialogElement>('dialog')).open) this.playReadingVoice();
     }
     else {
       this.shownTalk=undefined;
+      if(this.currentVoice) {this.currentVoice=undefined;this.audio.stopVoice();}
       delete modal.dataset.layout;
       modal.setAttribute('aria-labelledby', 'dialog-title');
-      const title = this.cargoPage==='list'?'北驿到货簿':this.cargoPage?consignments[this.cargoPage].name:
+      const title = this.lights?'木桥夜话 · 三盏归灯':this.fireside?'木桥旅店 · 围炉夜话':this.sketch?'河岸行记 · 鱼影簿':this.musicBox?'玛菈的回声匣':this.cargoPage==='list'?'北驿到货簿':this.cargoPage?consignments[this.cargoPage].name:
         panel === 'look' && person ? person.name : titles[panel];
       el('dialog-title').innerHTML = icon(glyph) + '<h2>' + escapeHtml(title) + '</h2>';
     }
@@ -1094,9 +1380,19 @@ export class GameUI {
     this.updateDelivery();
     this.updateWaybill();
     el('dialog-feedback').textContent = this.message;
+    this.invitations.observe(body);
   }
   private resetReading() {
-    this.audio.skipWarden();
+    window.clearInterval(this.starSong);
+    this.sketch?.close();this.sketch=undefined;
+    this.lights?.close();this.lights=undefined;
+    this.fireside?.close();this.fireside=undefined;
+    this.musicBox?.close();this.musicBox=undefined;
+    this.album.stop();
+    this.windowMusic?.stop();this.windowMusic=undefined;
+    this.trial?.stop();
+    this.trial=undefined;
+    this.audio.stopVoice();
     this.currentVoice=undefined;
     this.readingPages=new DialoguePages();
     this.lessons=[];this.resumeLessonAt=undefined;
@@ -1106,34 +1402,68 @@ export class GameUI {
   }
   private showDialogue(talk: Dialogue, person?: Place) {
     const modal=el('dialog'),body=el('dialog-body');
+    if(this.windowMusic){
+      if([...talk.replies,...talk.moreReplies].some(r=>r.includes('"'+this.windowMusic!.command+'"')))
+        talk=this.windowMusic.view();
+      else {this.windowMusic.stop();this.windowMusic=undefined;}
+    }
+    if(this.trial) {
+      if([...talk.replies,...talk.moreReplies].some(line=>line.includes('"'+this.trial!.command+'"')))
+        talk=this.trial.view();
+      else {this.trial.stop();this.trial=undefined;}
+    }
+    if(!this.trial && !this.windowMusic && !this.readingResult && !this.inquiry && person &&
+       findSpot(this.world.state,this.world.catalog.get(this.world.state.player.region))?.id===person.id &&
+       !talk.replies.some(r=>r.includes('white:vale-find'))) {
+      talk.replies.push(btn('white:vale-find','听见青铃，看看栗米挖出了什么'));
+    }
     this.shownTalk=talk;
     modal.dataset.layout='conversation';
     modal.setAttribute('aria-labelledby','talk-speaker');
     el('dialog-title').replaceChildren();
     if(this.currentPanel==='letter' || this.currentPanel==='routes') talk.context=titles[this.currentPanel];
-    const skin=this.readingResult?.category==='document'?undefined:speakerSkin(person);
-    const heading=this.readingResult?.title ?? (this.cargoPage==='list'?'北驿到货簿':this.cargoPage?consignments[this.cargoPage].name:
+    const skin=talk.retelling||this.readingResult?.category==='document'?undefined:speakerSkin(person);
+    const heading=this.windowMusic instanceof PostcardPlay?this.windowMusic.title:talk.retelling ?? this.readingResult?.title ?? (this.cargoPage==='list'?'北驿到货簿':this.cargoPage?consignments[this.cargoPage].name:
       person?.name ?? (this.currentPanel && titles[this.currentPanel]) ?? '见闻');
     if(this.resumeLessonAt!==undefined) {
       this.readingPages.update(talk);this.readingPages.page=this.resumeLessonAt;this.resumeLessonAt=undefined;
     }
-    renderDialogue(body,heading,skin,talk,this.readingPages,skin && person ? this.scene?.portrait(skin,person) : undefined);
+    const portrait=talk.retelling?this.scene?.portrait('hero'):skin && person?this.scene?.portrait(skin,person):undefined;
+    renderDialogue(body,heading,skin,talk,this.readingPages,portrait);
+    this.invitations.inline(el('talk-invitation'),this.readingPages.last && !this.trial && !this.windowMusic &&
+      !this.readingFromLog && !this.inquiry && !this.revising,person?.id,this.readingResult?.id);
+    if(person?.id===white.boat) this.scene?.paintRiver(body);
+    this.trial?.paint(body);
+    this.windowMusic?.mount(body);
+    this.album.draw(body,this.readingResult?.postcard);
     body.querySelectorAll<HTMLButtonElement>('#talk-options button').forEach((button,index)=>{
+      if(this.trial||this.windowMusic)return;
       const digit=String(index+1);
-      if(index<3 && !this.keys.action('Digit'+digit)) {
+      const shortcutCount=button.dataset.act?.startsWith('opening:interest:')?9:3;
+      if(index<shortcutCount && !this.keys.action('Digit'+digit)) {
         button.dataset.shortcut=digit;
         button.setAttribute('aria-keyshortcuts',digit);
         button.setAttribute('aria-label',button.textContent ?? '');
       }
     });
   }
+  private voiceButton=(failed=false)=>{
+    const listen=document.querySelector<HTMLButtonElement>('#listen-line');
+    if(!listen)return;
+    listen.hidden=!this.currentVoice;
+    listen.disabled=!this.audio.voiceEnabled;
+    listen.setAttribute('aria-pressed',String(this.audio.speaking));
+    listen.textContent=listen.disabled?'语音已关':this.audio.speaking?'停一下':failed?'再试一次':'听这句';
+  };
   private playReadingVoice() {
-    const talk=this.shownTalk,page=this.readingPages.page,voice=talk?.voiceByPage?.[page];
-    const key=voice && voice+'|'+talk?.lines[page];
-    if(key===this.currentVoice) return;
-    if(this.currentVoice) this.audio.skipWarden();
-    this.currentVoice=key;
-    if(voice) this.audio.speakOpening(voice);
+    const voice=this.readingResult || this.inquiry ? undefined :
+      voiceFor(this.talking?.id,this.shownTalk?.lines[this.readingPages.page]);
+    if(voice!==this.currentVoice) {
+      this.currentVoice=voice;
+      this.audio.stopVoice();
+      if(voice && this.audio.settings.autoVoice && this.audio.voiceEnabled)this.audio.speak(voice,this.voiceButton);
+    }
+    this.voiceButton();
   }
   private advanceReading(step: number) {
     if(!this.shownTalk || !this.readingPages.move(step)) return false;
@@ -1187,6 +1517,8 @@ export class GameUI {
     try { return await this.performAction(action); }
     finally {
       this.submittingReading=false;
+      const feedback=el('dialog-feedback');
+      if(feedback.textContent==='正在完成…')feedback.textContent=this.message;
       body.inert=false;
       el('x-close').removeAttribute('aria-disabled');
       if(focus?.isConnected) focus.focus({preventScroll:true});
@@ -1195,7 +1527,7 @@ export class GameUI {
   private newsDialogue(inquiry:Inquiry) {
     const talk=dialogue(),answer=answerFor(this.world.state,this.world.catalog,inquiry.subjectEventId,inquiry.personId);
     if(answer) {
-      const here=this.talking && !answer.goal?.done
+      const here=this.talking && !answer.goal?.done && !answer.recall
         ? topicsAt(this.world.state,this.world.catalog,this.talking).find(t=>t.episode?.region.id===answer.regionId &&
           (t.condition==='entrance' || t.condition==='choice' && answer.goal?.target===inquiry.personId))
         : undefined;
@@ -1208,10 +1540,15 @@ export class GameUI {
         talk.replies.push(...this.choiceReplies(answer.regionId,here.node,talk.notes),btn('refuse:'+answer.regionId+':'+here.node.id,'这件事我不参与'));
       } else {
         const passage=here?.passage && here.episode?.episode.site;
-        talk.lines.push(passage?here.text:answer.reply);
-        if(answer.detail) talk.notes.push(answer.detail);
+        if(answer.account) {
+          talk.context='翻开《河岸行记》，讲给'+(this.talking?.name??'老朋友')+'听';
+          talk.retelling=answer.title;
+          talk.lines.push(answer.account);
+        }else talk.lines.push(passage?here.text:answer.reply);
+        if(answer.detail && !passage) talk.notes.push(answer.detail);
+        if(answer.recall && this.director.syncProblem)talk.notes.push(this.director.syncProblem);
         if(passage) talk.replies.push(btn('passage:'+answer.regionId,passage.passage));
-        if(answer.goal && !answer.goal.done) talk.replies.push(btn('news-track','在手记里记下去处'));
+        if(answer.goal && !answer.goal.done && !answer.recall) talk.replies.push(btn('news-track','在手记里记下去处'));
         if(here?.node) talk.moreReplies.push(btn('refuse:'+answer.regionId+':'+here.node.id,'这件事我不参与'));
       }
       const key=inquiry.id+'|'+answer.hash;
@@ -1236,7 +1573,7 @@ export class GameUI {
       if(closure?.eventId===inquiry.subjectEventId) talk.lines.push(closure.text);
       else if(localGap && state.whitebriar?.destination?.eventId===inquiry.subjectEventId)
         talk.lines.push('这张路引还画不出你说的地方。公会的悬赏厅和旧王道的商队已有消息，可以在这里改写第一站。');
-      else if(failed) talk.lines.push(generationFailure(failed.stage,failed.checkpoint?.errors) ?? '这段路还没有接通。');
+      else if(failed) talk.lines.push(generationFailure(failed.stage,failed.checkpoint?.errors,failed) ?? '这段路还没有接通。');
       else if(this.director.syncProblem) talk.lines.push(this.director.syncProblem);
       else if(chapter?.kind==='chapter' && chapter.intentEventId===inquiry.subjectEventId) {
         talk.lines.push('这趟路还没有回信。等一等，或过会儿再来看看。');
@@ -1253,7 +1590,9 @@ export class GameUI {
         if(lead) talk.notes.push(lead.text);
       }
       if(failed && !this.director.expectingNews(inquiry.subjectEventId)) {
-        if(this.director.canRetry(failed)) talk.replies.push(btn('generation-retry','重试当前路引'));
+        if(failed.draftExhausted) talk.replies.push(btn('menu-generation','重新委托作者'));
+        else if(failed.canResume && failed.checkpoint?.draftHash) talk.replies.push(btn('menu-generation','查看保留的草稿'));
+        else if(this.director.canRetry(failed)) talk.replies.push(btn('generation-retry','重试当前路引'));
         else talk.replies.push(btn('menu-generation','看看眼下能做什么'));
       }
       const activities=availableActivities(state,this.world.catalog,inquiry.personId).filter(item=>{
@@ -1277,6 +1616,7 @@ export class GameUI {
     const wait=this.newsWait;
     if(!wait) return;
     this.newsWait=undefined;
+    if(reason==='hidden' && this.inquiry===wait.inquiry)this.paintDialog();
     const endedAt=Date.now(),ms=Math.max(0,Math.round(performance.now()-wait.start));
     void wait.record.then(id=>{
       if(id) return this.world.perform(draft=>draft.endNewsWait(wait.inquiry,id,ms,endedAt,reason));
@@ -1284,20 +1624,22 @@ export class GameUI {
   }
   private choiceReplies(regionId:string,node:Moment,notes:string[]) {
     const region=this.world.catalog.get(regionId);
+    const depart=gateDeparture(this.world.state,region);
     return node.choices.map((c,i)=>{
       const cost=c.pay?' · '+c.pay.amount+' '+{herb:'草药',grain:'粮食',gold:'金币'}[c.pay.item]:'';
       const problem=episodeChoiceProblem(this.world.state,this.world.catalog,region,node,i);
       if(problem) notes.push(c.label+'。'+problem);
+      if(depart?.node===node.id && depart.index===i) return btn('passage:'+regionId,c.label,false,!!problem);
       const command=['event',regionId,node.id,i];
       if(region.episode?.choiceContract && region.contentHash) command.push(region.contentHash);
-      return btn(command.join(':'),c.label+cost,false,!!problem);
+      const resume=fieldTrial(region.episode,node) && !!this.world.trialProgress(regionId,node.id);
+      return btn(command.join(':'),c.label+cost,resume,!!problem);
     });
   }
   private addWorldEvents(talk: Dialogue, person: Place) {
     const state=this.world.state, catalog=this.world.catalog;
     if(person.id===white.gate && !state.whitebriar?.victory) return;
-    const evidence=Object.values(state.edits?.evidence ?? {}).filter(e=>e.at===person.id).at(-1);
-    if(evidence) talk.notes.unshift(evidence.text);
+    talk.notes.unshift(...evidenceNotes(state,person.id));
     if(this.revising) return;
     for(const promise of Object.values(state.promiseLedger ?? {})) {
       if(promise.state!=='deferred' || !promise.defer || !promise.revisitRefs.includes(person.id)) continue;
@@ -1306,9 +1648,15 @@ export class GameUI {
     }
     const ranked=[...groupedQuestPins(state,catalog).values()].find(p=>p.targetId===person.id)?.entries ?? [];
     const priority=(id?:string)=>ranked.reduce((rank,e)=>e.goalId===id?Math.min(rank,e.kind==='tracked'?0:e.kind==='turn_in'?1:2):rank,3);
-    const topics=topicsAt(state,catalog,person).sort((a,b)=>
-      (a.condition==='choice'?priority(a.episode?.region.id):3)-(b.condition==='choice'?priority(b.episode?.region.id):3));
+    const rank=(t:ReturnType<typeof topicsAt>[number])=>{
+      // A new consequence at a shared sign or resident deserves one reading.
+      // The active choice stays on the first set of replies and leads on return.
+      if(t.condition==='witness' && !t.read && !t.episode?.node) return -1;
+      return t.condition==='choice'?priority(t.episode?.region.id):3;
+    };
+    const topics=topicsAt(state,catalog,person).sort((a,b)=>rank(a)-rank(b));
     const chosen=openingTopic(topics,this.currentTopic);
+    const game=siteGame(state,catalog,person);
     for(const t of topics) if(t!==chosen) {
       const link=btn('topic:'+t.topicId,t.title);
       if(t.repeat==='recall' && t.read) talk.memories.push(link);
@@ -1316,26 +1664,46 @@ export class GameUI {
       else talk.moreReplies.push(link);
     }
     if(!chosen) {
+      if(game?.practice && game.text) {
+        talk.lines=[game.text];
+        talk.replies.unshift(btn('practice',instrumentJob(game.practice,this.talking?.name??'')[2],true));
+        if(game.practice==='echo' && !chimes(game.practice,this.talking?.name??'') && !marineTrial(game.practice,this.talking?.name??''))talk.replies.push(btn('strings-free','让木鸟走弦'));
+      }
+      // An installed witness remembers the outcome on later visits too.
+      const reply=topics.find(t=>t.condition==='witness' && t.read && t.episode?.region.id===state.player.region);
+      if(reply && talk.lines.length===1 && talk.lines[0]===person.text) talk.lines=[reply.text];
       if(person.id===river.miller && topics.some(t=>t.condition==='shipment' && t.read)) talk.lines[0]='“来啦。你今天想打听磨坊，还是看看北驿的货？”';
       return;
     }
     this.currentTopic=chosen.topicId;
+    // The static introduction is only a fallback. Do not read it a second
+    // time or replay yesterday's request after a witness reports the result.
+    if(talk.lines.length===1 && (talk.lines[0]===chosen.text ||
+        (chosen.passage && person.kind==='sign' || (chosen.condition==='witness'||game) && chosen.episode?.region.id===state.player.region) &&
+        talk.lines[0]===person.text && !person.fixture)) talk.lines.length=0;
     const paragraphs=chosen.condition==='choice' ? chosen.node?.reading?.paragraphs ?? [] : [];
-    talk.lines.unshift(chosen.text,...paragraphs);
-    if(talk.voiceByPage) {
-      const voices:NonNullable<Dialogue['voiceByPage']>={};
-      for(const [page,voice] of Object.entries(talk.voiceByPage)) voices[Number(page)+paragraphs.length+1]=voice;
-      talk.voiceByPage=voices;
-    }
     const e=chosen.episode,n=chosen.node;
+    if(e && n?.trial==='beacon' && chosen.condition==='choice'){
+      const {lights}=beaconState(e.region.seed,this.world.trialProgress(e.region.id,n.id));
+      talk.lines.unshift(...[chosen.text,...paragraphs].map(text=>beaconReading(text,lights)));
+      talk.notes.unshift('灯盘 · 已亮 '+lights+' / 9');
+    }else talk.lines.unshift(chosen.text,...paragraphs);
     if(e) {
       const primary:string[]=[];
       if(chosen.condition==='choice' && n) primary.push(...this.choiceReplies(e.region.id,n,talk.notes));
-      if(chosen.passage && e.episode.site) primary.push(btn('passage:'+e.region.id,e.episode.site.passage));
+      if(chosen.passage && e.episode.site && !gateDeparture(state,e.region)) {
+        const separate=chosen.condition==='choice' && !e.past.length;
+        if(separate) talk.moreReplies.push(btn('passage:'+e.region.id,'只去「'+e.region.name+'」看看，先不接这件事'));
+        else primary.push(btn('passage:'+e.region.id,e.episode.site.passage));
+      }
+      if(game?.practice)primary.push(btn('practice',instrumentJob(game.practice,this.talking?.name??'')[2]));
+      if(game?.practice==='echo' && !chimes(game.practice,this.talking?.name??'') && !marineTrial(game.practice,this.talking?.name??''))primary.push(btn('strings-free','让木鸟走弦'));
       if(n && (chosen.condition==='choice' || chosen.condition==='entrance')) {
         const refuse=btn(['refuse',e.region.id,n.id].join(':'),'这件事我不参与');
         // At a working site, leave the actual tools ahead of the option to walk away.
         if(n.on==='work' && !primary.length) talk.replies.push(refuse);
+        else if(n.on==='choice' && n.choices.some(c=>!c.next) && n.choices.some(c=>c.next))
+          talk.moreReplies.push(refuse);
         else primary.push(refuse);
       }
       if(chosen.condition==='entrance' && e.episode.route && e.open) {
@@ -1352,10 +1720,19 @@ export class GameUI {
   }
   private interactionDialogue(panel: 'elder' | 'merchant' | 'ferryman' | 'look' | 'letter' | 'routes', person?: Place) {
     const world = this.world, state = world.state, routes = this.ferryRoutes();
+    if(panel==='merchant' && person?.id===white.wagon && state.whitebriar?.victory) {
+      const stock=dialogue();
+      stock.lines.push('车轮装稳了，今天这一车随你挑。路上采的草药也收。');
+      stock.shop={title:'马车上的补给',goods:shopGoods(state,this.side,person.id,this.quantity)};
+      return stock;
+    }
     const frontier=person && whiteDialogue(state,person.id,this.world.catalog);
     if(frontier && state.whitebriar?.destination) {
-      if(person?.id===white.gate || person?.id===white.ivy) frontier.waybill=true;
-      if(person?.id===white.saddle || person?.id===white.watchSignals) {
+      if(person?.id===white.gate || person?.id===white.ivy) {
+        const first=firstStopSite(state,this.world.catalog);
+        frontier.waybill=!first || !state.facts.visited.includes(first.id);
+      }
+      if(person?.id===white.saddle || person?.id===white.watchSignals || person?.id===white.boat) {
         const first=firstStopSite(state,this.world.catalog);
         frontier.waybill=!first || !state.facts.visited.includes(first.id);
       }
@@ -1401,7 +1778,7 @@ export class GameUI {
           talk.replies.push(btn('close', '记下水痕'));
         } else {
           if (person && world.catalog.get(state.player.region).story?.giverId !== person.id) {
-            const current=world.catalog.locate(person.id)?.place ?? person;
+            const current=displayedClue(world.catalog.get(state.player.region),world.catalog.locate(person.id)?.place ?? person,state.decisions);
             const fixture=current.fixture && siteInteraction(state,world.catalog,current);
             talk.lines.push(...(fixture?.text?[fixture.text,sceneText(current,state)]:[sceneText(current,state)]));
           }
@@ -1492,8 +1869,199 @@ export class GameUI {
       if (visit === this.tradeVisit) { this.gateBusy = false; this.paintDialog(); }
     }
   }
+  private startStringWalk(command:string){
+    this.windowMusic?.stop();
+    this.windowMusic=new StringWalk(command,(n,root)=>this.audio.note(n,root));
+    this.message='';this.paintDialog();
+  }
+  private startTrial(command:string,kind:TrialKind,seed:number,optional=false) {
+    this.trial?.stop();
+    const [,id,node,,hash]=command.split(':');
+    const moves=hash?this.world.trialProgress(id,node):undefined;
+    const keep=hash?(log:number[])=>{
+      void this.world.perform(w=>w.noteTrial(id,node,hash,log)).catch(this.actionError);
+    }:undefined;
+    const bells=chimes(kind,this.talking?.name??'');
+    this.trial=new FieldTrial(command,kind,seed,()=>this.paintDialog(),n=>bells?this.audio.chime(n):this.audio.note(n),moves,keep,optional,bells,marineTrial(kind,this.talking?.name??''));
+    this.message=moves?.length?'接着上回的进度。':'';this.paintDialog();
+    if(kind==='echo' && !moves?.length) this.trial?.input('play');
+  }
   private async action(command: string) {
     if (this.restoring || this.world.activating || this.settlingPanel || this.submittingReading) return;
+    if(command.startsWith('sky:'))return this.skyAction(command.slice(4));
+    if(command.startsWith('book-group:'))window.clearInterval(this.starSong);
+    if(command==='sketch:find' && (this.currentPanel==='journal'||this.talking)){
+      const {state,catalog}=this.world;
+      const pool=state.whitebriar && shoal(catalog,catalog.get(state.player.region));
+      if(pool){
+        await this.close();
+        this.scene?.walkToWater();
+      }
+      return;
+    }
+    if(this.sketch){
+      if(command==='sketch:leave')await this.close();
+      else if(command==='sketch:album'){this.book.showFish(this.world.state);this.open('journal');}
+      else if(command.startsWith('sketch:'))this.sketch.input(command.slice(7));
+      return;
+    }
+    if(command==='listen-line') {
+      if(this.currentVoice && this.audio.voiceEnabled) {
+        if(this.audio.speaking)this.audio.stopVoice();
+        else this.audio.speak(this.currentVoice,this.voiceButton);
+        this.voiceButton();
+      }
+      return;
+    }
+    if(command==='supply-cart'){
+      const s=this.world.state;
+      if(s.whitebriar?.victory && s.player.region===white.village && this.talking?.id===white.wagon && inReach(s.player,this.talking))
+        this.open('merchant',this.talking);
+      return;
+    }
+    if(this.lights){
+      if(command==='lights:back')this.back();
+      else if(command.startsWith('lights:'))await this.lights.input(command.slice(7));
+      return;
+    }
+    if(command==='lights:enter'){
+      const {state,catalog}=this.world;
+      if(this.talking?.id!==white.mara || state.player.region!==white.village || !inReach(state.player,this.talking))return;
+      const rows=lightStories(state,catalog);
+      if(rows.length<3)return;
+      this.resetReading();this.message='';
+      this.lights=new RiverLights(rows,this.audio,(slips,answers,keep)=>
+        this.submitReading(draft=>draft.launchLights(slips,answers,keep)));
+      this.paintDialog();this.audio.play('book-open');return;
+    }
+    if(this.fireside){
+      const active=this.fireside,tale=active.choice;
+      if(command==='inn:back')this.back();
+      else if(command==='inn:rest' && tale){
+        const result=await this.submitReading(draft=>draft.stayAtInn(tale.id,active.nights));
+        if(result.ok){await this.close();this.toast(result.text);}
+        else {this.message=result.text;this.paintDialog();}
+      }
+      else if(command.startsWith('inn:'))active.input(command.slice(4));
+      return;
+    }
+    if(command==='inn:enter'){
+      const {state,catalog}=this.world;
+      if(this.talking?.id!==white.mara || state.player.region!==white.village || !inReach(state.player,this.talking))return;
+      const tales=innTales(state,catalog);
+      if(!tales.length)return;
+      this.resetReading();this.message='';
+      this.fireside=new Fireside(tales,state.facts.rests,!!state.whitebriar?.vale?.bond,this.audio);
+      this.paintDialog();this.audio.play('book-open');return;
+    }
+    if(this.musicBox){
+      if(command==='box:back')this.back();
+      else if(command.startsWith('box:')) this.musicBox.input(command.slice(4));
+      return;
+    }
+    if(command==='box:open') {
+      const {state,catalog}=this.world;
+      if(this.talking?.id!==white.mara || state.player.region!==white.village || !inReach(state.player,this.talking))return;
+      const letters=songLetters(state,catalog);
+      if(!letters.length)return;
+      this.resetReading();this.message='';
+      this.musicBox=new MusicBox(letters,this.audio);
+      this.paintDialog();this.audio.play('book-open');return;
+    }
+    let moves:number[]|undefined,followPlan=false;
+    let played=false,practice:import('../contracts/continuity').Practice|undefined;
+    if(command==='card:again'){
+      this.album.listen(el('dialog-body'),this.readingResult?.postcard);return;
+    }
+    if(command==='card:open'){
+      const studio=this.talking&&atStudio(this.world.state,this.world.catalog,this.talking.id);
+      if(!studio || this.windowMusic || this.trial || this.readingFromLog || this.inquiry ||
+        !this.shownTalk?.replies.some(r=>r.includes('"card:open"')))return;
+      this.windowMusic=new PostcardPlay(studio,this.audio);
+      this.message='';this.paintDialog();
+      el('dialog-body').querySelector<HTMLButtonElement>('.postcard button:enabled')?.focus({preventScroll:true});
+      return;
+    }
+    if(this.windowMusic instanceof PostcardPlay){
+      const play=this.windowMusic;
+      if(command==='card:back'||command==='card:keep'&&play.site.previous){
+        play.stop();this.windowMusic=undefined;this.paintDialog();return;
+      }
+      if(command==='card:keep'&&play.finished){
+        const result=await this.submitReading(draft=>draft.leavePostcard(play.site.placeId,play.site.hash,
+          play.moves,play.practice.finish('card-'+play.site.stop,false)));
+        if(result.reading)this.openReading(result.reading);
+        else {this.message=result.text;this.paintDialog();}
+        return;
+      }
+      if(command.startsWith('card:')){play.input(command.slice(5));return;}
+    }
+    if(command.startsWith('beats:')){
+      if(!this.windowMusic)return;
+      if(command==='beats:back'){
+        this.windowMusic.stop();this.windowMusic=undefined;this.paintDialog();return;
+      }
+      const event=this.windowMusic.input(command.slice(6));
+      if(!event)return;
+      const g=this.windowMusic instanceof Handwork?this.windowMusic.job:undefined;
+      practice=this.windowMusic.practice.finish(g?(g.kind==='routine'||g.kind==='shore'?g.task:g.kind):
+        this.windowMusic instanceof StringWalk?'strings':'rhythm',command==='beats:auto');
+      this.windowMusic.stop();this.windowMusic=undefined;
+      played=true;command=event;
+    }
+    if(command==='practice'||command==='strings-free') {
+      const {state,catalog}=this.world,at=this.talking && catalog.locate(this.talking.id);
+      if(!at || state.player.region!==at.region.id || !inReach(state.player,at.place))return;
+      const game=siteGame(state,catalog,at.place);
+      if(!game?.practice)return;
+      if(command==='strings-free'){
+        if(game.practice==='echo' && !chimes(game.practice,this.talking?.name??'') && !marineTrial(game.practice,this.talking?.name??''))this.startStringWalk(command);
+        return;
+      }
+      const seed=nextTrialSeed(game.practice,this.practiceSeeds.get(at.place.id) ?? at.region.seed);
+      this.practiceSeeds.set(at.place.id,seed);
+      this.startTrial(command,game.practice,seed);
+      return;
+    }
+    if(command.startsWith('trial:')) {
+      const trial=this.trial;
+      if(!trial) return;
+      if(command==='trial:back') {
+        trial.stop();this.trial=undefined;this.paintDialog();return;
+      }
+      followPlan=trial.optional && command==='trial:diagram';
+      if(!followPlan) moves=trial.input(command.slice(6));
+      if(!moves && !followPlan) return;
+      command=trial.command;
+      practice=trial.practice.finish(trial.kind,followPlan);
+      trial.stop();this.trial=undefined;
+      if(command==='practice') {
+        this.message='又解开了一盘，用了 '+trial.turns+' 步。';
+        this.paintDialog();
+        return;
+      }
+    }
+    if(command==='direct-depart' && this.currentPanel==='journal'){
+      const note=directDeparture(this.world.state,this.world.catalog);
+      if(!note)return;
+      this.director.trace.demand('direct');
+      this.message=note.action;this.paintDialog();return;
+    }
+    if(command==='trip-leave' && this.currentPanel==='journal') {
+      const result=await this.world.perform(d=>d.leaveTrip());
+      this.message=result.text;this.paintDialog();return;
+    }
+    if(command.startsWith('offer-')) {
+      const key=command.slice(6,command.indexOf(':')),trigger=command.slice(command.indexOf(':')+1);
+      if(!['now','follow','later','refused'].includes(key))return;
+      const card=[...el('dialog-body').querySelectorAll<HTMLElement>('[data-offer]')].find(e=>e.dataset.offer===trigger);
+      if(!card?.getClientRects().length)return;
+      const result=await this.director.answerInvitation(trigger,key==='now'||key==='follow'?key:key==='later'?'later':'refused');
+      this.invitations.disconnect();
+      this.message=result.text;
+      this.paintDialog();
+      return;
+    }
     if(command==='upcoming-open') {
       this.book.showNextStop(this.world.state,this.talking?.id);
       this.open('journal');
@@ -1501,18 +2069,24 @@ export class GameUI {
     }
     if(command.startsWith('upcoming-')) {
       if(this.currentPanel!=='journal') return;
+      if(command==='upcoming-retry' || command==='upcoming-extend') {
+        const s=this.world.state,live=this.director.status?.upcomingPlan,job=live?.generation,plan=displayedPlan(s,this.world.catalog);
+        if(!plan || !live || live.planId!==plan.planId || live.revision!==plan.revision ||
+            nextStopStatus(s,live)!=='failed' || !job?.canResume) return;
+        const extend=command==='upcoming-extend';
+        if(extend!==(job.budget?.remainingProductionMs===0) || extend && !job.budget?.initialLimitMs) return;
+        await this.director.controlDraft('resume',job,extend?Math.min(120000,job.budget!.initialLimitMs):undefined,true);
+        if(this.currentPanel==='journal') {this.message='已请求从保留的草稿继续。';this.paintDialog();}
+        return;
+      }
       const input=document.getElementById('upcoming-intent') as HTMLInputElement|null;
       let result:Result;
       if(command==='upcoming-cancel') result=await this.world.perform(d=>d.cancelUpcomingPlan());
       else if(command==='upcoming-depart') result=await this.world.perform(d=>d.requestUpcomingDeparture());
-      else if(command==='upcoming-lead') {
-        const lead=chapterEarlyLead(this.world.state,this.world.catalog);
-        if(!lead) return;
-        result=await this.world.perform(d=>d.reserveUpcomingPlan(lead.words,lead.anchorId,'accepted-early-lead'));
-      } else if(command==='upcoming-save' && input?.reportValidity()) {
+      else if(command==='upcoming-save' && input?.reportValidity()) {
         result=await this.world.perform(d=>d.reserveUpcomingPlan(input.value,this.book.nextStopOrigin));
       } else return;
-      if(result.ok && input) input.value='';
+      if(result.ok && input){input.value='';this.book.remember(this.world.state,input.id,'');}
       this.message=result.text;this.paintDialog();return;
     }
     if(command.startsWith('chapter-')) {
@@ -1542,8 +2116,10 @@ export class GameUI {
       if(action==='chapter-custom' && (!input || !input.reportValidity())) return;
       if((action==='chapter-decline' || action==='chapter-accept') && ![0,1].includes(index)) return;
       let result:Result;
-      if(action==='chapter-accept' || action==='chapter-custom')
-        result=await this.director.beginChapter(input?.value ?? '',action==='chapter-accept'?index:undefined);
+      if(action==='chapter-accept' || action==='chapter-custom') {
+        result=await this.director.beginChapter(input?.value ?? '',action==='chapter-accept'?index:undefined,input?.dataset.origin);
+        if(result.ok) {this.book.finishVisit();this.book.showChapters(this.world.state);}
+      }
       else if(action==='chapter-decline' || action==='chapter-abandon')
         result=await this.world.perform(draft=>draft.chapterDecision(action==='chapter-abandon'?'abandon':'decline',index));
       else return;
@@ -1595,7 +2171,7 @@ export class GameUI {
           if(!job) return;
           const action=command==='generation-pause'?'pause':command==='generation-query'?'query':command==='generation-retry-stop'?'retry-stop':'resume';
           await this.director.controlDraft(action,job,command==='generation-extend'?Math.min(120000,job.budget!.initialLimitMs):undefined,
-            command==='generation-switch'?true:undefined);
+            command==='generation-switch' || action==='resume' && job.authorChanged?true:undefined);
           if(visit===this.tradeVisit) this.message='已提交请求。作者的回执会显示在上方。';
         } else if(command==='generation-stop') {
           await this.director.stopGeneration();
@@ -1668,6 +2244,14 @@ export class GameUI {
       const id=this.acceptedGoal;
       await this.track(id);this.paintDialog();return;
     }
+    if(command==='atlas-old-road') {
+      const id=this.atlas.oldDestination(),region=p.region;
+      if(id) {
+        await this.close();
+        if(this.world.state.player.region===region)this.scene?.walkOldRoad(id);
+      }
+      return;
+    }
     if(command==='atlas-near'){
       const dest=this.atlas.destination(),region=p.region;
       if(dest){
@@ -1726,7 +2310,32 @@ export class GameUI {
     if (command.startsWith('event:')) {
       const [,id,node,index,hash] = command.split(':');
       const visit=this.tradeVisit, person=this.talking?.id;
-      const result = await this.submitReading(draft => draft.decide(id,node,Number(index),hash));
+      const region=this.world.catalog.get(id);
+      const moment=region.episode?.moments.find(m=>m.id===node);
+      const kind=fieldTrial(region.episode,moment);
+      const rhythm=windowRhythm(region.episode,moment,Number(index));
+      const gesture=!played && !kind && !rhythm && handwork(region.episode,moment,Number(index));
+      if(gesture){
+        this.windowMusic?.stop();
+        this.windowMusic=new Handwork(command,gesture,region.seed,this.audio);
+        this.message='';this.paintDialog();
+        el('dialog-body').querySelector<HTMLButtonElement>('[data-act="beats:pick-0"]')?.focus({preventScroll:true});
+        return;
+      }
+      if(!played&&!kind&&stringCoda(region.episode,moment,Number(index))){this.startStringWalk(command);return;}
+      if(rhythm&&!played&&!kind){
+        this.windowMusic?.stop();
+        this.windowMusic=new WindowMusic(command,rhythm,(note,echo)=>this.audio.knock(note,echo,rhythm.well?'stone':rhythm.rail?'rail':'wood'));
+        this.message='';this.paintDialog();
+        el('dialog-body').querySelector<HTMLButtonElement>('[data-act="beats:tap"]')?.focus({preventScroll:true});
+        return;
+      }
+      if(kind&&!moves&&!followPlan) {
+        this.startTrial(command,kind,region.seed,!moment?.trial);
+        return;
+      }
+      practice??={kind:'reply',mode:'manual',handsOn:false,steps:0,elapsedMs:0};
+      const result = await this.submitReading(draft => draft.decide(id,node,Number(index),hash,moves,practice));
       this.paintedRegion = undefined;
       this.render();
       if(visit!==this.tradeVisit || this.talking?.id!==person) return;
@@ -1816,11 +2425,34 @@ export class GameUI {
       if(!this.currentPanel) this.open('generation');
       return;
     }
+    if(command==='boat-hint' && this.talking?.id===white.boat) {
+      const run=this.world.state.whitebriar?.bridgeRun ?? newRun(),c=channels[run.channel];
+      el('dialog-feedback').textContent=riverHint(c,voyage(c,run.log));
+      return;
+    }
     if(command.startsWith('white:')) {
       const action=command.slice(6) as WhiteAction,at=this.talking?.id;
       const result=await this.submitReading(draft=>draft.whiteAction(action,at));
+      if(result.ok && valeAction.safeParse(action).success) {
+        const v=this.world.state.whitebriar!.vale!;
+        if(action==='vale-wind' || action==='vale-water') {
+          const start=action==='vale-wind'?0:2;
+          melody(v).slice(start,start+2).forEach((n,i)=>setTimeout(()=>this.audio.note(n==='low'?0:4),i*330));
+        } else if(at===vale.tree && (action==='vale-low'||action==='vale-high'||action==='vale-clear')) {
+          if(action!=='vale-clear') this.audio.note(action==='vale-low'?0:4);
+          if(v.call) this.audio.play('world-ready');
+          this.message=result.text;this.paintDialog();return;
+        } else if(action==='vale-find') this.audio.play('inventory');
+        else if(action!=='vale-rest') this.audio.play('seal-break');
+      }
       if(result.ok && at && ['bread-village','bread-old-post','bread-receipt','ivy-return','give','keep','try-quick-step','learn-quick-step','learn-brace'].includes(action))
         this.scene?.showNpcGesture(at);
+      if(isBoatAction(action) && at===white.boat) {
+        const run=this.world.state.whitebriar!.bridgeRun ?? newRun(),c=channels[run.channel];
+        const landed=result.ok && moored(c,voyage(c,run.log));
+        if(result.ok) this.audio.play(landed?'seal-break':'wood');
+        this.message=landed?'':result.text;this.paintDialog();return;
+      }
       if(isWatchSignalsAction(action) || isPackSaddleAction(action)) {
         this.message=result.text;this.paintDialog();return;
       }
@@ -2002,6 +2634,21 @@ export class GameUI {
       el<HTMLInputElement>('backup-file').click();
       return;
     }
+    if (command==='reload-map') {
+      const manager=this.packages;
+      if(!manager?.canReload || this.reloadingMap || el('reload-map').hidden) return;
+      this.reloadingMap=true;
+      this.updateDelivery();
+      try { await manager.check('failed'); }
+      finally {
+        this.reloadingMap=false;
+        this.updateDelivery();
+        this.updateWaybill();
+      }
+      if(manager.canReload) this.toast('仍未载入。请检查本机游戏是否在运行，稍后可再试。');
+      else if([...manager.entries.values()].some(e=>e.stage==='staged')) this.toast('地图已核对。回到游戏继续走动即可接入。');
+      return;
+    }
     if (command === 'check-deliveries') {
       await this.packages?.check(true);
       return;
@@ -2044,6 +2691,17 @@ export class GameUI {
       this.message = '';
     } else if (command.startsWith('trade-'))
       this.message = (await this.performAction(draft => draft.trade(this.side, command.slice(6) as Item,this.talking?.id,this.quantity))).text;
+    else if ((command.startsWith('wear:') || command==='belt-light') && this.currentPanel==='bag') {
+      const answer=await this.performAction(draft=>command==='belt-light'?draft.turnLight():draft.wearPin(command.slice(5)));
+      if(answer.ok){
+        showPin(el('worn-pin'),this.world.state);
+        this.audio.play('inventory');
+      }
+      this.message=answer.text;
+      this.paintDialog();
+      if(this.currentPanel==='bag') el('dialog-body').querySelector<HTMLButtonElement>('[data-act="'+command+'"]')?.focus({preventScroll:true});
+      return;
+    }
     else if (command.startsWith('use-')) this.message = (await this.performAction(draft => draft.use(command.slice(4) as Item))).text;
     else if (command.startsWith('provision-')) this.message = (await this.performAction(draft => draft.usePrepared(command.slice(10)))).text;
     else if (command === 'donate') this.message = (await this.performAction(draft => draft.donate())).text;
@@ -2162,13 +2820,13 @@ export class GameUI {
     if(!chapter || chapter.result || !status) return '';
     if(status.budget?.exhausted) return '本次旅程的创作额度已用完。已经接入的地点还可以走访。';
     const job=[...(status.recent ?? [])].reverse().find(j=>j.chapterId===chapter.rootEventId);
-    const issue=job && generationFailure(job.stage,job.checkpoint?.errors);
+    const issue=job && generationFailure(job.stage,job.checkpoint?.errors,job);
     return status.continuationNotice?.text ?? issue ?? '';
   }
   private updateChapterStart(words:string) {
     const label=document.getElementById('chapter-start');
-    const spot=chapterStartPlace(this.world.state,this.world.catalog,words);
-    if(label && spot) label.textContent='从'+spot.region.name+'的'+spot.place.name+'开始。';
+    const spot=chapterStartPlace(this.world.state,this.world.catalog,words,document.getElementById('chapter-intent')?.dataset.origin);
+    if(label && spot) label.textContent='出发处　'+spot.region.name+' · '+spot.place.name;
   }
   private generationPanel() {
     const plan=displayedPlan(this.world.state,this.world.catalog);
@@ -2211,27 +2869,74 @@ export class GameUI {
       return '去旧王道，从可以当面询问的商队成员那里查一条线索。';
     return w?'去边境城的冒险者公会，向管事问一份能当面接下的委托。':'向井边的桑婆婆打听河岸附近能实地查看的一条线索。';
   }
+  private departure() {
+    if(this.activeGoal?.detail || this.activeGoal?.mode!=='auto') return;
+    const s=this.world.state,c=this.world.catalog,status=this.director.status;
+    const plan=departureNote(s,c,status?.upcomingPlan);
+    if(plan)return plan;
+    const chapter=currentChapter(s);
+    if(chapter?.kind!=='chapter' || chapter.result)return;
+    const job=this.jobForIntent(chapter.intentEventId);
+    const blocked=!navigator.onLine || !this.director.isConnected || status?.enabled===false ||
+      (!job?!!status?.budget?.exhausted:!!job.authorChanged || !!job.retryReading ||
+        ['failed','suspended','interrupted','budget_exhausted','timed_out','cancelled','superseded'].includes(job.stage));
+    return directDeparture(s,c,blocked);
+  }
   private upcomingHudStatus() {
     const s=this.world.state,plan=displayedPlan(s,this.world.catalog),chapter=currentChapter(s);
-    if(!plan || !chapter) return;
+    if(!chapter) return;
+    if(!plan || plan.status==='cancelled') {
+      if(chapter.kind!=='chapter' || chapter.result) return;
+      const sites=chapterRegions(s,this.world.catalog,chapter);
+      if(sites.some(site=>s.facts.visited.includes(site.id))) return;
+      if(sites.length) return '下一站可以出发';
+      if(s.directorPaused) return '旅程已暂缓';
+      const status=this.director.status,job=this.jobForIntent(chapter.intentEventId);
+      if(!navigator.onLine || !this.director.isConnected) return '暂时连不上作者';
+      if(status?.enabled===false) return '地图制作未开启';
+      if(!job) return status?.budget?.exhausted?'创作额度已用完':'已记下新去处';
+      const delivery=job.hash?this.packages?.entries.get(job.hash)?.stage:undefined;
+      return generationProgress(job,status?.timing,delivery,false,true,false).title;
+    }
     const status=nextStopStatus(s,this.director.status?.upcomingPlan);
     if(!status || status==='cancelled') return;
     if(status==='promoted') return '下一站可以出发';
     if(status==='prepared') return chapter.result?'下一站备好，可请求出发':'下一站备好，办完眼前的事再出发';
-    return '下一站 · '+nextStopLabels[status];
+    const live=this.director.status?.upcomingPlan;
+    const label=nextStopLabel(status,live?.planId===plan.planId && live.revision===plan.revision?live.generation:undefined);
+    return status==='preparing'?label:'下一站 · '+label;
   }
+  private showWaybill=false;
   private updateWaybill() {
-    const view=this.firstStopStatus(),label=document.getElementById('waybill-progress'),button=el('opening-generation');
+    const note=this.departure(),next=el('quest-next');
+    if(note){
+      const html='<h2>'+escapeHtml(note.title)+'</h2><p>'+escapeHtml(note.action)+'</p><small>'+escapeHtml(note.location)+'</small>';
+      if(el('quest').innerHTML!==html) el('quest').innerHTML=html;
+      const caption=note.pastime?.act==='sky:page'?'翻开星图':note.pastime?.name??(note.canAsk?'我现在想出发':'查看下一站');
+      if(next.textContent!==caption) next.textContent=caption;
+    }
+    next.hidden=!note;
+    const detail=note?'查看下一站路引':'查看追踪目标的日志详情';
+    if(el('quest').getAttribute('aria-label')!==detail) el('quest').setAttribute('aria-label',detail);
+    const s=this.world.state,chapter=currentChapter(s);
+    const label=document.getElementById('waybill-progress'),button=el('opening-generation');
+    const first=chapter?.kind==='opening' && !chapter.result;
+    const site=first && firstStopSite(s,this.world.catalog);
+    const view=(label || first && (!site || !s.facts.visited.includes(site.id)))?this.firstStopStatus():undefined;
     const upcoming=this.upcomingHudStatus();
-    if(!view && !upcoming) return;
+    this.showWaybill=!!upcoming || !!view && first && (!site || !s.facts.visited.includes(site.id));
+    if(!view && !upcoming) {
+      if(button.textContent) button.textContent=button.title='';
+      return;
+    }
     if(view && label) {
       const note=view.title+'。'+view.detail;
       if(label.textContent!==note) label.textContent=note;
     }
-    const heading=!upcoming && view?.title==='生成失败'?'第一站已停工 · 查看原因与重试':(upcoming ?? view!.title)+' · 看进度';
+    const heading=!upcoming && view?.title==='生成失败'?'第一站已停工 · 查看路引':(upcoming ?? view!.title)+' · 看进度';
     if(button.textContent!==heading) button.textContent=heading;
-    const detail=upcoming ?? view?.detail ?? '';
-    if(button.title!==detail) button.title=detail;
+    const hint=upcoming ?? view?.detail ?? '';
+    if(button.title!==hint) button.title=hint;
   }
   private jobForIntent(event:string) {
     const status=this.director.status;
@@ -2253,11 +2958,18 @@ export class GameUI {
       if(!phase) return;
       const job=live?.planId===s.upcomingPlan?.planId && live?.revision===s.upcomingPlan?.revision ? live?.generation : undefined;
       const budget=job?.budget;
-      upcomingHeading.textContent=nextStopLabels[phase];
-      const detail=phase==='prepared'?'当前章结束后会核对这里发生的事，再接入下一站。':
-        phase==='preparing' && budget?'作者已工作约 '+Math.floor(budget.productionBudgetUsedMs/1000)+' 秒。你可以继续办理眼前的事。':
+      upcomingHeading.textContent=nextStopLabel(phase,job);
+      const note=departureNote(s,this.world.catalog,live);
+      const detail=phase==='prepared'?(note?.action ?? '当前章结束后会核对这里发生的事，再接入下一站。'):
+        phase==='preparing' && budget?'作者已工作约 '+Math.floor(budget.productionBudgetUsedMs/1000)+' 秒。'+(note?.action ?? '你可以继续办理眼前的事。'):
         phase==='promoted'?'路已经接通。按 M 打开地图，可查看前往下一站的入口。':phase==='binding'?'正在用当前旅程的结果核对这份路引。':phase==='queued'?'已记下你的打算，正在等作者开工。':
-        phase==='failed' || phase==='stale'?'可在手记查看原定打算，再决定去向。':'';
+        phase==='budget_exhausted'?'这份路引不会丢失。补充作者额度并重启游戏后，在手记中查看可继续的内容。':
+        phase==='failed' && job?.authorChanged?'作者连接有变化。可以在手记中确认由当前作者接手续稿。':
+        phase==='failed' && job?.retryReading?'上次审读没有回信。可以在手记中确认，用一次创作额度重审原稿。':
+        phase==='failed' && job?.finalReview?'作者已给出文字修正。继续会再请作者审读一次。':
+        phase==='failed' && job?.canRecheck?'原稿还在。新版可以重新检查原稿，合格后仍要审读。':
+        phase==='failed' && job?.canResume?'原稿已保留。可以回到手记继续，也能改道。':
+        phase==='failed' || phase==='stale'?'这份打算保留在手记里，可以撤回或另选去处。':'';
       el('upcoming-production').textContent=detail;
       return;
     }
@@ -2294,7 +3006,7 @@ export class GameUI {
     const author=job?.authorConfig, identity=job?.runIdentity;
     const authorName=author?.route==='host' ? author.providerId : author?.route ?? job?.source ?? status?.mode;
     const model=identity?.modelReported ?? author?.model, effort=identity?.effortConfirmed ?? author?.explicitEffort;
-    el('generation-author').textContent=authorName==='mock'?'本地模拟作者':
+    el('generation-author').textContent=job?.authorChanged?'待接手 · '+job.nextAuthor:authorName==='mock'?'本地模拟作者':
       ['本次作者',authorName,model,effort].filter(Boolean).join(' · ')+(job?.authorConfig?.route==='host'?'。'+hostProgress(job):'');
     el('generation-subject').textContent=wish?.words || job?.story?.detail || job?.intent || job?.basis?.text || '';
     el('generation-time').textContent=(opening && opening.title!=='正在准备第一站' && opening.detail) || production?.detail || view.detail;
@@ -2312,13 +3024,14 @@ export class GameUI {
     el('generation-percent').textContent=production?.percent!==undefined?'已检查 '+production.percent+'%':'';
     meter.setAttribute('aria-valuetext',title);
     for(const [action,available] of [['pause',job?.canPause],['resume',job?.canResume && job.budget?.remainingProductionMs!==0],
-      ['switch',job?.canResume && job.budget?.remainingProductionMs!==0],
+      ['switch',job?.canResume && !job.authorChanged && job.budget?.remainingProductionMs!==0],
       ['extend',job?.canResume && job.budget?.remainingProductionMs===0]] as const) {
       const button=el('dialog-body').querySelector<HTMLButtonElement>('[data-act="generation-'+action+'"]')!;
       button.hidden=!available || !!old || !!delayed;button.disabled=this.changingGeneration || !this.director.isConnected;
-      if(action==='resume') button.textContent=job?.hostHandedOff?'由当前作者接手续稿':'从这份草稿继续';
+      if(action==='resume') button.textContent=job?.authorChanged?'确认由当前作者续稿':job?.retryReading?'只重试审读':job?.finalReview?'修正文字，再审一次':job?.canRecheck?'用新版重新检查草稿':
+        job?.hostHandedOff?'由当前作者接手续稿':'从这份草稿继续';
       if(action==='extend' && available && job?.budget) button.textContent='追加 '+Math.min(120,job.budget.initialLimitMs/1000)+
-        (job.hostHandedOff?' 秒，由当前作者接手续稿':' 秒制作时间并续稿');
+        (job.authorChanged?' 秒，确认由当前作者续稿':job.retryReading?' 秒，只重试审读':job.hostHandedOff?' 秒，由当前作者接手续稿':' 秒制作时间并续稿');
     }
     for (const [action,available] of [['query',job?.canReconcile],['retry-stop',job?.canRetryStop]] as const) {
       const button=el('dialog-body').querySelector<HTMLButtonElement>('[data-act="generation-'+action+'"]')!;
@@ -2328,20 +3041,35 @@ export class GameUI {
     const stop=el('dialog-body').querySelector<HTMLButtonElement>('[data-act="generation-stop"]')!;
     stop.hidden=!current || current.stage==='failed';
     const retry=el('dialog-body').querySelector<HTMLButtonElement>('[data-act="generation-retry"]')!;
-    retry.hidden=!connected || !this.director.canRetry(job);
+    retry.hidden=!connected || !!(job?.canResume && job.checkpoint?.draftHash) || !this.director.canRetry(job);
     const gap=job && !old && ['capability_gap','asset_gap'].includes(job.stage);
     const alternative=el('dialog-body').querySelector<HTMLButtonElement>('[data-act="generation-alternative"]')!;
     alternative.hidden=!gap || !this.director.canChangeDestination || !this.director.isConnected || !this.alternativeWish();
     const note=el('generation-local');
     let next='';
     if(gap || this.director.needsRetry || !this.director.isConnected || job && !active) {
-      const local=availableActivities(state,this.world.catalog)[0];
-      next=local?'现在可做：'+local.action:'眼下没有可直接去做的事。可以在入口等回信，也可以保存游戏，稍后再来。';
+      const catalog=this.world.catalog,here=catalog.get(state.player.region);
+      const local=availableActivities(state,catalog)[0];
+      const near=local && goals(state,catalog).some(g=>g.id===local.id && g.area===here.id);
+      const sky=!near && here.episode?.site && nightSky(state,catalog);
+      const pastime=sky && !sky.complete?'在《河岸行记》里翻到「星图」，把「'+sky.f.name+'」一笔连起来。':
+        !near && here.episode?.site && state.whitebriar && shoal(catalog,here)?'找找水里的鱼影，靠近后就能写生。':'';
+      next=pastime || local?'现在可做：'+(pastime || local.action):'眼下没有可直接去做的事。可以在入口等回信，也可以保存游戏，稍后再来。';
     }
     if(note.textContent!==next) note.textContent=next;
     stop.disabled=this.changingGeneration || !this.director.isConnected;
     const change=el('dialog-body').querySelector<HTMLButtonElement>('[data-act="generation-change"]');
-    if(change) {change.disabled=this.changingGeneration || !this.director.isConnected || status?.enabled===false;change.textContent=current?'停止当前生成并改去这里':'按这份路引生成';}
+    if(change) {
+      const restart=job?.draftExhausted && !old && !delayed && wish?.words;
+      const field=el<HTMLInputElement>('generation-intent');
+      if(restart && field.dataset.prefill!==job.id) {
+        if(!field.value && document.activeElement!==field) field.value=restart;
+        field.dataset.prefill=job.id;
+      }
+      change.disabled=this.changingGeneration || !this.director.isConnected || status?.enabled===false || !!status?.budget?.exhausted;
+      change.textContent=status?.budget?.exhausted?'作者额度不足，暂不能生成':restart?'重新委托作者写这一站':
+        current && current.stage!=='failed'?'停止当前生成并改去这里':'按这份路引生成';
+    }
   }
   private updateRoutes() {
     const routes = this.ferryRoutes();
@@ -2373,7 +3101,7 @@ export class GameUI {
       status +
       (job?.basis ? '。依据「' + job.basis.text + '」' : '') +
       (job?.possibility ? '。推想：' + job.possibility : '') +
-      (job?.error ? '。' + (generationFailure(job.stage,job.checkpoint?.errors) ?? '现在还没有新消息。') : '');
+      (job?.error ? '。' + (generationFailure(job.stage,job.checkpoint?.errors,job) ?? '现在还没有新消息。') : '');
     el('toggle-director').textContent = paused
       ? '恢复主动开发'
       : this.director.needsRetry

@@ -1,12 +1,15 @@
 import {z} from 'zod';
+import {postcard} from '../contracts/postcard';
 import {white, type WhiteAction} from '../contracts/whitebriar';
 import {isPackSaddleAction,type PackSaddleAction} from '../contracts/pack-saddle';
 import {isWatchSignalsAction,type WatchSignalsAction} from '../contracts/watch-signals';
+import {isBoatAction,type BoatAction} from '../contracts/bridge-run';
 import {whitePlaceNames} from './white-place-names';
 import {eventIdAt} from './events';
 import type {World} from './store';
 
 export const readingRecord = z.strictObject({
+  postcard:postcard.optional(),
   id:z.string().min(1).max(500),
   sourceId:z.string().min(1).max(200),
   eventId:z.string().min(1).max(200).optional(),
@@ -20,7 +23,7 @@ export const readingRecord = z.strictObject({
   branchId:z.string().min(1).max(200)
 });
 export type ReadingRecord = z.infer<typeof readingRecord>;
-type ReadingContent = Pick<ReadingRecord,'id'|'sourceId'|'title'|'category'|'body'>;
+type ReadingContent = Pick<ReadingRecord,'id'|'sourceId'|'title'|'category'|'body'|'postcard'>;
 
 export const openingLessons={
   alarm:{sourceId:white.mara,title:'村东的警钟',body:[
@@ -93,8 +96,11 @@ const whiteReadings = {
   keep:['decision','留下伤药'],
   seal:['document','断旗下的王冠封蜡'],
   later:['decision','晚些再选第一站'],
+  'vale-low':null,'vale-high':null,'vale-clear':null,'vale-rest':null,'vale-seek':null,'vale-shield':null,
+  'vale-wind':['outcome','月铃谷 · 北坡的风铃'],'vale-water':['outcome','月铃谷 · 南岸的水铃'],
+  'vale-find':['outcome','栗米挖出的纪念物'],
   use:null
-} as const satisfies Record<Exclude<WhiteAction,PackSaddleAction|WatchSignalsAction>, readonly [ReadingRecord['category'],string] | null>;
+} as const satisfies Record<Exclude<WhiteAction,PackSaddleAction|WatchSignalsAction|BoatAction>, readonly [ReadingRecord['category'],string] | null>;
 
 export function rememberReading(next: World, content: ReadingContent, contentVersion=next.buildId) {
   const sequence=next.eventSeq+1;
@@ -106,11 +112,11 @@ export function rememberReading(next: World, content: ReadingContent, contentVer
 }
 
 export function rememberWhiteReading(next: World, action: WhiteAction, sourceId: string, text: string) {
-  if(isPackSaddleAction(action) || isWatchSignalsAction(action)) return;
+  if(isPackSaddleAction(action) || isWatchSignalsAction(action) || isBoatAction(action)) return;
   const presentation=whiteReadings[action];
   if (!presentation) return;
   const [category,title]=presentation;
-  const name=action==='bread-ask-missing'?'bread-ask':action;
+  const name=action==='vale-find'?'vale-find:'+next.player.region:action==='bread-ask-missing'?'bread-ask':action;
   return rememberReading(next,{
     id:action==='read'?inscriptionRecordId:'white:'+name,
     sourceId,category,title,body:action==='read'?[...inscriptionBody]:[text]

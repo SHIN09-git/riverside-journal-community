@@ -1,8 +1,11 @@
 import test from 'node:test';
+import {clearExit} from '../src/client/exit-clearance.ts';
 import assert from 'node:assert/strict';
-import {newAdventure,newWorld,baseCatalog} from '../src/world/store.ts';
+import {newAdventure,newWorld,baseCatalog,WorldStore} from '../src/world/store.ts';
 import {goals,resolveActiveGoal,describeGoal,deriveQuestMarkers} from '../src/world/goals.ts';
 import {routeTo,knownGeography,connectionLock} from '../src/world/navigation.ts';
+import {oldRoad,followBorder} from '../src/world/familiar-road.ts';
+import {extendChart} from '../src/client/road-chart.ts';
 import {RegionCatalog} from '../content/seed/regions.ts';
 import {freshWarden,white} from '../src/contracts/whitebriar.ts';
 import {whiteBattle} from '../src/world/whitebriar.ts';
@@ -42,6 +45,44 @@ test('navigation selects an on-map exit over two real connections and honors loc
   assert.equal(knownGeography(s,new RegionCatalog({...c.all,staged:phantom},c.connections)).known.has('staged'),false);
 });
 
+test('沿旧路只去到过的地方，关门上锁或路口变动时不走，不能跳过村口',()=>{
+  const s=newAdventure('test');
+  const plan=()=>oldRoad(s,baseCatalog(s),white.pass);
+  assert.equal(plan(),undefined);
+  s.whitebriar.alarm=true;s.whitebriar.sword=true;
+  s.whitebriar.soldiers.forEach(foe=>foe.hp=0);
+  s.whitebriar.victory=s.branchId+':1';
+  assert.equal(plan(),undefined);
+  s.facts.visited.push(white.pass);
+  const [leg]=plan();
+  Object.assign(s.player,{x:leg.marker.x-1,y:leg.marker.y});
+  const c=baseCatalog(s),closed={...c.connections[leg.edge],open:false};
+  const locked=new RegionCatalog(c.all,{...c.connections,[leg.edge]:closed});
+  assert.equal(oldRoad(s,locked,white.pass),undefined);
+  assert.equal(followBorder(new WorldStore(s,locked),leg),false);
+  assert.equal(followBorder(new WorldStore(s,c),{...leg,marker:{...leg.marker,x:0}}),false);
+  delete s.whitebriar.victory;
+  assert.equal(followBorder(new WorldStore(s,c),leg),false);
+});
+
+test('旅行地图从村庄铺开，换一站读档不会把村子插到关门与磨坊之间',()=>{
+  const sites=[white.village,white.pass,'moon-vale','mill'];
+  const edges=[white.village,'moon-vale','mill'].map(region=>({ends:[{region:white.pass},{region}]}));
+  const layout=first=>{
+    const points=new Map();
+    extendChart(points,{known:new Set([first,...sites]),edges});
+    return points;
+  };
+  const points=layout(white.village);
+  assert.deepEqual(points,layout('mill'));
+  assert.ok(points.get(white.village).x<points.get(white.pass).x && points.get(white.pass).x<points.get('mill').x);
+  const before=structuredClone(points);
+  extendChart(points,{known:new Set([...sites,'beyond']),edges:[...edges,{ends:[{region:'mill'},{region:'beyond'}]}]});
+  assert.deepEqual([...points].slice(0,4),[...before]);
+  for(const [id,p] of points)for(const [other,q] of points)if(id!==other)
+    assert.ok(Math.abs(p.x-q.x)>=164 || Math.abs(p.y-q.y)>=111,id+' 与 '+other+' 重叠');
+});
+
 test('未读碑直接交战时，行纪的目标、地图标记和反击提示跟随实际战斗',()=>{
   const s=newAdventure('test'),catalog=baseCatalog(s),w=s.whitebriar;
   w.alarm=true;w.sword=true;w.soldiers.forEach(guard=>guard.hp=0);
@@ -79,4 +120,18 @@ test('journal discloses an offer before acceptance and preserves refusal as a di
   const entry=()=>describeGoal(s,c,goals(s,c).find(g=>g.id==='seed/supplies'));
   assert.equal(entry().state,'offer');s.quest={stage:'active'};assert.equal(entry().state,'active');
   s.quest={stage:'declined'};assert.equal(entry().state,'declined');
+});
+test('村口的路牌为旅人留出位置，任务栏下方空间不够时向下让',()=>{
+  const room={left:2,right:1278,top:225,bottom:856};
+  const plate={left:1040,right:1252,top:518,bottom:560};
+  const traveller={left:1162,right:1222,top:496,bottom:571};
+  const offset=clearExit(plate,traveller,{...room,bottom:600},true);
+  assert.equal(offset.x,0);
+  assert.ok(plate.bottom+offset.y<=traveller.top);
+  assert.ok(clearExit(plate,traveller,{...room,top:490},true).y>0);
+  assert.deepEqual(clearExit(plate,{...traveller,left:700,right:760},room,true),{x:0,y:0});
+  const down={left:530,right:752,top:850,bottom:892};
+  const step=clearExit(down,{left:610,right:670,top:822,bottom:873},{...room,bottom:898},false);
+  assert.equal(step.y,0);
+  assert.ok(step.x!==0);
 });

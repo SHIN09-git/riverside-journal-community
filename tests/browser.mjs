@@ -122,7 +122,7 @@ async function playAlternateOutcome(choice) {
   await travel('河岸镇', 'town');
   const sale = choice === 'sold';
   await tile(...(sale ? [26, 15] : [18, 10]));
-  await button(sale ? '出售任务补给 · 3 份换 6 金币' : '留作自己的口粮').click();
+  await (await revealReply(page,sale ? '出售任务补给 · 3 份换 6 金币' : '留作自己的口粮')).click();
   const done = await until((s) => s.quest.outcome === choice, '确认选择');
   assert.equal(done.player.gold, sale ? 11 : 5);
   assert.equal(done.player.bag.grain, sale ? 0 : 3);
@@ -177,7 +177,7 @@ try {
     await until((s) => s.player.bag.grain === i + 1, '采集第 ' + (i + 1) + ' 份粮食');
   }
   await page.screenshot({ path: path.join(output, 'woods.png') });
-  await tile(19, 12);
+  await tile(21, 12);
   await until(
     (s) =>
       s.player.hp < 6 &&
@@ -209,7 +209,7 @@ try {
   await until((s) => s.player.gold === 3 && s.player.bag.herb === 3, '固定价格卖出');
   await page.keyboard.press('Escape');
   await tile(18, 10);
-  await button('捐出 3 份粮食').click();
+  await (await revealReply(page,'捐出 3 份粮食')).click();
   await until(
     (s) =>
       s.quest.stage === 'complete' &&
@@ -222,9 +222,11 @@ try {
   await button('休息一夜').click();
   await until((s) => s.facts.rests === 1 && s.entities.harvested.length === 0, '休息与植物再生');
   await page.keyboard.press('m');
-  await page.getByRole('heading', { name: '河谷地图' }).waitFor();
-  await page.locator('[data-act="walk-road"]').click();
-  await until((s) => s.player.region === 'road', '从地图走向北路');
+  await page.getByRole('heading', { name: '旅行地图' }).waitFor();
+  await page.locator('button[data-pin]:not(.atlas-pin)').filter({hasText:'通往北路'}).click();
+  await button('走到附近').click();
+  await until((s) => s.player.region === 'town' && Math.abs(s.player.x-19)+s.player.y===1, '从地图走到北路口，保留玩家出发的选择');
+  await travel('北路','road');
   await tile(15, 2);
   await page.getByRole('heading', { name: '旧驿门' }).waitFor();
   await page.keyboard.press('Escape');
@@ -240,7 +242,7 @@ try {
   assert.equal(await page.locator('#region-name').innerText(), '北路');
   assert.equal(reopened.quest.stage, 'complete');
   const nextChapter = (await page.locator('#quest h2').innerText()) === '井边的约定';
-  assert.equal(await page.locator('#quest-tag').innerText(), nextChapter ? '可打听' : '已完成');
+  assert.equal(await page.locator('#quest-tag').innerText(), nextChapter ? '线索' : '已完成');
   await travel('河岸镇', 'town');
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.waitForFunction(() => document.querySelector('#phaser canvas').height === innerHeight);

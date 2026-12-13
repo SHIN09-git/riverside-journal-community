@@ -5,6 +5,7 @@ import {river} from '../../content/seed/water-day';
 import type { World, WorldStore } from '../world/store';
 import type { SaveCoordinator } from '../world/save';
 import { authorWorld, authorExperiences, factsForCandidate } from '../world/episodes';
+import {JourneyTrace} from './continuity';
 import {PlayClock,type PlayScreen} from './play-clock';
 import {currentChapter} from '../world/chapters';
 import {availableActivities} from '../world/goals';
@@ -17,12 +18,13 @@ export type Project = {
   model?:string; intent?:string; attempt?:number; story?:{detail:string}; times?:Record<string,number>;
   requestId?:string; unitId?:string; productionStatus?:string; verifiedCompletionPercent?:number|null;
   entryState?:string; entryReason?:string|null; canPause?:boolean; canResume?:boolean; cancelState?:string;
-  canReconcile?:boolean; canRetryStop?:boolean;
+  canReconcile?:boolean; canRetryStop?:boolean; canRecheck?:boolean; finalReview?:boolean; retryReading?:boolean; draftExhausted?:boolean;
   remoteRun?:{state:string;submissionState:string;providerSessionId?:string;providerTurnId?:string;checkedAt?:number|null;providerUsage?:unknown};
   budget?:{profile:string; remainingProductionMs:number; initialLimitMs:number; approvedProductionLimitMs:number; productionBudgetUsedMs:number; softExceeded:boolean};
   lastTransportEventAt?:number; lastAuthorActivityAt?:number; lastVerifiedArtifactAt?:number;
   hostActivity?:'configured'|'awaiting_claim'|'claimed'|'delivered'|'revoked'|'unknown';
   hostLastReportAt?:number|null; hostHandedOff?:boolean; providerStopped?:boolean|null;
+  authorChanged?:boolean;nextAuthor?:string;
   lastMilestone?:{id:string;at:number;label:string}|null;
   checkpoint?:{draftRevision?:number;draftHash?:string;partial?:boolean;errors?:{code:string;pointer:string;message:string}[]};
   authorConfig?:Record<string,unknown>; runIdentity?:Record<string,unknown>; scope?:{profile:string;plannedUnits:number;goal:string};
@@ -83,6 +85,7 @@ export class Director {
   private readonly target;
   private readonly checkpoints:World['ancestry'];
   readonly clock:PlayClock;
+  readonly trace:JourneyTrace;
   private timer?: number;
   private sending = false;
   private snapshot?:Snapshot;
@@ -101,6 +104,7 @@ export class Director {
     this.target = { worldId, branchId };
     this.checkpoints=[...world.state.ancestry];
     this.clock=new PlayClock(this.target,this.clientId);
+    this.trace=new JourneyTrace(world,this.clientId,()=>this.clock.sample());
     this.readyKey='riverside.ready.'+worldId+'.'+branchId;
     try {
       const pending=JSON.parse(localStorage.getItem(this.readyKey) ?? '[]');
@@ -146,7 +150,11 @@ export class Director {
       this.schedule();
       void this.poll();
     };
+    this.world.onDeparture=(region,via)=>this.trace.demand(via,region);
+    this.trace.availability();
+    void this.trace.flush();
     const unsub = this.world.subscribe((s, change, events) => {
+      this.trace.changed(s,change,events);
       if(s.directorPaused) this.requestedDestination=undefined;
       if(events?.some(e=>e.kind.startsWith('upcoming_plan_') || !s.directorPaused && e.kind==='intent_expressed')) {
         this.forceSnapshot=true;
@@ -158,7 +166,7 @@ export class Director {
       if (change !== 'move' && change !== 'enemy') this.schedule();
     });
     const interval = window.setInterval(() => {
-      if (!document.hidden) { this.schedule(); void this.poll(); }
+      if (!document.hidden) { this.schedule(); void this.trace.flush(); void this.poll(); }
     }, 2000);
     window.addEventListener('online', restore);
     window.addEventListener('focus', restore);
@@ -225,7 +233,7 @@ export class Director {
       !this.world.state.activePackages.some(pkg=>pkg.contentHash===job.hash) ? job : undefined;
   }
   get canChangeDestination() { return this.world.canChangeDestination; }
-  get needsRetry() { return this.failed && !this.retryId; }
+  get needsRetry() { return this.failed && !this.retryId && !this.status?.latest?.draftExhausted && !this.status?.budget?.exhausted; }
   canRetry(job:Pick<Project,'id'>|null|undefined) {
     return !!job && this.needsRetry && job.id===this.status?.latest?.id && job.id!==this.world.state.generationControl?.jobId;
   }
@@ -248,8 +256,21 @@ export class Director {
     if(result.ok) this.destinationChanged();
     return result;
   }
-  async beginChapter(words:string,goalIndex?:number) {
-    const result=await this.world.perform(draft=>draft.beginChapter(words,goalIndex,this.activeGeneration?.id));
+  async answerInvitation(trigger:string,action:'now'|'follow'|'later'|'refused') {
+    const before=currentChapter(this.world.state)?.intentEventId;
+    const result=await this.world.perform(draft=>{
+      // A fast click may beat the browser's first visible-intersection callback.
+      if(!draft.state.invitations?.some(i=>i.triggerEventId===trigger)){
+        const shown=draft.noteInvitation(trigger,'seen');
+        if(!shown.ok)return shown;
+      }
+      return action==='now'||action==='follow'?draft.acceptInvitation(trigger,this.activeGeneration?.id,action==='follow'):draft.noteInvitation(trigger,action);
+    });
+    if(result.ok && before!==currentChapter(this.world.state)?.intentEventId)this.destinationChanged();
+    return result;
+  }
+  async beginChapter(words:string,goalIndex?:number,originId?:string) {
+    const result=await this.world.perform(draft=>draft.beginChapter(words,goalIndex,this.activeGeneration?.id,false,originId));
     if(result.ok) this.destinationChanged();
     return result;
   }
@@ -284,7 +305,7 @@ export class Director {
     finally { this.controlling=undefined; }
   }
   async resume() {
-    if (this.failed) this.retryId = this.status!.latest!.id;
+    if (this.needsRetry) this.retryId = this.status!.latest!.id;
     await this.world.perform(draft => draft.setDirectorPaused(false));
     this.registerAuthor();
     this.forceSnapshot = true;
@@ -369,6 +390,7 @@ export class Director {
             leads:recentLeads,
             candidateFacts:factsForCandidate(s,this.world.catalog), experiences,resolvedHashes,
             ...(s.upcomingPlan && {upcomingPlan:s.upcomingPlan}),
+            ...(s.shortTrip && {shortTrip:s.shortTrip}),
             position: {x:s.player.x,y:s.player.y}, gameTick:s.gameTick ?? 0 }});
         this.snapshot={id:crypto.randomUUID(),revision:s.stateRevision,sequence:s.eventSeq,data,next:0};
       }
@@ -450,6 +472,7 @@ export class Director {
     return false;
   }
   markPackageTiming(receipt:DeliveryTiming) {
+    if(receipt.kind!=='received')this.trace.mark({kind:receipt.kind==='ready'?'packageLoaded':'safeToActivate',hash:receipt.hash},true);
     const key=receipt.hash+':'+receipt.kind;
     if (!this.readyReceipts.has(key)) {
       this.readyReceipts.set(key,{...receipt,eventId:crypto.randomUUID()});

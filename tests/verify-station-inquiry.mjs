@@ -1,3 +1,4 @@
+import {reelDurationMs} from '../src/client/market-music.ts';
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {writeFile} from 'node:fs/promises';
@@ -91,11 +92,11 @@ export async function verifyStationInquiry({page,profile,saved,whenState,origin,
       .find(([id])=>id.endsWith('/'+key))?.[1];
     const stageState=async region=>(await reader.world(await saved())).catalog.get(region.id).places.find(place=>place.fixture?.kind==='music-stage').fixture.state;
     async function sound(playing) {
-      await currentPage.waitForFunction(playing=>{
+      await currentPage.waitForFunction(({playing,duration})=>{
         const tracks=window.riversideSoundProbe.activeLoops();
-        const performance=tracks.some(source=>source.ms===7520 && source.connected && source.rms>0);
+        const performance=tracks.some(source=>source.ms===duration && source.connected && source.rms>0);
         return tracks.some(source=>source.ms===4800) && performance===playing;
-      },playing);
+      },{playing,duration:reelDurationMs});
       return currentPage.evaluate(()=>({loops:window.riversideSoundProbe.activeLoops(),outputRms:window.riversideSoundProbe.level()}));
     }
 

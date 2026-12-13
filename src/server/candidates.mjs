@@ -79,7 +79,15 @@ function playContext(branch,jobs,experience) {
     const {regionId,nodeId,state,summary}=entry,proof=eventFor(branch,entry.eventId);
     const step=proof && experienceStep(proof,proof.origin);
     const verified=step && step.regionId===regionId && step.nodeId===nodeId && step.state===state && proof.text===summary;
-    recentPlay.push({...play,lastAction:{regionId,nodeId,state,summary,eventId:verified?entry.eventId:null}});
+    const participation={manual:0,assisted:0,skipped:0,reply:0,unknown:0,handsOn:0};
+    const actions=branch.eventsForTargets?.([regionId])??branch.events.values();
+    for(const action of actions) {
+      if(action.kind!=='choice_committed'||action.origin!=='player'||action.payload.opportunityId!==regionId)continue;
+      const p=action.payload.practice;
+      if(p?.handsOn)participation.handsOn++;
+      participation[p?.kind==='reply'?'reply':p?.mode??'unknown']++;
+    }
+    recentPlay.push({...play,participation,lastAction:{regionId,nodeId,state,summary,eventId:verified?entry.eventId:null}});
   }
   return {recentPlay,publicOpportunities:[...visible.values()]};
 }
@@ -136,7 +144,7 @@ export function observedCauses(branch, eventIds) {
     const event = eventFor(branch,id);
     if (!event) continue;
     causes.push(id);
-    if (['world_reacted','shipment_arrived','clues_compared','clue_found','timber_moved','region_entered','supplies_exchanged','goods_traded','provisions_made','mechanism_crossed','chapter_transition','upcoming_plan_binding','upcoming_plan_selected'].includes(event.kind)) pendingCauses.push(...event.causeEventIds);
+    if (['world_reacted','shipment_arrived','clues_compared','clue_found','timber_moved','region_entered','supplies_exchanged','goods_traded','provisions_made','mechanism_crossed','chapter_transition','upcoming_plan_binding','upcoming_plan_selected','upcoming_plan_derived','invitation_changed'].includes(event.kind)) pendingCauses.push(...event.causeEventIds);
   }
   return causes;
 }

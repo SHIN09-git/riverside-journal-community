@@ -440,7 +440,13 @@ test('E06 游戏重启重新查询同一轮制作，并延用请求余额与暂�
       wire=>wire?.lastCommand==='start');
   } finally {child.kill();await exited;}
   assert.equal(stderr,'');
-  const config=snapshotAuthorSettings(undefined,'t3');
+  // A new server selects its launch author even if the test runner started
+  // with a different route. Updating process.env cannot change that selection.
+  const {selectLaunchAuthor}=await import('../src/server/author-settings.mjs');
+  const restart=()=>selectLaunchAuthor({route:'t3',model:env.RIVERSIDE_T3_MODEL});
+  await restart();
+  const config=snapshotAuthorSettings();
+  assert.equal(config.connectionFingerprint,(await json(stateFile(id))).request.authorConfig.connectionFingerprint);
   await writeFile(wireFile(id),JSON.stringify({...submittedWire,status:'running'}));
   const {newProductionBudget}=await import('../src/server/generation-budget.mjs');
   async function prepare(status,options={}) {
@@ -517,6 +523,14 @@ test('E06 游戏重启重新查询同一轮制作，并延用请求余额与暂�
   assert.equal((await offersFor(paused.target,true)).length,0);
   await delay(30);
   assert.equal(api.journeyFor(paused.target).budget.productionBudgetUsedMs,held.budget.productionBudgetUsedMs);
+  await selectLaunchAuthor({route:'mock'});
+  const protectedDraft=await api.resumeJourney(control(paused));
+  assert.equal(protectedDraft.authorChanged,true);
+  assert.equal(protectedDraft.stage,'suspended');
+  assert.equal(protectedDraft.budget.productionBudgetUsedMs,held.budget.productionBudgetUsedMs);
+  assert.equal((await offersFor(paused.target,true)).length,0);
+  await restart();
+  assert.ok(!api.journeyFor(paused.target).authorChanged);
   await api.resumeJourney(control(paused));
   await publish(paused.target);
   assert.equal((await json(wireFile(paused.id))).lastCommand,undefined);

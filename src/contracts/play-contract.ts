@@ -105,6 +105,29 @@ export function chapterEndTargets(e:Pick<Episode,'moments'|'playContract'>,index
   });
 }
 
+// Authors sometimes enumerate the whole itinerary as the settlement target.
+// Narrow it only when every other stop is provably unavoidable on the one
+// local, unbranched walk to that exact person. No inferred enemies or rewards.
+export function settlementTargets(e:Episode,p:StoryPromise):string[] {
+  const original=p.targetRefs;
+  if(p.defer || p.allowPriorEvidence || p.completionNodeIds.length!==1 || original.length<2 ||
+      new Set(original).size!==original.length) return original;
+  const nodes=new Map(e.moments.map(n=>[n.id,n]));
+  const end=nodes.get(p.completionNodeIds[0]);
+  const local=(at:string)=>e.site?.people.some(o=>o.id===at);
+  if(end?.on!=='choice' || !local(end.at) || !original.includes(end.at)) return original;
+  let id=nodes.get(p.acceptedBy.nodeId)?.choices[p.acceptedBy.choiceIndex]?.next;
+  const steps=new Set<string>(),sites=new Set([end.at]);
+  while(id && id!==end.id) {
+    const n=nodes.get(id);
+    if(steps.has(id) || n?.on!=='choice' || !local(n.at) || n.choices.length!==1) return original;
+    sites.add(n.at);
+    steps.add(id);
+    id=n.choices[0].next;
+  }
+  return id===end.id && original.every(ref=>sites.has(ref))?[end.at]:original;
+}
+
 export function checkPlayContract(e:Episode,places?:WorldContext['places']) {
   const contract=e.playContract;
   if(!contract) return;

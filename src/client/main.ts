@@ -10,7 +10,9 @@ import { WorldScene } from './scene';
 import { GameUI } from './ui';
 import { iconUrl } from './icons';
 import {whitePlaceNames} from '../world/white-place-names';
+import {playPanorama} from './opening-panorama';
 
+playPanorama(document.getElementById('opening')!);
 document.getElementById('opening-places')!.textContent=whitePlaceNames.village+' · '+whitePlaceNames.pass;
 
 function blocked(title: string, detail: string, raw?: unknown) {
@@ -42,11 +44,14 @@ async function startGame() {
           return (await r.json()).buildId;
         });
     let ui: GameUI | undefined;
+    const switches=fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(2500)})
+      .then(async r=>r.ok && (await r.json()).trips===true).catch(()=>false);
     const saves = await SaveCoordinator.open((s: SaveStatus) => ui?.saveStatus(s));
     raw = await saves.load();
     const loaded = await restoreWorld(raw === undefined ? newAdventure(buildId) : raw, buildId);
     const store = new WorldStore(loaded.state, loaded.catalog,
       (before, after, events) => saves.commitWorld(before, after, events));
+    store.allowTrips=await switches;
     ui = new GameUI(store, saves);
     const view = ui;
     view.director.prepare();
@@ -65,6 +70,7 @@ async function startGame() {
       activated: pack=>{if(store.state.player.region!==pack.region.id) assets.releaseTerrain(pack.descriptor.contentHash);},
       staged: pack=>view.journey.staged(pack),
       timing: receipt=>view.director.markPackageTiming(receipt),
+      loadFailed: hash=>view.director.trace.mark({kind:'loadFailed',hash,reason:'asset_or_package'}),
       canActivate: view.canActivate,
       safe: view.isSafe,
       safeForEpisode: view.isSafeForEpisode,
@@ -78,6 +84,8 @@ async function startGame() {
       played: (delta, playing) => {mechanisms.frame(delta,playing);view.audio.frame(playing,view.audioMode());},
       failed:()=>view.audio.play('fail'),
       interact: view.interact,
+      observeWater: view.observeWater,
+      touchStar: view.touchStar,
       toast: view.toast,
       entered: () => {
         view.entered();
@@ -100,7 +108,7 @@ async function startGame() {
       parent: 'phaser',
       width: WIDTH * TILE,
       height: HEIGHT * TILE,
-      backgroundColor: '#98b473',
+      transparent: true, // The scene already supplies an opaque terrain or its border at every pixel.
       scene: [assets],
       pixelArt: true,
       antialias: false,

@@ -1,0 +1,61 @@
+#dialog[data-layout="conversation"]:has(.field-trial){--talk-inset:clamp(14px,2.6vw,38px);width:min(96%,49rem);max-height:94dvh}
+#dialog:has(.field-trial) .talk-controls{display:flex;flex-direction:column;gap:.65em;font-size:var(--work-size)}
+#dialog:has(.field-trial) #talk-compose{order:-1;margin:0}
+#dialog[data-layout="conversation"]:has(.field-trial) #talk-options{display:flex;flex-wrap:wrap;gap:.4em}
+#dialog:has(.field-trial) #talk-options button.action{flex:0 1 auto;width:auto;min-height:2.35em;font-size:max(16px,.9em)}
+.field-trial canvas{width:96px;height:84px;image-rendering:pixelated}
+.field-trial [aria-live]{flex:1}
+@media(max-width:1050px),(max-height:730px){.field-trial canvas{width:64px;height:56px}}
+.field-trial{background:#532037;color:#f8e6bc;box-shadow:inset 0 0 0 2px #796046,0 0 0 2px #c6a27a;
+  padding:.65em .9em;display:flex;gap:.7em;justify-content:space-between;align-items:center;line-height:1.5;font-size:1em}
+.field-trial b{color:#ffda76;font-size:1.06em}
+.field-trial .trial-keys{display:block;margin-top:.45em;font-size:max(16px,.87em);color:#ffe192}
+.field-trial .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:.28em;min-width:48%}
+.field-trial.echo .keys{grid-template-columns:repeat(5,1fr)}
+.field-trial.clockwork{display:grid;grid-template-columns:auto 1fr;gap:.65em 1em}
+.field-trial.clockwork canvas{width:320px;height:144px;cursor:pointer}
+.field-trial.clockwork .keys{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}
+@media(min-width:1210px) and (min-height:830px){.field-trial.clockwork canvas{width:480px;height:216px}}
+@media(max-width:800px),(max-height:600px){.field-trial.clockwork canvas{width:240px;height:108px}}
+@media(max-width:580px){.field-trial.clockwork{grid-template-columns:1fr}.field-trial.clockwork .keys{grid-template-columns:repeat(2,1fr)}}
+.field-trial.echo .melody{display:grid;grid-template-columns:2.8em repeat(5,1.65em);text-align:center}
+.field-trial.echo [aria-live]{min-height:3.1em}
+.field-trial.echo b{font-size:1em}
+#dialog #talk-compose .field-trial button.action{min-height:2.3em;width:100%;padding:.25em .38em;font-size:.9em}
+#dialog #talk-compose .field-trial .key:not(.on) button{background:#70273a;color:#ffedbf;border:2px solid #95523b;box-shadow:0 2px #392039}
+#dialog #talk-compose .field-trial .on button{background:#ffda76;color:#412b29;border:2px solid #fff5da;box-shadow:0 2px #88523d;opacity:1}
+#dialog #talk-compose .field-trial .key.suggested button,#dialog #talk-compose .field-trial .key button:hover{outline:2px solid #fff5da;outline-offset:1px}
+#dialog #talk-compose .field-trial.echo button{min-height:3.6em}
+@media(max-width:1140px){
+  .field-trial.echo { flex-wrap:wrap }
+  .field-trial.echo .keys { flex:1 1 16em }
+  .field-trial.patrol .keys { font-size:min(1em,2.05vw) }
+}
+.field-trial.quarry>canvas{width:132px;height:132px;box-shadow:0 0 0 2px #daba8d}
+.field-trial.boatman>canvas{width:168px;height:96px;box-shadow:0 0 0 2px #daba8d}
+.field-trial.quarry .keys,.field-trial.boatman .keys{grid-template-columns:repeat(2,1fr);min-width:34%}
+#dialog #talk-compose .field-trial.boatman .key button[disabled]{opacity:.5;cursor:default}
+.field-trial.patrol>canvas{width:260px;height:148px;cursor:pointer;box-shadow:0 0 0 2px #daba8d}
+.field-trial.patrol .keys{min-width:0;grid-template-columns:repeat(3,2.65em);gap:.3em}
+.field-trial.patrol .key:nth-child(1){grid-area:2/1}
+.field-trial.patrol .key:nth-child(2){grid-area:1/2}
+.field-trial.patrol .key:nth-child(3){grid-area:3/2}
+.field-trial.patrol .key:nth-child(4){grid-area:2/3}
+.field-trial.patrol .key:nth-child(5){grid-area:2/2}
+#dialog #talk-compose .field-trial.patrol .key.suggested button{background:#ffda76;color:#412b29}
+@media(min-width:1160px) and (min-height:800px){
+  #dialog[data-layout="conversation"]:has(.field-trial.patrol){width:min(96%,56rem)}
+  .field-trial.patrol>canvas{width:390px;height:222px}
+}
+.field-trial.millrace .keys{min-width:0;grid-template-columns:repeat(3,46px);gap:3px;margin-inline:1em}
+#dialog #talk-compose .field-trial.millrace .key button{padding:0;display:grid;place-items:center;height:46px;min-height:0}
+.field-trial.millrace button canvas{width:40px;height:40px;pointer-events:none}
+#dialog #talk-compose .field-trial .key.suggested button{outline:3px solid #ffda76;outline-offset:0;box-shadow:0 0 0 4px #633634;z-index:2}
+.field-trial.tracks .key:not(.on) button{background-image:linear-gradient(120deg,#693049,#87333f)}
+.field-trial .keys button:focus-visible{outline:2px solid #fff5da;outline-offset:2px}
+@media(min-width:1260px) and (min-height:850px) {
+  .field-trial.quarry>canvas{width:198px;height:198px}
+  .field-trial.millrace .keys{grid-template-columns:repeat(3,66px)}
+  #dialog #talk-compose .field-trial.millrace .key button{height:66px}
+  .field-trial.millrace button canvas{width:60px;height:60px}
+}

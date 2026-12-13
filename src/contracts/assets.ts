@@ -83,7 +83,7 @@ export function propImageIds(kind:string,variant:number): readonly string[] {
   const slice = propSlices[kind]?.[variant];
   return pieces ? [...new Set(pieces.map(piece=>piece.asset))] : slice ? [slice[0]] : [];
 }
-export const encounterAssets = {pursue:'slime',mark:'skeleton',guard:'skeleton'} as const;
+export const encounterAssets = {pursue:'slime',mark:'skeleton',guard:'skeleton',charge:'builtin/briar-ram',moth:'builtin/glasswing',fox:'builtin/lantern-fox'} as const;
 
 export const characterExpressions=['neutral','intent','resolve'] as const;
 export type CharacterExpression=(typeof characterExpressions)[number];
@@ -208,7 +208,7 @@ export function collectPresentation(map:VisualMap) {
   (map.episode?.site?.encounters ?? map.encounters ?? []).forEach((e,i)=>{
     const asset=encounterAssets[e.behavior];
     if(e.assetId!=null && e.assetId!==asset) assetGap('encounters['+i+'].assetId','资源不能执行 '+e.behavior);
-    add(asset);
+    if(!asset.startsWith('builtin/')) add(asset);
   });
   return [...ids].sort();
 }
