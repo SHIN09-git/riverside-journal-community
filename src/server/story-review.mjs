@@ -24,7 +24,7 @@ export function openingGateReviewConflict(issues,passage) {
 }
 
 // One reading per candidate, inside the same attempt deadline and author-call budget.
-export async function readStoryCandidate(authors,dir,request,draft,signal,progress,attempt,fields=collectPlayerText(draft),recoveredText,openingGate,revision,raw) {
+export function storyReviewInput(request,draft,fields=collectPlayerText(draft),openingGate,revision,raw) {
   const structured=draft.episode?.choiceContract===choiceActionContract;
   // Narrow the review only for a byte-for-byte re-expansion of the registered template.
   // Player text, packages, variant graphs and dependencies still get their normal full checks.
@@ -48,6 +48,11 @@ export async function readStoryCandidate(authors,dir,request,draft,signal,progre
       budget:request.continuationBudget,candidate:draft,openingGate,fixtureResults:structured?fixtureActionOutcome:undefined,
       fields:fields.map(({text,...field})=>field)})
   ].filter(Boolean).join('\n\n');
+  return {schema,prompt,fields};
+}
+
+export async function readStoryCandidate(authors,dir,request,draft,signal,progress,attempt,allFields=collectPlayerText(draft),recoveredText,openingGate,revision,raw,input) {
+  const {schema,prompt,fields}=input ?? storyReviewInput(request,draft,allFields,openingGate,revision,raw);
   const result=schema.parse(await authors.draft(request.target,dir,schema,prompt,signal,progress,{
     reviewAttempt:attempt,authorConfig:request.authorConfig,recoveredText}));
   for(const problem of result.issues) {

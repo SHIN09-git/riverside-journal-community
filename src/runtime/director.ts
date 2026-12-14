@@ -16,11 +16,11 @@ export type Project = {
   id: string; number: number; stage: string; source: string; name?: string;
   chapterId?:string; journeyKind?:'opening'|'chapter'|'continuation';
   model?:string; intent?:string; attempt?:number; story?:{detail:string}; times?:Record<string,number>;
-  requestId?:string; unitId?:string; productionStatus?:string; verifiedCompletionPercent?:number|null;
+  requestId?:string; unitId?:string; productionStatus?:string; stopReason?:string; verifiedCompletionPercent?:number|null;
   entryState?:string; entryReason?:string|null; canPause?:boolean; canResume?:boolean; cancelState?:string;
   canReconcile?:boolean; canRetryStop?:boolean; canRecheck?:boolean; finalReview?:boolean; retryReading?:boolean; draftExhausted?:boolean;
   remoteRun?:{state:string;submissionState:string;providerSessionId?:string;providerTurnId?:string;checkedAt?:number|null;providerUsage?:unknown};
-  budget?:{profile:string; remainingProductionMs:number; initialLimitMs:number; approvedProductionLimitMs:number; productionBudgetUsedMs:number; softExceeded:boolean};
+  budget?:{profile:string; remainingProductionMs:number; pureSyncMs?:number; reserveForReviewMs?:number; initialLimitMs:number; approvedProductionLimitMs:number; productionBudgetUsedMs:number; softExceeded:boolean};
   lastTransportEventAt?:number; lastAuthorActivityAt?:number; lastVerifiedArtifactAt?:number;
   hostActivity?:'configured'|'awaiting_claim'|'claimed'|'delivered'|'revoked'|'unknown';
   hostLastReportAt?:number|null; hostHandedOff?:boolean; providerStopped?:boolean|null;

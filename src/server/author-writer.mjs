@@ -50,10 +50,12 @@ export function authorTransportWriter(config, transport, meter) {
         } catch(error) { if (error.runIdentity) progress({runIdentity:error.runIdentity}); throw error; }
         identity = selected.identity;
         progress({authorEvent:'connected',runIdentity:identity,sessionId:transport.sessionId ?? id,sessionTurn:turn});
-        record = await meter.start({sessionId:transport.sessionId ?? id,jobId:path.basename(dir),turn,model:config.model,purpose:phase,runIdentity:identity});
+        const input = authorPrompt(shape,prompt,'json-schema');
+        record = await meter.start({sessionId:transport.sessionId ?? id,jobId:path.basename(dir),turn,model:config.model,purpose:phase,runIdentity:identity,
+          promptBytes:Buffer.byteLength(input)});
         deadline.throwIfAborted();
         progress({authorEvent:'waiting_provider',turnSubmitted:Date.now()});
-        result = await transport.run({dir,signal:deadline,prompt:authorPrompt(shape,prompt,'json-schema'),shape,phase,
+        result = await transport.run({dir,signal:deadline,prompt:input,shape,phase,
           effort:selected.effort,defaultEffort:selected.defaultEffort,options,report});
         await capture.drain();
         deadline.throwIfAborted();

@@ -29,7 +29,7 @@ export function generationFailure(stage: string, errors: readonly {code:string}[
       if (errors.some(e=>e.code==='gameplay'))
         return '草稿未通过玩法检查，这一站已停工。可以重试当前路引。';
       return '这次写作没有成功。可以重试，或继续已接下的事。';
-    case 'timed_out': return '这次等了太久，暂时没准备好。你可以稍后再试。';
+    case 'timed_out': return '制作时间用完或不足复审，路引与现有进度已保留。未自动加时。';
     case 'interrupted': return '上一段没写完。已经走过的地方仍可回访。';
     case 'cancelled': return '这次写作已停止。你可以继续游玩。';
     case 'superseded': return '这条消息已经过时。你可以继续眼前的事。';

@@ -68,6 +68,10 @@ export function recoverProduction(budget, stoppedAt) {
     budget.productionBudgetUsedMs = Math.min(budget.approvedProductionLimitMs,
       budget.productionBudgetUsedMs + elapsedSinceWrite);
   }
+  if (budget.syncSince!=null) {
+    budget.pureSyncMs=(budget.pureSyncMs ?? 0)+Math.max(0,budget.savedAt-budget.syncSince);
+    delete budget.syncSince;
+  }
   stopProduction(budget);
 }
 
@@ -82,6 +86,8 @@ export function budgetView(budget) {
   return {profile, softLimitMs, initialLimitMs, approvedProductionLimitMs, productionBudgetUsedMs,
     requestWallElapsedMs: Math.max(0, generationClock.now() - requestStartedAt),
     unitProductionMs: productionBudgetUsedMs - unitStartedAtMs,
+    pureSyncMs: (budget.pureSyncMs ?? 0)+(budget.syncSince==null ? 0 : Math.max(0,generationClock.now()-budget.syncSince)),
+    ...(budget.reserveForReviewMs && {reserveForReviewMs:budget.reserveForReviewMs}),
     remainingProductionMs: approvedProductionLimitMs - productionBudgetUsedMs,
     softExceeded: !!softExceededAt, extensions, settledUnits, plannedUnits};
 }

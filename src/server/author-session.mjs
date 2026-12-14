@@ -261,7 +261,8 @@ export async function openSceneStream(dir, cli, signal, { checkAccount = false, 
       }
       let identity = selected?.identity && {...selected.identity,modelReported:model ?? null};
       const effort = selected?.effort ?? selected?.defaultEffort ?? currentEffort;
-      const record=await meter?.start({sessionId:thread.id,turn:number,model,purpose,jobId,runIdentity:identity});
+      const record=await meter?.start({sessionId:thread.id,turn:number,model,purpose,jobId,runIdentity:identity,
+        promptBytes:Buffer.byteLength(input),schemaBytes:structured ? Buffer.byteLength(JSON.stringify(outputSchema)) : 0});
       let grace, interrupted = false;
       function interruptIfRequested() {
         if (!turnSignal.aborted || !active?.turnId || interrupted) return;

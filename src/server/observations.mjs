@@ -82,10 +82,13 @@ class Observations {
     const age=Number(process.env.RIVERSIDE_OBSERVATION_MAX_AGE_MS ?? 20000);
     return !this.conflict && this.confirmedAt>0 && Date.now()-this.confirmedAt <= (Number.isFinite(age) && age>0 ? age : 20000);
   }
-  async waitForCurrent(signal) {
+  async waitForCurrent(signal,onSync) {
     await this.tail;
     signal.throwIfAborted();
     if (this.fresh()) return;
+    // Register the waiter in the same turn: a heartbeat may arrive while the
+    // caller persists its paused production clock.
+    onSync?.();
     const pending = Promise.withResolvers();
     const abort = () => pending.reject(signal.reason);
     this.confirmations.add(pending.resolve);

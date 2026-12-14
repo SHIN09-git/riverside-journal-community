@@ -1,5 +1,7 @@
 # 无名旅人拒绝终章
 
+> 实验分支：[跨海路书与灯下行记预览](docs/preview-012/README.md)。保留原有 0.12.0 主线，不是新正式发行版。
+
 一款边玩边续写的本地单人俯视角 RPG。你是路过木桥村的旅人。和引路人伊芙说说想去哪里，后台作者会准备第一站。你到场后做过的事，也会影响接下来发生什么。
 
 [v0.12.0 连续冒险](https://github.com/SHIN09-git/riverside-journal-community/releases/tag/v0.12.0) · [下一阶段开发计划｜让作者创造新世界](docs/next-worlds.md)

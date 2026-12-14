@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {nextWorldFlow} from './fixtures/next-world-flow.mjs';
+test('只剩十二秒先保留已核验稿件，不给作者发一份注定过期的复审',async t=>{
+  const {advance,status,until,sync,api,control,next,reply,write,published}=await nextWorldFlow(t);
+  advance(588_000);
+  await sync();
+  write();
+  const held=await until(()=>status().stage==='timed_out' && status().canResume && status());
+  assert.equal(held.budget.remainingProductionMs,12_000);
+  assert.equal(held.budget.reserveForReviewMs,60_000);
+  assert.equal(next(),null);
+  await assert.rejects(api.resumeJourney(control),/确认追加预算/);
+  await api.resumeJourney({...control,extensionMs:120000});
+  const review=await until(next);
+  assert.equal(review.phase,'review');
+  assert.equal(status().checkpoint.draftHash,held.checkpoint.draftHash);
+  reply(review);
+  assert.equal((await published()).budget.extensions.length,1);
+});

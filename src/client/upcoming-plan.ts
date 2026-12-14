@@ -10,17 +10,19 @@ import {escapeHtml as esc} from './text';
 
 type Plan=NonNullable<World['upcomingPlan']>;
 type Progress=Pick<Plan,'planId'|'revision'> & {status:UpcomingPlanStatus;
-  generation?:{productionStatus?:string;canResume?:boolean;canRecheck?:boolean;finalReview?:boolean;retryReading?:boolean;authorChanged?:boolean;nextAuthor?:string;budget?:{remainingProductionMs:number;initialLimitMs?:number}}};
+  generation?:{productionStatus?:string;stopReason?:string;canResume?:boolean;canRecheck?:boolean;finalReview?:boolean;retryReading?:boolean;authorChanged?:boolean;nextAuthor?:string;budget?:{remainingProductionMs:number;reserveForReviewMs?:number;initialLimitMs?:number}}};
 export const nextStopLabels:Record<UpcomingPlanStatus,string>={stop_unknown:'上份路引的停笔回执还没到，暂不重复委托',queued:'已记下，等候准备',preparing:'正在准备下一站',prepared:'路引已备好',
   binding:'正在核对出发时的情况',promoted:'下一站可以出发',cancelled:'已撤回',stale:'原路引已不适用',budget_exhausted:'作者额度已用完，这份路引仍留在手记里',failed:'这次准备未能完成'};
 const button=(action:string,text:string)=>'<button class="action" data-act="'+esc(action)+'">'+esc(text)+'</button>';
 
 const steps:Record<string,string>={
-  validating:'正在检查下一站的地图',repairing:'正在修订下一站的草稿',reviewing:'正在审读下一站的任务和对白',
+  waiting_for_sync:'正在等待游戏同步，已保存进度，等待不计制作时间',validating:'正在检查下一站的地图',repairing:'正在修订下一站的草稿',reviewing:'正在审读下一站的任务和对白',
   packaging:'正在整理下一站的地图',waiting_auth:'下一站的作者需要登录',waiting_approval:'下一站的作者正在等候授权',
   provider_retry:'下一站的作者正在重试'
 };
 export function nextStopLabel(status:UpcomingPlanStatus,job?:Progress['generation']) {
+  if(status==='failed' && job?.stopReason==='sync_offline') return '游戏同步中断，路引和进度已保留';
+  if(status==='failed' && job?.productionStatus==='timed_out') return job.budget?.reserveForReviewMs?'余量不足，审读前已停笔，尚未发单':'制作超时，路引和已有进度已保留';
   if(status==='failed' && job?.canResume && job.productionStatus==='suspended') return '路引已保留，可以继续';
   if(status==='preparing' && job?.productionStatus && Object.hasOwn(steps,job.productionStatus)) return steps[job.productionStatus];
   return nextStopLabels[status];
@@ -132,7 +134,7 @@ export function nextStopPage(s:World,c:RegionCatalog,live?:Progress,originId?:st
   }
   const job=pending && live?.planId===plan.planId && live.revision===plan.revision?live.generation:undefined;
   const resume=status==='failed' && job?.canResume;
-  const extra=resume && job.budget?.remainingProductionMs===0;
+  const extra=resume && (job.budget?.remainingProductionMs===0 || !!job.budget?.reserveForReviewMs);
   const note=departureNote(s,c,live);
   const summary=plan && status?'<p><strong>'+esc(plan.words)+'</strong></p><p role="status">'+esc(nextStopLabel(status,job))+'</p>'+
     (job?.authorChanged?'<p>待接手 · '+esc(job.nextAuthor ?? '当前作者')+'</p>':'')+

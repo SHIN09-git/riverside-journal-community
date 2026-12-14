@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { readTripSwitch, tripSwitchForSave } from './trip-switch';
 import { WIDTH, HEIGHT, TILE } from '../../content/seed/regions';
 import { WorldStore, newAdventure } from '../world/store';
 import { PackageManager, restoreWorld } from '../runtime/packages';
@@ -12,7 +13,8 @@ import { iconUrl } from './icons';
 import {whitePlaceNames} from '../world/white-place-names';
 import {playPanorama} from './opening-panorama';
 
-playPanorama(document.getElementById('opening')!);
+const worldPreview=new URLSearchParams(location.search).get('worlds')==='demo';
+if(!worldPreview)playPanorama(document.getElementById('opening')!);
 document.getElementById('opening-places')!.textContent=whitePlaceNames.village+' · '+whitePlaceNames.pass;
 
 function blocked(title: string, detail: string, raw?: unknown) {
@@ -44,14 +46,13 @@ async function startGame() {
           return (await r.json()).buildId;
         });
     let ui: GameUI | undefined;
-    const switches=fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(2500)})
-      .then(async r=>r.ok && (await r.json()).trips===true).catch(()=>false);
+    const switches = readTripSwitch();
     const saves = await SaveCoordinator.open((s: SaveStatus) => ui?.saveStatus(s));
     raw = await saves.load();
     const loaded = await restoreWorld(raw === undefined ? newAdventure(buildId) : raw, buildId);
     const store = new WorldStore(loaded.state, loaded.catalog,
       (before, after, events) => saves.commitWorld(before, after, events));
-    store.allowTrips=await switches;
+    store.allowTrips = tripSwitchForSave(await switches, loaded.state.shortTrip?.state === 'active');
     ui = new GameUI(store, saves);
     const view = ui;
     view.director.prepare();
@@ -156,7 +157,10 @@ async function startGame() {
     );
   }
 }
-if (navigator.locks) {
+if(worldPreview) {
+  document.getElementById('opening')!.hidden=true;
+  void import('./world-lab').then(m=>m.openDemo()).catch(error=>blocked('暂时无法打开跨界路书',String(error)));
+} else if (navigator.locks) {
   void navigator.locks.request('riverside-journal-writer', { ifAvailable: true }, async (lock) => {
     if (!lock) {
       blocked('游戏已在另一个标签页打开', '回到原标签页继续游玩，或关闭它后在这里重新打开。');

@@ -96,6 +96,7 @@ import {generationFailure} from '../contracts/generation-feedback';
 import './generation.css';
 import './reading.css';
 import './bridge-run.css';
+import { Waybook, showWaySteps, wayFocus } from './waybook';
 import {openingLessons,pendingLessons,type OpeningLesson,type ReadingRecord} from '../world/readings';
 import {canPullWardenBell,villageClear,wardenEngaged,whiteBattle} from '../world/whitebriar';
 
@@ -189,6 +190,7 @@ export class GameUI {
   private opening = true;
   private openingTimer = 0;
   private readonly keys = new KeyBindings();
+  private readonly waybook: Waybook;
   readonly audio:GameAudio;
   private uiScale = readUiScale();
   private capture?: Control;
@@ -208,6 +210,7 @@ export class GameUI {
     applyUiScale(this.uiScale);
     applyReadingSize(readingSize());
     el('app').innerHTML = shell;
+    this.waybook = new Waybook(this.keys);
     this.journey = new Journey(world, () => this.journeyChanged());
     this.director = new Director(
       world,
@@ -591,6 +594,14 @@ export class GameUI {
         if(button && !button.disabled && this.readingPages.last && !e.repeat) {e.preventDefault();button.click();}
         return;
       }
+      if(!this.isPaused() && e.code==='F2' && !e.shiftKey) {
+        e.preventDefault();
+        if(!e.repeat)this.waybook.toggle();
+        return;
+      }
+      if(this.currentPanel==='pause' && wayFocus(e,'pause'))return;
+      if((this.currentPanel==='map'||this.currentPanel==='journal') && wayFocus(e,'tabs'))return;
+      if(this.currentPanel && this.shownTalk && el('dialog-body').hasAttribute('data-way-answers') && wayFocus(e,'talk'))return;
       if (!action) return;
       if (action === 'pause' || action === 'map' || action === 'bag' || action === 'journal') {
         if (this.currentPanel && this.currentPanel !== action && action !== 'pause') return;
@@ -815,6 +826,7 @@ export class GameUI {
     marker.style.left = (p.x + 0.5) / (region.grid?.width ?? WIDTH) * 100 + '%';
     marker.style.top = (p.y + 0.5) / (region.grid?.height ?? HEIGHT) * 100 + '%';
     const target=this.activeGoal?.marker,pin=el('mini-target');
+    this.waybook.bearing(p,!boss && this.scene?.questEdgeHintEnabled() && el('quest-next').hidden ? target : undefined);
     pin.hidden=!target;
     if(target) {
       pin.style.left=(target.x+.5)/(region.grid?.width ?? WIDTH)*100+'%';
@@ -1324,7 +1336,9 @@ export class GameUI {
     } else if(panel==='map') {
       this.atlas.update(body,this.world.state,this.world.catalog,this.activeGoal);
     } else if(panel==='journal') {
-      const html=this.book.html(this.world.state,this.world.catalog,this.keys,this.director.status?.upcomingPlan ?? undefined);
+      const html=this.book.html(this.world.state,this.world.catalog,this.keys,this.director.status?.upcomingPlan ?? undefined)+
+        (new URLSearchParams(location.search).get('worlds')==='1' || this.world.state.expedition ?
+          '<button class="action" data-act="world-trip">跨海路书 · '+(this.world.state.expedition?'重返旧地':'去面包房')+'</button>':'');
       if(body.dataset.journalHtml!==html || !body.querySelector('.journal-book,.chapter-detail,.book-help')) {
         const active=document.activeElement;
         const focus=active instanceof HTMLElement && body.contains(active)?active:undefined;
@@ -1350,6 +1364,7 @@ export class GameUI {
         : panel === 'generation' ? this.generationPanel()
         : panel === 'saves' ? this.backup ? backupPreview(this.backup, this.backupRegion) : saveSlots(this.slots)
         : panelContent(panel, this.world.state, this.world.catalog);
+      if(panel==='settings')this.waybook.settings();
       if (person && panel === 'rest') {
         const local = dialogue();
         this.addWorldEvents(local, person);
@@ -1430,6 +1445,9 @@ export class GameUI {
     }
     const portrait=talk.retelling?this.scene?.portrait('hero'):skin && person?this.scene?.portrait(skin,person):undefined;
     renderDialogue(body,heading,skin,talk,this.readingPages,portrait);
+    body.toggleAttribute('data-way-answers',this.readingPages.last && !this.trial && !this.windowMusic &&
+      !this.lights && !this.musicBox && !this.fireside && !this.sketch && person?.id!==white.boat &&
+      body.querySelectorAll('#talk-options button:enabled').length>1);
     this.invitations.inline(el('talk-invitation'),this.readingPages.last && !this.trial && !this.windowMusic &&
       !this.readingFromLog && !this.inquiry && !this.revising,person?.id,this.readingResult?.id);
     if(person?.id===white.boat) this.scene?.paintRiver(body);
@@ -1887,6 +1905,12 @@ export class GameUI {
     if(kind==='echo' && !moves?.length) this.trial?.input('play');
   }
   private async action(command: string) {
+    if(command==='world-trip' && this.currentPanel==='journal'){
+      const {openJourney}=await import('./world-lab');
+      await openJourney(this.world,this.audio.settings);
+      if(this.currentPanel==='journal')this.paintDialog();
+      return;
+    }
     if (this.restoring || this.world.activating || this.settlingPanel || this.submittingReading) return;
     if(command.startsWith('sky:'))return this.skyAction(command.slice(4));
     if(command.startsWith('book-group:'))window.clearInterval(this.starSong);
@@ -2074,7 +2098,7 @@ export class GameUI {
         if(!plan || !live || live.planId!==plan.planId || live.revision!==plan.revision ||
             nextStopStatus(s,live)!=='failed' || !job?.canResume) return;
         const extend=command==='upcoming-extend';
-        if(extend!==(job.budget?.remainingProductionMs===0) || extend && !job.budget?.initialLimitMs) return;
+        if(extend!==((job.budget?.remainingProductionMs===0 || !!job.budget?.reserveForReviewMs)) || extend && !job.budget?.initialLimitMs) return;
         await this.director.controlDraft('resume',job,extend?Math.min(120000,job.budget!.initialLimitMs):undefined,true);
         if(this.currentPanel==='journal') {this.message='已请求从保留的草稿继续。';this.paintDialog();}
         return;
@@ -2959,6 +2983,7 @@ export class GameUI {
       const job=live?.planId===s.upcomingPlan?.planId && live?.revision===s.upcomingPlan?.revision ? live?.generation : undefined;
       const budget=job?.budget;
       upcomingHeading.textContent=nextStopLabel(phase,job);
+      showWaySteps(upcomingHeading.parentElement!,{kind:'upcoming',phase});
       const note=departureNote(s,this.world.catalog,live);
       const detail=phase==='prepared'?(note?.action ?? '当前章结束后会核对这里发生的事，再接入下一站。'):
         phase==='preparing' && budget?'作者已工作约 '+Math.floor(budget.productionBudgetUsedMs/1000)+' 秒。'+(note?.action ?? '你可以继续办理眼前的事。'):
@@ -3003,6 +3028,7 @@ export class GameUI {
     const openingTitle=opening && (opening.title==='正在准备第一站'?'正在写作':opening.title);
     const title=openingTitle || production?.title || view.title;
     if (heading.textContent!==title) heading.textContent=title;
+    showWaySteps(heading.parentElement!,{kind:'initial',step:view.step});
     const author=job?.authorConfig, identity=job?.runIdentity;
     const authorName=author?.route==='host' ? author.providerId : author?.route ?? job?.source ?? status?.mode;
     const model=identity?.modelReported ?? author?.model, effort=identity?.effortConfirmed ?? author?.explicitEffort;
@@ -3023,9 +3049,9 @@ export class GameUI {
     if(production?.percent!==undefined) meter.value=production.percent; else meter.removeAttribute('value');
     el('generation-percent').textContent=production?.percent!==undefined?'已检查 '+production.percent+'%':'';
     meter.setAttribute('aria-valuetext',title);
-    for(const [action,available] of [['pause',job?.canPause],['resume',job?.canResume && job.budget?.remainingProductionMs!==0],
-      ['switch',job?.canResume && !job.authorChanged && job.budget?.remainingProductionMs!==0],
-      ['extend',job?.canResume && job.budget?.remainingProductionMs===0]] as const) {
+    for(const [action,available] of [['pause',job?.canPause],['resume',job?.canResume && job.budget?.remainingProductionMs!==0 && !job.budget?.reserveForReviewMs],
+      ['switch',job?.canResume && !job.authorChanged && job.budget?.remainingProductionMs!==0 && !job.budget?.reserveForReviewMs],
+      ['extend',job?.canResume && (job.budget?.remainingProductionMs===0 || !!job.budget?.reserveForReviewMs)]] as const) {
       const button=el('dialog-body').querySelector<HTMLButtonElement>('[data-act="generation-'+action+'"]')!;
       button.hidden=!available || !!old || !!delayed;button.disabled=this.changingGeneration || !this.director.isConnected;
       if(action==='resume') button.textContent=job?.authorChanged?'确认由当前作者续稿':job?.retryReading?'只重试审读':job?.finalReview?'修正文字，再审一次':job?.canRecheck?'用新版重新检查草稿':

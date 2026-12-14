@@ -41,7 +41,7 @@ export async function readTrace(dir) {
     const d=path.join(runtime,'journeys',sub.name);
     const raw=await file(path.join(d,'state.json'));
     const events=(await lines(path.join(d,'events.jsonl'))).flatMap(({event:e,generationSeq})=>e?[{
-      generationSeq,...pick(e,identity+' kind at tick origin phase activeMs hash contentHash privateContentHash preparedArtifactHash bindingEventId parentResultEventId mode errorCode code stopState notSubmitted draftRevision'),
+      generationSeq,...pick(e,identity+' kind at tick origin phase activeMs hash contentHash privateContentHash preparedArtifactHash bindingEventId parentResultEventId mode errorCode code stopState notSubmitted draftRevision pureSyncMs'),
       ...(e.coastUse&&{coastUse:pick(e.coastUse,'id componentHash')}),
       ...(e.variant&&{variant:pick(e.variant,'choice changed checkedHash sources')}),
       ...(/^[\w-]{1,64}$/.test(e.reason??'') && {reason:e.reason})}]:[]);
@@ -51,11 +51,11 @@ export async function readTrace(dir) {
       'type processRunId attemptId at stage spanId outcome durationMs wallSkewMs elapsedMs previousStage name'));
     if(!a)errors.push({jobId:sub.name,reason:'no identity in journal'});
     const attempts=(j.attempts??[]).map(v=>({
-      ...pick(v,'number kind turnSubmitted turnStarted firstDelta turnCompleted generated validated'),
+      ...pick(v,'number kind turnSubmitted turnStarted firstDelta turnCompleted generated validated promptBytes'),
       ...(/^[a-f0-9-]{36}$/i.test(v.token??'')&&{attemptId:v.token}),
       calls:v.providerCalls?.map(c=>pick(c,'phase at notSubmitted'))??[],
       artifact:pick(v.artifact,'kind sha256 parentArtifactHash at'),
-      review:pick(v.storyReview,'started ended turnSubmitted turnStarted turnCompleted'),
+      review:pick(v.storyReview,'started ended turnSubmitted turnStarted firstDelta turnCompleted promptBytes reused'),
       issues:v.storyReview?.issues?.map(i=>pick(i,'kind path'))??[]
     }));
     jobs.push({worldId:r?.target?.worldId,branchId:r?.target?.branchId,order:r?.upcoming?.selectedAtEventId??r?.journey?.intentEventId,
@@ -68,7 +68,7 @@ export async function readTrace(dir) {
     if(!p.endsWith('.json'))continue;
     const c=JSON.parse(await file(p));
     calls.push({worldId:path.basename(path.dirname(path.dirname(p))),branchId:path.basename(path.dirname(p)),
-      ...pick(c,'jobId id started ended purpose stage model'),...pick(c.runIdentity,'effortRequested effortApplied effortConfirmed modelReported adapterId'),
+      ...pick(c,'jobId id started ended purpose stage model promptBytes schemaBytes'),...pick(c.runIdentity,'effortRequested effortApplied effortConfirmed modelReported adapterId'),
       usage:pick(c.usage,'input_tokens cached_input_tokens output_tokens reasoning_output_tokens')});
   }
   for await(const p of walk(path.join(runtime,'blueprints'),2)){

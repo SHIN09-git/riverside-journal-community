@@ -59,7 +59,8 @@ export function deepSeekWriter(config,meter,send=fetch,settings) {
       for(const [index,key] of config.keys.entries()) {
         deadline.throwIfAborted();
         const turn=++sessionTurn;
-        const record=await meter.start({sessionId,turn,model:config.model,purpose:phase,jobId:path.basename(dir),runIdentity:identity});
+        const record=await meter.start({sessionId,turn,model:config.model,purpose:phase,jobId:path.basename(dir),runIdentity:identity,
+          promptBytes:messages.reduce((n,m)=>n+Buffer.byteLength(m.content),0)});
         let usage={},stage='failed';
         try {
           const now=Date.now();

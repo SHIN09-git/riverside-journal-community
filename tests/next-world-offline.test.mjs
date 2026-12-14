@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {nextWorldFlow} from './fixtures/next-world-flow.mjs';
+test('长离线挂起；未变的审读输入可重用，恢复后不再发单',async t=>{
+  const {advance,status,state,until,sync,api,control,next,reply,write,published}=await nextWorldFlow(t);
+  write();
+  const review=await until(next);
+  advance(54_000);
+  reply(review);
+  await state('waiting_for_sync');
+  advance(180_000);
+  const held=await until(()=>status().stage==='suspended' && status().canResume && status());
+  assert.equal(held.stopReason,'sync_offline');
+  assert.equal(held.budget.productionBudgetUsedMs,54_000);
+  assert.equal(next(),null);
+  await sync();
+  await api.resumeJourney(control);
+  await until(()=>status().stage==='published' || next());
+  assert.equal(status().stage,'published','must not replace a completed review when the fingerprint is unchanged');
+  assert.equal((await published()).budget.settledUnits.length,1);
+});
