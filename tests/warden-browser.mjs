@@ -8,7 +8,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright-core';
-import {clickTile,enterGame,revealReply,screenTile} from './game-input.mjs';
+import {clickTile,enterGame,revealReply,screenTile,readSavedWorld,seedProfileWorld} from './game-input.mjs';
 import {readPlayWorld} from './play-world.mjs';
 import {respondToWarden} from './warden-input.mjs';
 import {walker} from './verify-water-day.mjs';
@@ -35,18 +35,7 @@ async function until(check,label,timeout=13000) {
   }
   throw Error(label+'：超时');
 }
-async function saved(page) {
-  return page.evaluate(()=>new Promise((resolve,reject)=>{
-    const open=indexedDB.open('riverside-journal');
-    open.onerror=()=>reject(open.error);
-    open.onsuccess=()=>{
-      const db=open.result,tx=db.transaction('worlds'),req=tx.objectStore('worlds').get('current');
-      req.onsuccess=()=>resolve(req.result);
-      req.onerror=()=>reject(req.error);
-      tx.oncomplete=()=>db.close();
-    };
-  }));
-}
+const saved=readSavedWorld;
 const when=(page,check,label,timeout)=>until(async()=>{
   const s=await saved(page);
   return check(s) && s;
@@ -125,28 +114,14 @@ async function openBattle(browser,origin,{
   const fixture=origin+'/__warden-checkpoint';
   await page.route(fixture,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset=utf-8><title>断旗关验收起点</title>'}));
   await page.goto(fixture);
-  await page.evaluate(({state,events,large,muted})=>new Promise((resolve,reject)=>{
+  await page.evaluate(({large,muted})=>{
     if(large) localStorage.setItem('riverside.ui-scale.v1','200');
     if(muted) {
       localStorage.setItem('riverside.sound.v1',JSON.stringify({muted:true}));
       localStorage.setItem('riverside.combat-fx','off');
     }
-    const req=indexedDB.open('riverside-journal',2);
-    req.onupgradeneeded=()=>{
-      const db=req.result;
-      db.createObjectStore('worlds');
-      db.createObjectStore('author_outbox',{keyPath:['worldId','branchId','eventId']})
-        .createIndex('by_sequence',['worldId','branchId','eventSeq']);
-    };
-    req.onerror=()=>reject(req.error);
-    req.onsuccess=()=>{
-      const db=req.result,tx=db.transaction(['worlds','author_outbox'],'readwrite');
-      tx.objectStore('worlds').put(state,'current');
-      for(const event of events) tx.objectStore('author_outbox').put(event);
-      tx.oncomplete=()=>{db.close();resolve();};
-      tx.onabort=()=>reject(tx.error);
-    };
-  }),{state:game.state,events,large,muted});
+  },{large,muted});
+  await seedProfileWorld(page,game.state,{events});
   await page.unroute(fixture);
   await page.goto(origin);
   await enterGame(page);

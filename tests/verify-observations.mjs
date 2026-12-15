@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {readFile, readdir, writeFile} from 'node:fs/promises';
-import {enterGame,revealReply} from './game-input.mjs';
+import {enterGame,revealReply,readGameData} from './game-input.mjs';
 import {soundProbe} from './sound-probe.mjs';
 
 export async function verifyObservations({page,ctx,btn,saved,tile,travel,until,whenState,origin,art,temp,errors}) {
@@ -16,12 +16,7 @@ export async function verifyObservations({page,ctx,btn,saved,tile,travel,until,w
       if (ack) receipts.push(ack);
     }
   });
-  const outbox = () => page.evaluate(async () => {
-    const db = await new Promise(resolve => { const q = indexedDB.open('riverside-journal'); q.onsuccess = () => resolve(q.result); });
-    const tx = db.transaction('author_outbox');
-    const records = await new Promise(resolve => { const q = tx.objectStore('author_outbox').getAll(); q.onsuccess = () => resolve(q.result); });
-    db.close(); return records;
-  });
+  const outbox=()=>readGameData(page,'author_outbox');
   await page.keyboard.press('e');
   await (await revealReply(page,'先替你收麦')).click();
   const first = await until(async () => { const j=(await status()).latest; return j?.stage === 'running' && j; },'首段开始');

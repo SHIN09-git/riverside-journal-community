@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright-core';
-import {clickTile,enterGame,revealReply} from './game-input.mjs';
+import {clickTile,enterGame,revealReply,readSavedWorld} from './game-input.mjs';
 import {readPlayWorld} from './play-world.mjs';
 import {walker} from './verify-water-day.mjs';
 import {respondToWarden} from './warden-input.mjs';
@@ -64,16 +64,7 @@ async function startHost(root,dir,delayMs,enabled=true) {
   assert.equal(health.autonomy,enabled);
   return {origin,health,runtime,child};
 }
-async function saved(page) {
-  return page.evaluate(()=>new Promise((resolve,reject)=>{
-    const open=indexedDB.open('riverside-journal');
-    open.onerror=()=>reject(open.error);
-    open.onsuccess=()=>{
-      const db=open.result,tx=db.transaction('worlds'),req=tx.objectStore('worlds').get('current');
-      req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();
-    };
-  }));
-}
+const saved=readSavedWorld;
 const when=(page,check,label,timeout)=>until(async()=>{const s=await saved(page);return s && check(s) && s;},label,timeout);
 const jobs=(host,s)=>fetch(host.origin+'/api/journey/director?'+new URLSearchParams({worldId:s.worldId,branchId:s.branchId})).then(r=>r.json());
 
@@ -297,8 +288,8 @@ async function openingPastimes(host) {
     const {confirmed}=await startMusic(run,{confirmTwice:false});
     delivery.confirmedAt=Date.now();
     const intent=confirmed.whitebriar.destination;
-    await dismiss();
-    await when(page,s=>s.whitebriar.alarm,'许愿后响起村口警钟');
+    await (await revealReply(page,act(page,'caravan:defend'))).click();
+    await when(page,s=>s.whitebriar.alarm && s.caravan==='defend','选择守村后响起村口警钟');
     await choose(white.mara,'white:sword');
     await object(white.wagon);await dismiss();
     await run.soldiers();
@@ -479,7 +470,8 @@ async function fresh(host) {
     await progress.filter({hasText:/正在准备第一站|已排队|路引已受理|正在写作|第一站已备好|正在检查地图/}).waitFor();
     await shot(page,'02-愿望受理');
     evidence[2]={working:await progress.innerText(),actualStage:history.stage,productionStatus:history.productionStatus};
-    await dismiss();await when(page,s=>s.whitebriar.alarm,'确认后警钟');
+    await (await revealReply(page,act(page,'caravan:defend'))).click();
+    await when(page,s=>s.whitebriar.alarm && s.caravan==='defend','选择守村后警钟');
     assert.match(await page.locator('#quest-tag').innerText(),/！.*可接取/);
     await page.keyboard.press('j');await act(page,'book-entry:'+chapter).waitFor();
     assert.match(await act(page,'book-entry:'+chapter).innerText(),/可接取/);

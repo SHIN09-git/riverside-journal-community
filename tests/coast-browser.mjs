@@ -152,8 +152,9 @@ async function opening(){
     await press('opening:confirm');
     const s=await until(s=>s.whitebriar?.destination?.words===coastGoals.oven,'确认第一站');
     log('第一站愿望',{words:s.whitebriar.destination.words,event:s.whitebriar.destination.eventId});
-    await (await revealReply(page,'收好路引')).click();
-    await dismiss();
+    await press('caravan:defend');
+    await page.locator('dialog[open]').waitFor({state:'hidden'});
+    await until(s=>s.caravan==='defend' && s.whitebriar.alarm,'确认留下守村');
   }
   if(!(await saved()).whitebriar.sword)await choose(white.mara,'white:sword');
   for(let i=0;i<2;i++)await check(async()=>{

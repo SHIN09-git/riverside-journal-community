@@ -13,12 +13,13 @@ def main():
     package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
     build = json.loads((ROOT / "build/build.json").read_text(encoding="utf-8"))
     package["scripts"] = {key: package["scripts"][key] for key in ("play", "start")}
+    package["scripts"]["sample"] = "node scripts/play-sample.mjs"
     files = {}
     for directory in ("build", "content", "src/contracts", "src/runtime", "src/server", "src/world"):
         for file in (ROOT / directory).rglob("*"):
             if file.is_file():
                 files[file.relative_to(ROOT).as_posix()] = file
-    for name in ("LICENSE", "开始游玩.html", "tsconfig.json", "package-lock.json", "scripts/build.mjs", "scripts/play.mjs", "PLAY.md",
+    for name in ("LICENSE", "开始游玩.html", "tsconfig.json", "package-lock.json", "scripts/build.mjs", "scripts/play.mjs", "scripts/play-sample.mjs", "PLAY.md",
                  "scripts/host-author.mjs", "scripts/author-probe.mjs", "scripts/install-player.mjs",
                  "scripts/invitation-art.js"):
         files[name] = ROOT / name

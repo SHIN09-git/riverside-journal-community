@@ -15,7 +15,7 @@ import {restoreWorld} from '../src/runtime/packages.ts';
 import {writeEpisode} from '../src/server/episode-author.mjs';
 import {authorWorld} from '../src/world/episodes.ts';
 import {newAdventure,WorldStore} from '../src/world/store.ts';
-import {enterGame,revealReply} from './game-input.mjs';
+import {enterGame,revealReply,readSavedWorld,seedProfileWorld} from './game-input.mjs';
 import {walker} from './verify-water-day.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -105,30 +105,9 @@ try {
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin+'/fixture-start');
   const began=Date.now();
-  await page.evaluate(state=>new Promise((resolve,reject)=>{
-    const request=indexedDB.open('riverside-journal',2);
-    request.onupgradeneeded=()=>{
-      request.result.createObjectStore('worlds');
-      request.result.createObjectStore('author_outbox',{keyPath:['worldId','branchId','eventId']})
-        .createIndex('by_sequence',['worldId','branchId','eventSeq']);
-    };
-    request.onerror=()=>reject(request.error);
-    request.onsuccess=()=>{
-      const db=request.result,tx=db.transaction('worlds','readwrite');
-      tx.objectStore('worlds').put(state,'current');
-      tx.oncomplete=()=>{db.close();resolve();};
-      tx.onerror=()=>reject(tx.error);
-    };
-  }),state);
+  await seedProfileWorld(page,state);
   await page.goto(origin);await enterGame(page);
-  const saved=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
-    const request=indexedDB.open('riverside-journal');
-    request.onerror=()=>reject(request.error);
-    request.onsuccess=()=>{
-      const db=request.result,tx=db.transaction('worlds'),value=tx.objectStore('worlds').get('current');
-      value.onsuccess=()=>resolve(value.result);value.onerror=()=>reject(value.error);tx.oncomplete=()=>db.close();
-    };
-  }));
+  const saved=()=>readSavedWorld(page);
   async function whenState(match,label) {
     for(let i=0;i<100;i++) {
       const state=await saved();

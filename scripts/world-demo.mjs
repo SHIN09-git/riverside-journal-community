@@ -17,4 +17,3 @@ ${credits.join('\n').replaceAll('--','–')}
 --></body></html>`;
 await writeFile(out,html);
 console.log(out,Buffer.byteLength(html));
-

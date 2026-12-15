@@ -18,7 +18,7 @@
     "test:worlds": "node --import tsx scripts/world-index.mjs --check && node --import tsx --test --test-concurrency=2 \"tests/next-world*.test.mjs\"",
     "test:worlds:slot": "node --import tsx tests/next-worlds-slot.mjs",
     "test:worlds:browser": "node --import tsx tests/next-worlds-browser.mjs",
-    "build": "npm run typecheck && node scripts/preview-013.mjs build",
+    "build": "npm run typecheck && node scripts/build.mjs",
     "start": "node src/server/start.mjs",
     "play": "node scripts/play.mjs",
     "play:report": "node --import tsx scripts/play-report.mjs",

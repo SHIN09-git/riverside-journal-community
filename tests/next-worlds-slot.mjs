@@ -28,9 +28,9 @@ async function stop(){
     const exited=once(server,'exit');server.kill('SIGTERM');await exited;
   }
 }
-async function run(cwd,query,label){
+async function run(cwd,query,label,installation='primary'){
   await stop();
-  const env={...process.env,RIVERSIDE_PORT:String(port),RIVERSIDE_RUNTIME_DIR:resolve(root,label),
+  const env={...process.env,RIVERSIDE_PORT:String(port),RIVERSIDE_RUNTIME_DIR:resolve(root,installation),
     RIVERSIDE_AGENT:'mock',RIVERSIDE_AUTONOMY:'off',RIVERSIDE_AUTHOR_MAX_CALLS:'0'};
   for(const k of Object.keys(env))if(k.endsWith('API_KEY')||k.startsWith('RIVERSIDE_HOST_'))delete env[k];
   server=spawn(process.execPath,['src/server/start.mjs'],{cwd,env,stdio:'inherit',windowsHide:true});
@@ -42,6 +42,11 @@ async function run(cwd,query,label){
     await delay(90);
   }
   assert.ok(ready);
+  // Only migrate the temporary legacy slot explicitly requested by the upgrade drill.
+  if (old && label==='upgrade') page.once('dialog', async dialog=>{
+    if (dialog.type()==='confirm' && dialog.message().includes('共用存档')) await dialog.accept();
+    else {errors.push(dialog.message());await dialog.dismiss();}
+  });
   await page.goto(origin+'/'+query);await enterGame(page);await delay(800);
   const state=await readSavedWorld(page);
   records.push({label,build:ready.buildId,slot:!!state,expedition:!!state?.expedition});
@@ -99,6 +104,12 @@ try {
     await delay(500);assert.equal(JSON.parse((await readSavedWorld(page)).expedition).locations.kiln.node,'given');
     records.at(-1).verifiedAfterImport=true;
   }
+  const other=await run(patched,'','separateInstall','secondary');
+  assert.notEqual(other.worldId,base.worldId);
+  assert.equal(other.expedition,undefined);
+  const resumed=await run(patched,'?worlds=1','returnToOriginal');
+  assert.equal(resumed.worldId,base.worldId);
+  assert.equal(JSON.parse(resumed.expedition).locations.kiln.node,'given');
   assert.deepEqual(errors,[]);
   console.log('OK ordinary IndexedDB slot, upgrades, rollback, normal input only');
 } catch(error){

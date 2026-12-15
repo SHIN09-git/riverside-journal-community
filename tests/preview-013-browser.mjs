@@ -14,7 +14,7 @@ import { chromium } from 'playwright-core';
 import { clickTile, enterGame, readSavedWorld, revealReply } from './game-input.mjs';
 
 const root = fileURLToPath(new URL('../',import.meta.url));
-const client = JSON.parse(await readFile(path.join(root,'build-source','build.json'),'utf8'));
+const client = JSON.parse(await readFile(path.join(root,'build','build.json'),'utf8'));
 
 async function until(probe,label,timeout=45000) {
   const end=Date.now()+timeout;
@@ -46,7 +46,7 @@ async function healthy(origin,server) {
 async function exercise(origin,health) {
   const executablePath=process.env.RIVERSIDE_CHROMIUM??(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined);
   const browser=await chromium.launch({headless:true,...(executablePath?{executablePath}:
-    process.platform==='win32'?{channel:'msedge'}:{})});
+    process.platform==='win32' && !process.env.CI?{channel:'msedge'}:{})});
   try {
     const context=await browser.newContext({locale:'zh-CN',viewport:{width:1440,height:920}});
     const errors=[],external=[];
@@ -146,13 +146,14 @@ async function checkLauncher(work, source) {
     'assert.equal(process.env.RIVERSIDE_AGENT,"mock");',
     'assert.equal(process.env.RIVERSIDE_PORT,"45103");',
     'assert.equal(process.env.RIVERSIDE_RUNTIME_DIR,'+JSON.stringify(path.join(work,runtime))+');',
-    'assert.equal(process.env.RIVERSIDE_REBUILT_PREVIEW,'+(source?'"1"':'undefined')+');',
+    'assert.equal(process.env.RIVERSIDE_REBUILT_PREVIEW,undefined);',
     'process.env.RIVERSIDE_PORT="'+port+'";',
     'await import('+JSON.stringify(new URL('../src/server/start.mjs',import.meta.url).href)+');'
   ].join('\n');
   await writeFile(path.join(work,'src/server/start.mjs'),startup);
   const env={...process.env};
   for(const key of Object.keys(env))if(/^RIVERSIDE_/i.test(key)||/_API_KEY$/i.test(key))delete env[key];
+  env.RIVERSIDE_REBUILT_PREVIEW='1'; // A stale preview shell must not redirect either launcher.
   const server=spawn(process.execPath,entry,{cwd:work,env,stdio:'inherit',windowsHide:true});
   try {
     const health=await healthy(origin,server);
@@ -177,7 +178,7 @@ async function freshRun(){
     const player=await checkLauncher(work,false);
     const source=await checkLauncher(work,true);
     assert.notEqual(player,source,'样例入口不应共用安装标识');
-    console.log('原包和重建样例启动参数及安装目录隔离通过。');
+    console.log('玩家包和源码样例启动参数及安装目录隔离通过。');
   } finally { await rm(work,{recursive:true,force:true,maxRetries:5,retryDelay:200}); }
 }
 

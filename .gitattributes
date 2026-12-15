@@ -16,12 +16,5 @@ scripts/install-player.mjs -text
 PLAY.md -text
 *.html -text
 
-# Keep unpacked preview-player files byte-identical on Windows checkouts.
-build/** -text
 scripts/play-sample.mjs -text
 package.json -text
-player-files.json -text
-THIRD_PARTY_NOTICES.txt -text
-"先读我.txt" -text
-"素材署名.txt" -text
-"许可/**" -text

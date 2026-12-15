@@ -13,7 +13,7 @@ const manifest=[],errors=[];
 const local=process.argv.includes('--file');
 let server,base=pathToFileURL(resolve(process.env.RIVERSIDE_DEMO??'output/worlds/跨海路书.html')).href;
 if(!local){
-  const root=resolve('build-source');
+  const root=resolve('build');
   server=createServer(async(req,res)=>{
     const path=new URL(req.url,'http://127.0.0.1').pathname;
     if(!/^\/(?:index.html|build.json|assets\/[\w.~-]+)?$/.test(path)){res.writeHead(404).end();return;}

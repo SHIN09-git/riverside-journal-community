@@ -11,7 +11,7 @@ import {chromium} from 'playwright-core';
 import {dirs,same} from '../content/seed/regions.ts';
 import {white} from '../src/contracts/whitebriar.ts';
 import {WorldStore,newAdventure} from '../src/world/store.ts';
-import {enterGame,readSavedWorld,revealReply} from './game-input.mjs';
+import {enterGame,readSavedWorld,revealReply,seedProfileWorld} from './game-input.mjs';
 import {readPlayWorld} from './play-world.mjs';
 import {walker} from './verify-water-day.mjs';
 import {respondToWarden} from './warden-input.mjs';
@@ -59,21 +59,7 @@ async function start(browser) {
   const fixture=origin+'/__approach-checkpoint';
   await page.route(fixture,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><title>清敌后检查点</title>'}));
   await page.goto(fixture);
-  await page.evaluate(state=>new Promise((resolve,reject)=>{
-    const request=indexedDB.open('riverside-journal',2);
-    request.onupgradeneeded=()=>{
-      request.result.createObjectStore('worlds');
-      request.result.createObjectStore('author_outbox',{keyPath:['worldId','branchId','eventId']})
-        .createIndex('by_sequence',['worldId','branchId','eventSeq']);
-    };
-    request.onerror=()=>reject(request.error);
-    request.onsuccess=()=>{
-      const db=request.result,tx=db.transaction('worlds','readwrite');
-      tx.objectStore('worlds').put(state,'current');
-      tx.oncomplete=()=>{db.close();resolve();};
-      tx.onabort=()=>reject(tx.error);
-    };
-  }),store.state);
+  await seedProfileWorld(page,store.state);
   await page.unroute(fixture);
   await page.goto(origin);await enterGame(page);await page.bringToFront();
   const saved=()=>readSavedWorld(page);
