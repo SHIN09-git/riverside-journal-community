@@ -123,6 +123,7 @@ const running = new Set(['queued', 'running', 'validating', 'publishing']);
 const resumable = new Set(['suspended','interrupted','timed_out','failed']);
 const generationDirectory = j => path.join(base,j.id);
 const checkStop = new WeakMap();
+const pendingCancellations = new WeakMap();
 const stopTimers = new WeakMap();
 const remoteQueries = new WeakMap();
 const remoteWatchers = new WeakMap();
@@ -769,7 +770,12 @@ async function reconcileUpcomingPlans(branch) {
       }
       continue;
     }
-    if(!installed.has(j.hash)) void cancelRun(j,plan && plan.status!=='cancelled'?'redirect':'cancel').catch(reportReconcileError);
+    if(installed.has(j.hash)) continue;
+    const reason=plan && plan.status!=='cancelled'?'redirect':'cancel';
+    // Never hold a player heartbeat waiting for a remote author to stop.
+    // Local withdrawals, however, must be durable before we acknowledge the change.
+    if(running.has(j.stage)) void cancelRun(j,reason).catch(reportReconcileError);
+    else await cancelRun(j,reason);
   }
 }
 
@@ -3429,7 +3435,24 @@ export async function resumeJourney(raw) {
   return summary(j);
 }
 
+async function saveCancellation(j) {
+  // Concurrent heartbeats share the write. A failed write leaves a retry marker,
+  // so the in-memory 'cancelled' stage cannot turn the next heartbeat into a false ack.
+  const pending = pendingCancellations.get(j);
+  if (pending) return pending;
+  const saved = productionEvent(j,'cancelled');
+  pendingCancellations.set(j,saved);
+  try {
+    await saved;
+    pendingCancellations.delete(j);
+  } catch (error) {
+    pendingCancellations.set(j,null);
+    throw error;
+  }
+}
+
 async function cancelRun(j,reason='cancel') {
+  if (pendingCancellations.has(j)) return saveCancellation(j);
   if (running.has(j.stage)) await requestStop(j,reason);
   else if (j.stage==='published' && j.hash && !j.deliveryState) {
     delivery(j,await requestWithdrawal(j.request.target,j.hash));
@@ -3442,7 +3465,7 @@ async function cancelRun(j,reason='cancel') {
     j.stage = 'cancelled';
     j.times.cancelled = clock.now();
     if (j.production) j.production.status = 'cancelled';
-    await productionEvent(j,'cancelled');
+    await saveCancellation(j);
   }
 }
 

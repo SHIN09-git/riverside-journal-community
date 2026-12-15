@@ -54,6 +54,36 @@ async function delivered(s) {
   return j;
 }
 
+test('撤回私稿必须等写入完成才确认，落盘失败后重发仍能撤回',async t=>{
+  const s=await order();
+  await s.act(d=>d.cancelUpcomingPlan());
+  const write=fs.writeFile,entered=Promise.withResolvers(),release=Promise.withResolvers();
+  let attempts=0;
+  const spy=t.mock.method(fs,'writeFile',async (file,data,...args)=>{
+    if(path.dirname(String(file))===path.join(runtime,'journeys',s.id) &&
+       /^state\..+\.tmp$/.test(path.basename(file)) && JSON.parse(data).stage==='cancelled'){
+      if(++attempts===1){
+        entered.resolve();
+        await release.promise;
+        throw Object.assign(Error('test volume full'),{code:'ENOSPC'});
+      }
+    }
+    return write(file,data,...args);
+  });
+  syncBuiltinESMExports();
+  t.after(()=>{release.resolve();spy.mock.restore();syncBuiltinESMExports();});
+  const request=s.pulse();
+  try {
+    assert.equal(await Promise.race([entered.promise.then(()=>true),request.then(()=>false)]),true);
+    assert.equal((await s.read()).stage,'prepared');
+  } finally { release.resolve(); }
+  await assert.rejects(request,{code:'ENOSPC'});
+  await s.pulse();
+  assert.equal((await s.read()).stage,'cancelled');
+  await s.pulse();
+  assert.equal(attempts,2);
+  assert.equal((await log(s.id)).filter(k=>k==='cancelled').length,1);
+});
 test('核对中撤回，再选同一行字。迟到的旧版本不能接通',async t=>{
   const s=await order(),release=await atRead(t,s);
   await s.act(d=>d.cancelUpcomingPlan());await s.pulse();
