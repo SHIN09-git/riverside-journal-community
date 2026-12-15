@@ -68,7 +68,7 @@ const shape=(n:Node,s:Stop)=>[n.view.on.map(x=>findSite(s,x).role).sort(),n.view
 export function signature(s:Stop) {
   const edges=s.states.map(n=>n.actions.map(a=>{
     const next=findNode(s,a.to);
-    return [a.verb,a.mode,a.cost,n.view.proof.length,next.view.proof.length,next.view.on.length,
+    return [a.verb,a.mode,n.view.proof.length,next.view.proof.length,next.view.on.length,
       next.view.open.length,next.view.people,next.view.level,next.view.traffic];
   }).sort()).sort();
   const layout=s.map.fixtures.map(f=>[f.role,Math.floor(f.at[0]/6),Math.floor(f.at[1]/5)]).sort();
@@ -128,6 +128,11 @@ export function validateStop(s:Stop,w:WorldSpec,o:Order,p:Proposal,recent:Stop[]
       if(a.mode==='recover')recoveries++;
       if(a.verb==='dodge' && n.view.cue!=='danger')fail(base+'.cue','危险须提前预告',trace);
       route(next,path.at(-1)!,returnAt,'after.'+a.id);
+      for(const [dx,dy] of [[0,0],[-1,0],[1,0],[0,-1],[0,1]]){
+        const p:Pos=[at.at[0]+dx,at.at[1]+dy];
+        if(p[0]<0||p[0]>=24||p[1]<0||p[1]>=10||collision(s,next).has(here(p))||!pathTo(s,n,entry,p))continue;
+        route(next,p,returnAt,'after.'+a.id+'@'+p.join(','));
+      }
       if(!reached.has(next.id))reached.set(next.id,[...trace,a.id]);
     }
   }

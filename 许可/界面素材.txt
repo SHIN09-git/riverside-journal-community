@@ -1,0 +1,4 @@
+无名旅人拒绝终章 · Interface frames
+
+The four pixel-art frames in this directory were drawn for this project.
+Source: scripts/render-ui-frames.py. The project license applies to these files.

@@ -13,7 +13,7 @@ const bookSchema=z.strictObject({
   version:z.literal(1),target:targetSchema,sequence:z.int().nonnegative(),forks:z.array(ref),
   locations:z.record(key,recordSchema),worlds:z.record(key,worldSchema),events:z.array(factSchema),
   legacy:z.array(z.strictObject({place:ref,hash:ref})),current:key.nullable(),order:orderSchema.optional(),
-  promised:z.array(ref).max(16),pending:z.strictObject({kind:z.enum(['draft','gap']),reason:short.optional(),draft:draftSchema.optional()}).optional()
+  promised:z.array(ref).max(16),pending:z.strictObject({kind:z.enum(['draft','gap','installed','dirty']),reason:short.optional(),draft:draftSchema.optional()}).optional()
 });
 export type Book=z.infer<typeof bookSchema>;
 type Legacy={worldId:string;branchId:string;history?:{seq:number;text:string}[];activePackages?:{regionId:string;contentHash:string}[];
@@ -44,14 +44,29 @@ export function fork(b:Book,branchId=String(crypto.randomUUID())){
   delete copy.order;delete copy.pending;copy.sequence++;
   return copy;
 }
-const basis=(b:Book)=>digest({branch:b.target,current:b.current,parent:last(b)?.id??null,world:nowIn(b),promised:b.promised,
-  here:current(b)?.draft.fingerprint??null,state:current(b)?.node??null});
+const parent=(b:Book)=>[...b.events].reverse().find(e=>e.type!=='action')?.id??null;
+const basis=(b:Book)=>digest({branch:b.target,current:b.current,parent:parent(b),world:nowIn(b),promised:b.promised,
+  here:current(b)?.draft.fingerprint??null,state:current(b)?.draft.stop.world??null});
+function limits(words:string,explicit:Order['forbid']=[]){
+  const none=words.match(/(?:不要|没有|别放|不想要|拒绝|不含|禁止|不需要|不带)[^，,。；;！!?？但却]*/gu)??[];
+  const roles:Record<string,Order['forbid'][number]>={'烤炉':'oven','烤箱':'oven','火炉':'oven','房屋':'house','房子':'house','住宅':'house','灯塔':'tower','诊所':'clinic','列车':'rail','铁路':'rail','电闸':'relay','船':'boat','舞台':'stage','守卫':'sentry'};
+  return [...new Set([...explicit,...Object.keys(roles).filter(k=>none.some(x=>x.includes(k))).map(k=>roles[k])])];
+}
+function dirty(b:Book){
+  if(b.order)b.pending={kind:'dirty',draft:b.pending?.draft,reason:'出发条件有变化。路引还在，须按刚才的经历重新核对。'};
+}
+export async function rebind(b:Book){
+  const old=b.order;if(!old||b.pending?.kind!=='dirty')throw new WorldIssue('order','没有待核对的路引');
+  const next={...old,basis:await basis(b),parent:parent(b),origin:nowIn(b)};
+  if(b.order!==old||old.revision!==b.sequence)throw new WorldIssue('order','路引已变更');
+  b.order=next;b.pending={kind:'draft',draft:b.pending?.draft};return next;
+}
 export async function express(b:Book,words:string,options:Partial<Pick<Order,'requires'|'forbid'|'repeat'>>={}){
   const revision=b.sequence+1;
   const order=orderSchema.parse({id:b.target.branchId+':r'+revision,revision,branch:b.target.branchId,origin:nowIn(b),
-    parent:last(b)?.id??null,words,requires:options.requires??[],forbid:options.forbid??[],repeat:options.repeat??false,
+    parent:parent(b),words,requires:options.requires??[],forbid:limits(words,options.forbid),repeat:options.repeat??false,
     accepted:Date.now(),basis:await basis(b),promises:b.promised});
-  if(revision!==b.sequence+1 || order.parent!==(last(b)?.id??null))throw Error('世界已经变化，请再确认');
+  if(revision!==b.sequence+1 || order.parent!==parent(b))throw Error('世界已经变化，请再确认');
   b.sequence=revision;b.order=order;delete b.pending;return order;
 }
 export function withdraw(b:Book){b.sequence++;delete b.order;delete b.pending;}
@@ -60,7 +75,7 @@ export function recent(b:Book){
 }
 function currentOrder(b:Book,o?:Order):Order {
   if(!b.order || !o || b.order.id!==o.id || o.branch!==b.target.branchId || b.sequence!==o.revision ||
-    o.parent!==(last(b)?.id??null) || canonical(o)!==canonical(b.order))throw new WorldIssue('order','原许可已失效，需重新确认意愿');
+    b.pending?.kind==='dirty'||o.parent!==parent(b) || canonical(o)!==canonical(b.order))throw new WorldIssue('order','原许可已失效，需重新确认意愿');
   return o;
 }
 export function readBrief(b:Book,budget={calls:null as number|null,milliseconds:null as number|null},ids:string[]=[]) {
@@ -116,6 +131,16 @@ export async function check(b:Book,candidate:unknown,flags:Switches=enabled) {
   if(b.pending?.draft?.fingerprint!==fp || await digest(input)!==fp || await basis(b)!==o.basis)
     throw new WorldIssue('fingerprint','稿件、版本、原图或出发条件已变化');
   const p=proposeWorld(b,d.proposal,o),s=d.stop;
+  const source=s.premise&&b.events.find(e=>e.id===s.premise!.event);
+  if(s.premise){
+    const prev=source&&b.locations[source.place]?.draft.stop;
+    if(!prev||source?.type!=='result'||!source.to||!s.references.includes(source.id)||
+       source.code!==s.premise.fact||findNode(prev,source.to).result?.follow!==s.premise.method||
+       !s.states.some(n=>n.actions.some(a=>a.mode==='commit'&&a.verb===s.premise?.method)))
+      throw new WorldIssue('premise','调查方法与真实来源不符');
+  }else if(s.references.some(id=>b.events.some(e=>e.id===id&&e.type==='result'&&['clinic-lit','train-left'].includes(e.code??'')))&&
+          s.states.some(n=>n.actions.some(a=>a.mode==='commit'&&['track','compare'].includes(a.verb))))
+    throw new WorldIssue('premise','缺少分支依据');
   const locks=await lockParts(s);
   if(canonical(d.locks)!==canonical(locks) || d.dependencies!==await depHash(o,p,locks))
     throw new WorldIssue('locks','素材或世界规则版本不符');
@@ -182,6 +207,15 @@ export async function submit(b:Book,input:unknown,flags=enabled) {
     return {id:s.id,duplicate:true};
   await check(b,d,flags);currentOrder(b,d.order);
   if(b.pending?.draft?.fingerprint!==d.fingerprint || b.locations[s.id])throw new WorldIssue('fingerprint','原稿已更新');
+  if(b.pending.kind==='installed')return {id:s.id,duplicate:true};
+  b.pending={kind:'installed',draft:d};
+  return {id:s.id,duplicate:false};
+}
+export async function enter(b:Book,flags=enabled){
+  const d=b.pending?.draft;
+  if(!d||b.pending?.kind!=='installed')throw new WorldIssue('enter','尚无可供出发的地图');
+  await check(b,d,flags);currentOrder(b,d.order);const s=d.stop;
+  if(b.pending?.kind!=='installed'||b.pending.draft?.fingerprint!==d.fingerprint)throw new WorldIssue('enter','路引已变更');
   b.worlds[s.world]??=d.proposal.world;
   b.locations[s.id]={draft:d,node:s.start,position:s.map.entry,returnTo:b.current,installedAt:Date.now()};
   b.current=s.id;
@@ -192,7 +226,7 @@ export function revisit(b:Book,id:string) {
   const loc=b.locations[id];
   if(!loc)throw new WorldIssue('place','没有这处旧地');
   if(b.current===id)return;
-  withdraw(b);
+  dirty(b);
   b.current=id;loc.position=loc.draft.stop.map.returnAt;
   event(b,{type:'revisit',place:id,world:loc.draft.stop.world,what:'重返'+loc.draft.stop.title,witnesses:[]});
 }
@@ -210,12 +244,13 @@ export function act(b:Book,from:string,id:string){
   const {action:a,next}=previewStep(s,n,id);
   if(!near(loc.position,findSite(s,a.at).at))throw new WorldIssue('action','请先走到设施旁');
   if(collision(s,next).has(here(loc.position)))throw new WorldIssue('action','先离开即将关闭的格子');
+  if(!pathTo(s,next,loc.position,s.map.returnAt))throw new WorldIssue('action','这一步会切断返回路线');
   const result=next.result;
   if(result && b.events.some(e=>e.type==='result' && e.place===s.id))throw new WorldIssue('result','不可重复结算');
   const record=event(b,{type:result?'result':'action',world:s.world,place:s.id,what:result?.description??next.line,
     from,to:next.id,action:id,code:result?.fact,witnesses:result?.witnesses??[],grant:result?.grant});
   loc.node=next.id;
-  if(b.order)withdraw(b); // earlier prompts may no longer describe this chapter
+  if(result)dirty(b);
   return record;
 }
 export function deliver(b:Book,id:string,person:string){
@@ -229,7 +264,7 @@ export function deliver(b:Book,id:string,person:string){
   if(duplicate)return duplicate;
   if(!near(loc.position,findSite(s,person).at))throw new WorldIssue('delivery','先靠近收信人');
   const sent=event(b,{type:'delivery',world:s.world,place:s.id,what:original.what,source:id,witnesses:[person]});
-  if(b.order)withdraw(b);
+  dirty(b);
   return sent;
 }
 export async function restore(raw:unknown,target?:Target):Promise<Book>{
@@ -268,6 +303,6 @@ export async function restore(raw:unknown,target?:Target):Promise<Book>{
     seen.add(e.id);
   }
   for(const [id,loc] of Object.entries(b.locations))if(trace.get(id)!==loc.node)throw new WorldIssue('events','存档结果无法重放');
-  if(b.order)currentOrder(b,b.order);
+  if(b.order&&b.pending?.kind!=='dirty')currentOrder(b,b.order);
   return b;
 }

@@ -1,3 +1,4 @@
+import {scoped} from './install';
 import { eventAck, observationAck, observationBodyLimit, snapshotPageAck, snapshotPageLimit, snapshotPageSize,
   type PlayerEventV2 } from '../contracts/observation';
 import { supplyStatusFor } from '../contracts/story';
@@ -105,7 +106,7 @@ export class Director {
     this.checkpoints=[...world.state.ancestry];
     this.clock=new PlayClock(this.target,this.clientId);
     this.trace=new JourneyTrace(world,this.clientId,()=>this.clock.sample());
-    this.readyKey='riverside.ready.'+worldId+'.'+branchId;
+    this.readyKey=scoped('riverside.ready.'+worldId+'.'+branchId);
     try {
       const pending=JSON.parse(localStorage.getItem(this.readyKey) ?? '[]');
       if(Array.isArray(pending)) for(const r of pending)

@@ -133,7 +133,8 @@ export function describeEpisode(draft, world) {
   const shapeParts=connection?[tree,space,connection]:[tree,space];
   const hazards=distinct((site?.encounters ?? []).map(e=>e.behavior));
   if(hazards.length) shapeParts.push(hazards);
-  const pattern = digest(shapeParts);
+  const executable=draft.episode.field,mechanic=executable&&['field',executable.version,executable.kind,executable.challenge];
+  const pattern = digest(mechanic??shapeParts);
   const novelty = {operation:[...operations].sort().join('+'),decision:[...decisions].sort().join('+') || 'action-sequence',
     completion:[...endings].sort().join('+'),space,effects:distinct([...changes]),rhythm:operations.has('victory') || operations.has('evade') ? 'challenge' :
       moments.some(n=>n.on==='reach') ? 'discovery' : !site ? 'old-consequence' : 'encounter',
@@ -147,7 +148,7 @@ export function describeEpisode(draft, world) {
   const decision=novelty.decision;
   const limits=distinct([...constraints,...encounterShape,...(connection?[connection]:[])]);
   novelty.experience={goal,actions,constraints:limits.slice(0,20),decision,space,results:distinct([...results]).slice(0,20),
-    core:digest([coreNodes.get(moments[0].id),limits,space])};
+    core:digest(mechanic??[coreNodes.get(moments[0].id),limits,space])};
   return {name:draft.name,anchor,newSite:!!site,novelty,pattern,...(draft.editorial && {editorial:draft.editorial}),
     events:moments.map(n=>({on:n.on,...(n.on==='work' && {work:n.at}),...(n.on==='traverse' && {from:n.at,roads:n.choices.map(c=>c.via)}),choices:n.choices.map(c=>c.label),effects:n.choices.map(c=>
       [c.pay && '交付物资',c.gain && '获得物资',c.land && '改变地形',c.open && '开放通道',c.visitor && '迎来居民',c.witness && '留下证词'].filter(Boolean).join('、') || '留下线索')}))};

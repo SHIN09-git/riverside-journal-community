@@ -1,3 +1,4 @@
+import {scoped} from './install';
 import type {ScreenTotals} from '../contracts/continuity';
 import {playReading,type PlayReading} from '../contracts/observation';
 import type {PackTarget} from '../contracts/content';
@@ -16,7 +17,7 @@ export class PlayClock {
   private readonly prefix:string;
   private pending=new Map<string,PlayReading>();
   constructor(target:PackTarget,private pageId:string) {
-    this.prefix='riverside.playtime.'+target.worldId+'.'+target.branchId+'.';
+    this.prefix=scoped('riverside.playtime.'+target.worldId+'.'+target.branchId)+'.';
     try {
       for(const key of Object.keys(localStorage)) if(key.startsWith(this.prefix)) {
         const parsed=playReading.safeParse(JSON.parse(localStorage.getItem(key) ?? 'null'));

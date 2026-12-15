@@ -3,6 +3,7 @@ import {canonical} from '../contracts/content.ts';
 import {choiceActionContract,fixtureActionOutcome} from '../contracts/site-fixtures.ts';
 import {jsonPointer} from './generation-recovery.mjs';
 import {collectPlayerText} from './player-text.mjs';
+import {fieldReviewVariants} from './field-author.mjs';
 import {coastDraft,coastLines,coastReading,coastShape,registeredCoast} from './coast.mjs';
 import {expandPlaybook,submittedPlaybook} from './playbooks.mjs';
 
@@ -37,9 +38,10 @@ export function storyReviewInput(request,draft,fields=collectPlayerText(draft),o
       '一次检查整条路线，合并同一字段的问题，优先写 fields 中的准确 path 和该处原文 quote。措辞和审美偏好不要求返工。'+
       '只要改字就能解决时，replacement 写这个字段替换后的完整短句，保留人物身份、已知事实、费用和实际动作。需要更改规则或不确定时留空为 null。'+
       '推理检查原始材料是否提前写全结论、玩家的假说怎样改变实际查验、误判怎样凭新证据纠正。观演时，舞台可开演、歇息并播放同一首曲子。核对正文是否承诺了静态乐手的演奏手势、座位听感或自动播完。把重复的系统限制改成人物的话，明确真实的收费、约定及证词范围。',
+    draft.episode?.field && '现场操作由程序逐步验证，不是看到按钮就能拿到结果。预约时下列现场互斥，只能据实接入一份：'+JSON.stringify(fieldReviewVariants(request,draft)??draft.episode.field),
     revision?.length && '复审以下已改字段及其关联事实。确认原问题是否解决，检查修改有无引入矛盾。保留已经成立的内容。'+JSON.stringify(revision),
     draft.episode?.moments?.some(n=>n.trial) && '带 trial 的选择要由玩家亲手完成，程序核对完整操作记录后才发生结果。millrace 接通水槽，boatman 送三位乘客过河，quarry 开矿车收齐三颗照明石回站，tracks 在翻画箱配四对画片找剩下的一幅，其余地点辨认四对足迹找幼鹿，patrol 躲巡灯取钥匙穿过右门，balance 配秤，echo 按顺序弹五音（琴、五只铃或木响板），beacon 点九灯，clockwork 在船铃处带动铃绳，其余地点带动木鸟。玩家可退出后重试。',
-    openingGate && '断旗关的关门属于游戏内置通行条件。主持程序已核对首站的地理往返，实际进入仍须战胜守关人。请用 openingGate.victoryEvent 核对已经记录的胜利。值为 null 时，这份请求尚无已核实的胜利，出发仍要等关门打开。已经核实胜利后，从关门出发是行路。关门没有登记为剧情物件，通行依据由游戏维护。',
+    openingGate && '断旗关的关门属于游戏内置通行条件。主持程序已核对首站的地理往返，真实进入首站时，玩家也可以不经关门、从伊芙处随商队入场。请用 openingGate.victoryEvent 核对已经记录的胜利。值为 null 时，这份请求尚无已核实的胜利，不可宣称已经打赢。已经核实胜利后，从关门出发是行路。关门没有登记为剧情物件，通行依据由游戏维护。',
     structured && '沿可能的分支核对按钮、正文、证词和人物反应。用 fixture 动作核查已登记物件的门闩、粮车、粮架、舞台和交粮。观察允许描述真实的已有状态。自由文字若声称这些物件的开门、装卸、交货、开演或收场已经发生，核对当前选项和之前经过的动作。明确提示接下来去操作舞台，不等于已执行。发现冲突用 fixture_conflict，引用准确字段和短句，指出该补实际动作还是改写叙述。依赖这些物件现在的状态，要在 authorBasis.reads 写对应 fixture-state；引用过去发生的事要有事实来源。单纯表达偏好和听故事可以同物资、同通路收尾。',
     JSON.stringify({intent:request.story,clues:request.activity.clues,actions:request.activity.causalEvents,
       facts:request.activity.world,related:request.relatedHistory,experiences:request.storylinePlay,

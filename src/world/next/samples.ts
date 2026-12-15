@@ -33,7 +33,7 @@ const sampleArm:PixelPart={id:'turnstile',version:1,author:'Riverside',license:'
       '0000000000000000','0000000000000000','0000000000000000']]}
   ]};
 const propose=(b:Book,w:WorldSpec,arrival:string,transport?:string):Proposal=>({
-  mode:b.worlds[w.id]?'continue':'new',world:b.worlds[w.id]??{...w,origin:nowIn(b)},basis:last(b)?[last(b)!.id]:[],arrival,...(transport&&{transport})
+  mode:b.worlds[w.id]?'continue':'new',world:b.worlds[w.id]??{...w,origin:nowIn(b)},basis:b.order?.parent?[b.order.parent]:last(b)?[last(b)!.id]:[],arrival,...(transport&&{transport})
 });
 function station(p:Proposal,id:string,title:string,goal:string,custom:Pick<Stop,'type'|'map'|'states'>&Partial<Stop>):Body{
   return body.parse({proposal:p,stop:{schema:1,id,district:id,world:p.world.id,title,goal,start:'start',references:p.basis,
@@ -95,7 +95,7 @@ export function testimony(b:Book) {
   const wrong=a('wrong','desk',verb,compare?'灯塔 • 17号':'前一班 • 22:10','先对照寄存记录，不会丢掉线索。','wrong','charge','time','error');
   const correct=a('correct','desk',verb,compare?'栈桥 • 07号':'末班 • 23:40','找回寄存的包，交由值班员暂存。','found','charge','testimony','commit');
   return station(p,'lost','雨夜失物处',compare?'拿记住的站名核对寄存单。':'顺着末班车的时间追查司机。',{
-    type:'puzzle',map:map([f('desk','archive',9,4,'寄存柜','值班员',line),f('line','rail',18,3,'东线车次板'),
+    type:'puzzle',premise:{event:fact.id,fact:fact.code!,method:verb},map:map([f('desk','archive',9,4,'寄存柜','值班员',line),f('line','rail',18,3,'东线车次板'),
       f('pilot','kiosk',5,5,'记忆读卡器'),f('sign','lamp',15,6,'雨灯')]),
     states:[n('start',line,v,[wrong,correct]),
       n('wrong',compare?'纸背印着一座桥，灯塔条上却是圆顶。':'22:10 的司机已换班。穿夜班服的是后一个。',{...v,proof:['stamp','contrast'],cue:'danger'},[retry]),

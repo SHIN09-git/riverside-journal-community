@@ -292,3 +292,51 @@ export function receivePlayReadings(target,readings) {
 }
 export function observedBranches() { return branches.values(); }
 export function observationsFor(target) { return branches.get(branchKey(target)); }
+
+import {z as transferSchema} from 'zod';
+import {upcomingPlan,shortTrip} from '../contracts/chapter.ts';
+const evidence=transferSchema.strictObject({
+  worldId:transferSchema.uuid(),branches:transferSchema.array(transferSchema.strictObject({
+    branchId:transferSchema.uuid(),throughEventSeq:transferSchema.int().nonnegative()
+  })).min(1).max(1024),order:upcomingPlan.optional(),trip:shortTrip.optional(),
+  fields:transferSchema.array(transferSchema.strictObject({eventId:transferSchema.string(),kind:transferSchema.string(),region:transferSchema.string(),
+    result:transferSchema.string(),hash:transferSchema.string().regex(/^[0-9a-f]{64}$/)})).max(512)
+});
+export async function checkTransfer(packet){
+  const {worldId,branches,order,trip,fields}=evidence.parse(packet),missing=[];
+  const indexes=new Map();
+  let after=0;
+  for(const {branchId,throughEventSeq:through} of branches){
+    if(indexes.has(branchId)||through<after)return {ok:false,missing:['ancestry']};
+    indexes.set(branchId,{archive:await readArchive({worldId,branchId}),after,through});after=through;
+  }
+  const get=id=>{
+    const row=indexes.get(id?.split(':')[0]),e=row?.archive.events.get(id);
+    return e&&e.eventSeq>row.after&&e.eventSeq<=row.through?e:undefined;
+  };
+  if(trip?.state==='active'){
+    const consent=get(trip.acceptedAt);
+    if(!consent||!['upcoming_plan_selected','intent_expressed'].includes(consent.kind)||
+       !isDeepStrictEqual(consent.payload.consent,trip.consent)||!get(trip.consent.triggerEventId)||
+       !get(trip.consent.seenEventId)||trip.visits.some(v=>get(v.eventId)?.kind!=='region_entered'))missing.push('trip');
+  }
+  if(order&&['queued','binding'].includes(order.status)){
+    const selected=get(order.selectedAtEventId);
+    if(!selected||!['upcoming_plan_selected','upcoming_plan_derived'].includes(selected.kind)||
+      ['planId','revision','parentChapterRoot','parentIntentEventId','words','source','profile'].some(k=>selected.payload[k]!==order[k])||
+       !isDeepStrictEqual(order.derived,selected.payload.derived)||!get(order.parentIntentEventId)||
+       order.status==='binding'&&(!get(order.parentResultEventId)||get(order.bindingEventId)?.payload.selectedAtEventId!==order.selectedAtEventId))
+      missing.push('order');
+  }
+  for(const fact of fields){
+    const action=get(fact.eventId);
+    if(!action||action.kind!=='choice_committed'||action.payload.field?.kind!==fact.kind||
+       action.payload.field?.hash!==fact.hash||action.payload.field?.result!==fact.result||!action.targetIds.includes(fact.region)){
+      missing.push('field');continue;
+    }
+    const {archive,through}=indexes.get(action.branchId);
+    if(!Array.from(archive.matching([fact.region],action.eventSeq,through)).some(e=>e.kind==='chapter_transition'&&e.payload.state==='completed'&&
+      e.causeEventIds.includes(action.eventId)))missing.push('transition');
+  }
+  return {ok:missing.length===0,missing:[...new Set(missing)]};
+}

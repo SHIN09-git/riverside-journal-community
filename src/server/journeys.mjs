@@ -24,6 +24,7 @@ import { branchKey, observedBranches, observationsFor, receiveCheckpointEvents, 
 import { bindCandidate, eventFor, intentSpeaker, latestProblem, observedCauses, observedFacts, planPredicates, relevantExperience } from './candidates.mjs';
 import {white} from '../contracts/whitebriar.ts';
 import {adoptedComponent,applyBlueprint,reconcileBlueprint} from './blueprints.mjs';
+import {addFieldFacts,bindField,fieldRequest,verifyFieldOptions} from './field-author.mjs';
 import {registeredCoast} from './coast.mjs';
 import {addCoastFacts,bindCoast,verifyAlternates} from './coast-continuity.mjs';
 import {chapterIntentActor,upcomingIdentity,upcomingIntentActor} from '../contracts/chapter.ts';
@@ -298,8 +299,8 @@ function entryProgress(j) {
   if (!j.times.ready && !j.times.activationAcknowledged)
     return {entryState:'resources_loading',entryReason:'等待地图资源载入。'};
   const frontier = observationsFor(j.request.target)?.latest?.worldSummary.world?.frontier;
-  if (j.request.journey?.kind === 'opening' && frontier && !frontier.victory)
-    return {entryState:'blocked_by_gameplay',entryReason:'击败断旗关守门人后，才能通往新地图。'};
+  if (j.request.journey?.kind === 'opening' && frontier && !frontier.victory&&!frontier.caravan)
+    return {entryState:'blocked_by_gameplay',entryReason:'可从伊芙处随商队走，或先打开断旗关。'};
   if (!j.times.activationAcknowledged)
     return {entryState:'blocked_by_gameplay',entryReason:'地图已备好，等待接入当前世界。'};
   return {entryState:'ready',entryReason:null};
@@ -788,7 +789,7 @@ async function updateEntryFacts(j,branch) {
   if (installed?.payload.entryCondition==='open-gate' && !j.times.actuallyPlayable) {
     j.entryGatePending = true;
   }
-  const gateId = branch.latest.worldSummary.world?.frontier?.victory;
+  const gateId = branch.latest.worldSummary.world?.frontier?.caravan??branch.latest.worldSummary.world?.frontier?.victory;
   const gate = gateId && eventFor(branch,gateId);
   if (j.entryGatePending && gate?.recordedAt && j.times.worldActivation) {
     j.times.actuallyPlayable ??= Math.max(j.times.worldActivation,gate.recordedAt);
@@ -893,7 +894,7 @@ function upcomingRequest(branch,context) {
     chainDepth:1,attemptAllowance:2
   });
   if(plan.derived)applyBlueprint(branch,request);
-  return addCoastFacts(branch,request,context);
+  return addFieldFacts(branch,addCoastFacts(branch,request,context),context);
 }
 
 function upcomingJob(branch,selected) {
@@ -1244,7 +1245,7 @@ function planFrom(branch, current, preview=false, diagnostics={}) {
   if (parent && !facts.declined.includes(parent.hash) && !selected.event.payload.terminal)
     req.planPredicates.push({kind:'declined',contentHash:parent.hash,value:false});
   if (current) req.number = current.request.number;
-  return addCoastFacts(branch,req);
+  return addFieldFacts(branch,addCoastFacts(branch,req));
 }
 function configuredLimit(name, fallback) {
   const value = Number(process.env[name] ?? fallback);
@@ -2972,9 +2973,9 @@ async function produce(j, ctl, dir) {
         waitForConfirmedWorld(j,branch,signal));
       ensureCurrent(j,branch);
       built = await validatePlayable(j,dir,draft,measurement,signal,valid,branch);
-      if(j.request.upcoming && registeredCoast(j.request)) {
+      if(j.request.upcoming && (registeredCoast(j.request)||fieldRequest(j.request))) {
         alternatives=await timedJourneyStage(j,'check_alternatives',{contentHash:path.basename(built)},signal,()=>
-          verifyAlternates(j.request,draft,path.join(dir,'attempt-'+measurement.token,'checks'),
+          (fieldRequest(j.request)?verifyFieldOptions:verifyAlternates)(j.request,draft,path.join(dir,'attempt-'+measurement.token,'checks'),
             'river/event-'+j.id.replaceAll('-',''),signal),choices=>({options:Object.keys(choices??{}).length}));
         ensureCurrent(j,branch);
       }
@@ -3138,7 +3139,7 @@ async function promoteUpcoming(j,branch,context) {
     check();
     const request=upcomingBindingRequest(j,branch,context);
     if(!request) throw Error('原来的出发地点在当前世界不可用。');
-    const {draft,variant}=bindCoast(j.request,request,JSON.parse(await loadArtifact(j,artifact)),j.prepared.alternatives);
+    const {draft,variant}=(fieldRequest(j.request)?bindField:bindCoast)(j.request,request,JSON.parse(await loadArtifact(j,artifact)),j.prepared.alternatives);
     const suffix=p.lastBindingAttempt===j.attempt?'-'+randomUUID():'';
     p.lastBindingAttempt=j.attempt;
     const candidateDir=path.join(dir,'binding-'+j.attempt+suffix);

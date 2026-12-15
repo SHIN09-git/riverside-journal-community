@@ -53,7 +53,7 @@ export function prepare(b:Book,stats:{play:number[];queue:number[];writing:numbe
   const play=mean(stats.play),queue=mean(stats.queue),write=mean(stats.writing);
   return {type:'discardable-local',basis:recent?.id??b.promised[0],order:b.order?.id??null,
     suggested:b.promised[0]??recent?.what,scope:play==null||queue==null||write==null||play<queue+write?'one-loop':'one-loop-and-scenery',
-    candidates:searchPlay({words:'',limit:2,recent:b.events.slice(-3).map(e=>'verb/'+e.action)}).matches.map(m=>m.id)};
+    candidates:searchPlay({words:[recent?.what,recent&&b.locations[recent.place]?.draft.stop.goal].filter(Boolean).join(' ').slice(0,120),limit:2,recent:b.events.slice(-3).flatMap(e=>e.action?b.locations[e.place].draft.stop.states.flatMap(n=>n.actions.filter(a=>a.id===e.action).map(a=>'verb/'+a.verb)):[])}).matches.map(m=>m.id)};
 }
 // Adapter for one-shot JSON or incremental local calls. Never accepts code,
 // URLs, paths or credentials. No model is contacted by this adapter.

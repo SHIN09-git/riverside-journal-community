@@ -84,6 +84,7 @@ export const stopSchema=z.strictObject({
   schema:z.literal(1),id:key,district:key,title:tag,goal:short,world:key,
   type:z.enum(['decision','puzzle','action','quiet']),map:mapSchema,start:key,states:z.array(sceneState).min(2).max(22),
   references:z.array(ref).max(12).refine(distinct),ruleIds:keys,
+  premise:z.strictObject({event:ref,fact:key,method:key}).optional(),
   module:z.strictObject({id:key,version:z.literal(1),stateVersion:z.literal(1),read:z.array(ref).max(12),
     tests:z.array(z.strictObject({actions:z.array(key).min(1).max(24),expect:key})).min(1).max(12)}).optional()
 });

@@ -3,6 +3,7 @@ import type { PlayerEventV2 } from '../contracts/observation';
 import type { PackTarget } from '../contracts/content';
 import {forkWorld} from './versions';
 
+import {scoped} from '../runtime/install';
 const DB_NAME = 'riverside-journal';
 const STORE = 'worlds';
 const OUTBOX = 'author_outbox';
@@ -18,7 +19,9 @@ export class SaveCoordinator {
   ) {}
   static async open(report: (s: SaveStatus) => void): Promise<SaveCoordinator> {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 2);
+      const req = indexedDB.open(scoped(DB_NAME), 2);
+      let blocked=false;
+      req.onblocked=()=>{blocked=true;reject(Error('旧标签页正在使用这份存档，请关闭旧页后重新打开。'));};
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
@@ -27,10 +30,55 @@ export class SaveCoordinator {
           outbox.createIndex('by_sequence', ['worldId','branchId','eventSeq']);
         }
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess=()=>{
+        if(blocked){req.result.close();return;}
+        req.result.onversionchange=()=>{req.result.close();report('error');};
+        resolve(req.result);
+      };
       req.onerror = () => reject(req.error);
     });
     return new SaveCoordinator(db, report);
+  }
+  async legacy(){
+    return scoped(DB_NAME)!==DB_NAME && !!indexedDB.databases &&
+      (await indexedDB.databases()).some(row=>row.name===DB_NAME);
+  }
+  async copyLegacy(){
+    const old=await new Promise<IDBDatabase>((resolve,reject)=>{
+      const r=indexedDB.open(DB_NAME);
+      r.onupgradeneeded=()=>r.transaction?.abort();
+      r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+    });
+    try{
+      const names=[STORE,OUTBOX].filter(n=>old.objectStoreNames.contains(n));
+      if(!names.includes(STORE))throw Error('这份旧库没有可用的存档。');
+      const rows=await new Promise<{name:string;keys:IDBValidKey[];values:unknown[]}[]>((resolve,reject)=>{
+        const tx=old.transaction(names,'readonly');
+        const reads=names.map(name=>({name,keys:tx.objectStore(name).getAllKeys(),values:tx.objectStore(name).getAll()}));
+        tx.oncomplete=()=>resolve(reads.map(r=>({name:r.name,keys:r.keys.result,values:r.values.result})));
+        tx.onabort=()=>reject(tx.error);
+      });
+      if(!rows[0].keys.includes('current'))throw Error('旧库没有当前档。');
+      await new Promise<void>((resolve,reject)=>{
+        const tx=this.db.transaction(names,'readwrite');
+        for(const row of rows)row.values.forEach((value,i)=>row.name===STORE?
+          tx.objectStore(row.name).add(value,row.keys[i]):tx.objectStore(row.name).add(value));
+        tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);
+      });
+    }finally{old.close();}
+  }
+  async rescue(backup:World,raw:unknown){
+    await this.enqueue(()=>new Promise<void>((resolve,reject)=>{
+      const tx=this.db.transaction(STORE,'readwrite'),worlds=tx.objectStore(STORE);
+      const current=worlds.get('current');
+      current.onsuccess=()=>{
+        try{
+          if(JSON.stringify(current.result)!==JSON.stringify(raw)){tx.abort();return;}
+          worlds.add(current.result,'damaged-'+Date.now());worlds.put(forkWorld(backup),'current');
+        }catch{tx.abort();}
+      };
+      tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error??Error('原档已变动，未执行恢复。'));
+    }));
   }
   load(): Promise<unknown> {
     return new Promise((resolve, reject) => {
@@ -159,4 +207,18 @@ export function exportSave(world: unknown) {
   link.download = '无名旅人拒绝终章-存档.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+export function transferEvidence(world:World){
+  const order=world.upcomingPlan,trip=world.shortTrip;
+  const fields=Object.entries(world.fields??{}).flatMap(([hash,row])=>row.eventId&&row.result?
+    [{hash,region:row.region,kind:row.kind,result:row.result,eventId:row.eventId}]:[]);
+  if(!['queued','binding'].includes(order?.status??'')&&trip?.state!=='active'&&!fields.length)return;
+  return {worldId:world.worldId,branches:[...world.ancestry.map(({branchId,throughEventSeq})=>({branchId,throughEventSeq})),
+    {branchId:world.branchId,throughEventSeq:world.eventSeq}],order,trip,fields};
+}
+export async function verifyTransfer(world:World){
+  const proof=transferEvidence(world);if(!proof)return;
+  const result=await fetch('/api/transfer/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(proof),signal:AbortSignal.timeout(12000)});
+  if(!result.ok||!(await result.json()).ok)
+    throw Error('缺少原旅程的预约、同行或现场凭据。请在原机等同步完成后重新导出，关闭游戏并补回整个运行目录（含 observations 和 packages），再重新启动导入。仅有地图不能证明曾经答应同行。');
 }
