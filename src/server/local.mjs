@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { link, mkdir, readdir, rename, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
+import { setImmediate as nextTurn, setTimeout as delay } from 'node:timers/promises';
 import { root } from '../../scripts/build.mjs';
 
 export const runtimeDir = path.resolve(process.env.RIVERSIDE_RUNTIME_DIR || path.join(root, 'runtime'));
@@ -34,12 +34,21 @@ export async function installImmutable(staging,destination,marker) {
 }
 
 export async function replaceSnapshot(staged, destination) {
-  // On Windows even a read-only handle can briefly prevent replacing the previous snapshot.
-  for (let waitMs = 16; ; waitMs *= 2) {
+  // A Windows reader can block the rename. Timer-only retries can repeatedly
+  // wake on the same tick as a polling reader. Give pending file I/O (including
+  // close) a chance to complete between retries, keeping the old backoff budget.
+  let waitMs = 16;
+  for (let attempt = 1; ; attempt++) {
     try { return await rename(staged, destination); }
     catch (error) {
-      if (process.platform !== 'win32' || !['EPERM', 'EACCES', 'EBUSY'].includes(error.code) || waitMs > 256) throw error;
+      if (process.platform !== 'win32' || !['EPERM', 'EACCES', 'EBUSY'].includes(error.code)) throw error;
+      if (attempt % 4 !== 0) {
+        await nextTurn();
+        continue;
+      }
+      if (waitMs > 256) throw error;
       await delay(waitMs);
+      waitMs *= 2;
     }
   }
 }
