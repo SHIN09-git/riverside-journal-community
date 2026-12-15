@@ -1,18 +1,21 @@
 import Phaser from 'phaser';
+import { readTripSwitch, tripSwitchForSave } from './trip-switch';
 import { WIDTH, HEIGHT, TILE } from '../../content/seed/regions';
 import { WorldStore, newAdventure } from '../world/store';
 import { PackageManager, restoreWorld } from '../runtime/packages';
 import { MarketRules } from '../runtime/market';
 import { MechanismDesk } from '../runtime/mechanisms';
 import { AssetLoadingScene } from './asset-loading';
-import { SaveCoordinator, exportSave, type SaveStatus } from '../world/save';
+import { SaveCoordinator, exportSave, verifyTransfer, type SaveStatus } from '../world/save';
+import { identify, scoped } from '../runtime/install';
 import { WorldScene } from './scene';
 import { GameUI } from './ui';
 import { iconUrl } from './icons';
 import {whitePlaceNames} from '../world/white-place-names';
 import {playPanorama} from './opening-panorama';
 
-playPanorama(document.getElementById('opening')!);
+const worldPreview=new URLSearchParams(location.search).get('worlds')==='demo';
+if(!worldPreview)playPanorama(document.getElementById('opening')!);
 document.getElementById('opening-places')!.textContent=whitePlaceNames.village+' · '+whitePlaceNames.pass;
 
 function blocked(title: string, detail: string, raw?: unknown) {
@@ -33,25 +36,25 @@ function blocked(title: string, detail: string, raw?: unknown) {
   b.onclick = () => location.reload();
   app.querySelector('div')!.append(b);
 }
-async function startGame() {
+async function startGame(buildId: string) {
+  let coordinator: SaveCoordinator | undefined;
   let raw: unknown;
   let game: Phaser.Game | undefined;
   try {
-    const buildId: string = import.meta.env.DEV
-      ? 'riverside-m3-dev'
-      : await fetch('./build.json', { cache: 'no-store' }).then(async (r) => {
-          if (!r.ok) throw Error('无法读取基础构建编号。');
-          return (await r.json()).buildId;
-        });
     let ui: GameUI | undefined;
-    const switches=fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(2500)})
-      .then(async r=>r.ok && (await r.json()).trips===true).catch(()=>false);
+    const switches = readTripSwitch();
     const saves = await SaveCoordinator.open((s: SaveStatus) => ui?.saveStatus(s));
+    coordinator = saves;
     raw = await saves.load();
+    if (raw === undefined && await saves.legacy() &&
+        confirm('此地址曾使用共用存档。只有在确认它属于这份安装，且旧游戏页已关闭后才复制。取消则全新开始，旧库保留。')) {
+      await saves.copyLegacy();
+      raw = await saves.load();
+    }
     const loaded = await restoreWorld(raw === undefined ? newAdventure(buildId) : raw, buildId);
     const store = new WorldStore(loaded.state, loaded.catalog,
       (before, after, events) => saves.commitWorld(before, after, events));
-    store.allowTrips=await switches;
+    store.allowTrips = tripSwitchForSave(await switches, loaded.state.shortTrip?.state === 'active');
     ui = new GameUI(store, saves);
     const view = ui;
     view.director.prepare();
@@ -81,7 +84,12 @@ async function startGame() {
     view.prepareBackup = packs => assets.verifyBackup(packs);
     const scene = new WorldScene(store, {
       paused: view.isPaused,
-      played: (delta, playing) => {mechanisms.frame(delta,playing);view.audio.frame(playing,view.audioMode());},
+      fieldTone: (pitch, root) => view.audio.note(pitch, root),
+      played: (delta, playing) => {
+        if (playing && !document.hidden) view.director.trace.controllable();
+        mechanisms.frame(delta, playing);
+        view.audio.frame(playing, view.audioMode(), delta);
+      },
       failed:()=>view.audio.play('fail'),
       interact: view.interact,
       observeWater: view.observeWater,
@@ -154,21 +162,56 @@ async function startGame() {
       error instanceof Error ? error.message : '读取本地存档时遇到了问题。',
       raw
     );
+    // Only offer recoverable checkpoints. Never edit the original or a backup in place.
+    if (coordinator && raw !== undefined) {
+      const db = coordinator;
+      for (const [slot, backup] of Object.entries(await db.checkpoints().catch(() => ({})))) {
+        if (!backup) continue;
+        try {
+          const loaded = await restoreWorld(backup.world, buildId);
+          await verifyTransfer(loaded.state);
+          const button = document.createElement('button');
+          button.dataset.restore = slot;
+          button.textContent = '恢复' + (slot === 'manual' ? '手动存档' : '上一次进度') + '（新分支）';
+          button.onclick = async () => {
+            if (!confirm('保留损坏原文和原槽，另开分支继续？')) return;
+            try {
+              await db.rescue(loaded.state, raw);
+              location.reload();
+            } catch {
+              button.textContent = '恢复未完成，请重新打开重试。';
+            }
+          };
+          document.querySelector('.boot div')?.append(button);
+        } catch { /* Invalid or incomplete checkpoints cannot be restored. */ }
+      }
+    }
   }
 }
-if (navigator.locks) {
-  void navigator.locks.request('riverside-journal-writer', { ifAvailable: true }, async (lock) => {
-    if (!lock) {
-      blocked('游戏已在另一个标签页打开', '回到原标签页继续游玩，或关闭它后在这里重新打开。');
-      return;
-    }
-    const left = new Promise<void>((resolve) =>
-      window.addEventListener('pagehide', () => resolve(), { once: true })
-    );
-    await startGame();
-    await left;
-  });
-} else blocked('当前浏览器无法锁定本地存档', '请用支持 Web Locks 的浏览器打开本地游戏。');
+// Scope both the normal game and the optional waybook before opening any browser store.
+async function boot() {
+  const info = import.meta.env.DEV
+    ? { buildId: 'riverside-m3-dev', installation: 'development' }
+    : await fetch('./build.json', { cache: 'no-store' }).then(response => response.json());
+  identify(info.installation);
+  if(worldPreview) {
+    document.getElementById('opening')!.hidden=true;
+    void import('./world-lab').then(m=>m.openDemo()).catch(error=>blocked('暂时无法打开跨界路书',String(error)));
+  } else if (navigator.locks) {
+    void navigator.locks.request(scoped('riverside-journal-writer'), { ifAvailable: true }, async (lock) => {
+      if (!lock) {
+        blocked('游戏已在另一个标签页打开', '回到原标签页继续游玩，或关闭它后在这里重新打开。');
+        return;
+      }
+      const left = new Promise<void>((resolve) =>
+        window.addEventListener('pagehide', () => resolve(), { once: true })
+      );
+      await startGame(info.buildId);
+      await left;
+    });
+  } else blocked('当前浏览器无法锁定本地存档', '请用支持 Web Locks 的浏览器打开本地游戏。');
+}
+void boot().catch(error => blocked('暂时无法读取本机安装', String(error)));
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) location.reload();
 });

@@ -16,7 +16,7 @@ register();
 const { observationBodyLimit } = await import('../contracts/observation.ts');
 const { ObservationProtocolError, receiveSnapshotPage, restorePagedObservation } = await import('./observation-pages.mjs');
 const { receiveMark } = await import('./continuity.mjs');
-const { receiveActions } = await import('./observations.mjs');
+const { receiveActions, checkTransfer } = await import('./observations.mjs');
 const { ZodError } = await import('zod');
 const { runtimeDir, offersFor, activationReceipt, packageFile, marketSource, packCandidate, publishBuilt } =
   await import('./packages.mjs');
@@ -28,7 +28,8 @@ const { instanceId, defaultPort, installImmutable } = await import('./local.mjs'
 const host = '127.0.0.1';
 const port = Number(process.env.RIVERSIDE_PORT || defaultPort);
 const origin = 'http://' + host + ':' + port;
-let identity, active, runtimeRevision, ready = false;
+const { installationId, ensureClient }=await import('./installation.mjs');
+let identity, active, installation, runtimeRevision, ready = false;
 async function prepareGame() {
   const builds = path.join(runtimeDir, 'client');
   const identityFile = path.join(buildDir, 'build.json');
@@ -45,18 +46,8 @@ async function prepareGame() {
     throw Error('构建编号无效，请运行 npm run build。');
   active = path.join(builds, identity.buildId);
   await mkdir(builds, { recursive: true });
-  try {
-    await stat(path.join(active,'build.json'));
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    const staging = await mkdtemp(path.join(builds, '.staging-'));
-    try {
-      await cp(buildDir, staging, { recursive: true });
-      await installImmutable(staging,active,'build.json');
-    } finally {
-      await rm(staging, { recursive: true, force: true });
-    }
-  }
+  installation=await installationId();
+  await ensureClient(buildDir,active,identity.buildId);
   runtimeRevision = await authorRuntimeRevision();
   await restoreJobs(runtimeRevision);
   await prepareHostAccess(runtimeDir);
@@ -114,7 +105,7 @@ const server = createServer(async (req, res) => {
       res.setHeader('Cache-Control', 'no-store');
       return end(ready ? 200 : 503, JSON.stringify({
         app: 'riverside-journal', instanceId, pid:process.pid, status: ready ? 'ok' : 'starting',
-        buildId: identity?.buildId, authorRuntimeRevision:runtimeRevision,
+        installation, buildId: identity?.buildId, authorRuntimeRevision:runtimeRevision,
         trips:process.env.RIVERSIDE_TRIPS!=='off',
         stage: 'M3', agent: authorRoute().id, autonomy: process.env.RIVERSIDE_AUTONOMY !== 'off'
       }));
@@ -129,6 +120,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST') {
       if (
         ![
+          '/api/transfer/check',
           '/api/activations',
           '/api/offers/decision',
           '/api/play/author',
@@ -158,7 +150,7 @@ const server = createServer(async (req, res) => {
       const observationRoute = ['/api/journey/activity','/api/journey/snapshot-page','/api/journey/actions','/api/journey/checkpoint-events'].includes(route);
       const hostRequest = route === '/api/play/host-author';
       if (hostRequest && !authorizeHost(req.headers['x-riverside-host'])) return end(403);
-      const maxChars = hostRequest ? hostBodyLimit : observationRoute ? observationBodyLimit : 4096;
+      const maxChars = hostRequest ? hostBodyLimit : observationRoute || route==='/api/transfer/check' ? observationBodyLimit : 4096;
       req.setEncoding('utf8');
       let body = '';
       for await (const chunk of req) {
@@ -170,6 +162,10 @@ const server = createServer(async (req, res) => {
       }
       try {
         const value = JSON.parse(body);
+        if(route==='/api/transfer/check'){
+          res.setHeader('Content-Type', types['.json']);
+          return end(200,JSON.stringify(await checkTransfer(value)));
+        }
         if (hostRequest) {
           let result = hostAuthorMessage(value);
           if (!result && value.action === 'next') {
@@ -309,6 +305,8 @@ const server = createServer(async (req, res) => {
       'Cache-Control',
       route.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache'
     );
+    if(!(await stat(file)).isFile())return end(404);
+    if(route==='/build.json')return end(200,req.method==='HEAD'?undefined:JSON.stringify({...identity,installation}));
     if(path.extname(file)==='.ogg') return await sendMusic(file,req,res);
     return end(200, req.method === 'HEAD' ? undefined : await readFile(file));
   } catch {

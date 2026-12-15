@@ -14,7 +14,7 @@ export function prepareHostAccess(dir) {
 }
 
 const identifier = z.string().min(1).max(160);
-const next = z.strictObject({action:z.literal('next'),worker:identifier,host:identifier,
+const next = z.strictObject({action:z.literal('next'),worker:identifier,host:identifier,protocol:z.literal(2).optional(),
   model:identifier.optional(),effort:identifier.optional()});
 const reply = z.strictObject({action:z.literal('reply'),worker:identifier,id:z.uuid(),text:z.string().min(1).max(1024*1024)});
 const jobs = new Map();
@@ -26,7 +26,7 @@ export function hostAuthorMessage(body) {
   if (body.action === 'reply') {
     const {id,worker,text} = reply.parse(body);
     const job = jobs.get(id);
-    if (revoked.get(id)?.worker === worker) throw Error('这份路引已撤回，旧稿不会接入游戏。');
+    if (revoked.get(id)?.worker === worker) throw Error(revoked.get(id).message);
     if (!job || job.worker !== worker) throw Error('这份工作已结束或由其他会话领取。');
     JSON.parse(text);
     jobs.delete(id);
@@ -38,7 +38,7 @@ export function hostAuthorMessage(body) {
   for (const [id,notice] of revoked) {
     if (!notice.sent && notice.worker === request.worker && notice.host === request.host) {
       notice.sent = true;
-      return {id,cancelled:true};
+      return {id,cancelled:true,...(request.protocol===2 && {reason:notice.reason,resume:notice.resume,message:notice.message})};
     }
   }
   for (const [id,job] of jobs) {
@@ -67,7 +67,16 @@ export function hostAuthorTransport(config) {
         jobs.delete(id);
         if (worker) {
           if (revoked.size >= 128) revoked.delete(revoked.keys().next().value);
-          revoked.set(id,{worker,host:config.providerId,sent:false});
+          const {stopReason:reason='unknown',resume=null}=signal.reason ?? {};
+          const message={
+            timeout:'制作超时，路引仍在。请先确认续稿，旧请求不能交付。',
+            sync_offline:'游戏同步中断，已挂起。回到游戏后继续。',
+            pause:'制作已暂停；已撤回本次收件权，原路引和草稿保留。',
+            redirect:'已改去新目的地，旧稿不再接入。',
+            cancel:'玩家已撤回这份路引，旧稿不再接入。',
+            fork:'已读入另一份存档，原分支的稿件不会转交新分支。'
+          }[reason] ?? '旧请求收件权已撤回；原因待确认，不能认定玩家已取消。';
+          revoked.set(id,{worker,host:config.providerId,sent:false,reason,resume,message});
         }
         report({cancelReceipt:localHostStop()});
         done.reject(signal.reason);

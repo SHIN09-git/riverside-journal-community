@@ -1,4 +1,4 @@
-import { clickTile, enterGame, revealReply } from './game-input.mjs';
+import {clickTile, enterGame, revealReply,readSavedWorld} from './game-input.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -57,23 +57,7 @@ async function openBrowser(slot = 'donation', verifyBeforePlay) {
   await page.locator('#save-status[data-status="saved"]').waitFor();
 }
 // Read only committed IndexedDB snapshots. All changes to the character go through the player UI.
-async function snapshot() {
-  return page.evaluate(
-    () =>
-      new Promise((resolve, reject) => {
-        const db = indexedDB.open('riverside-journal');
-        db.onsuccess = () => {
-          const conn = db.result,
-            tx = conn.transaction('worlds'),
-            read = tx.objectStore('worlds').get('current');
-          read.onsuccess = () => resolve(read.result);
-          read.onerror = () => reject(read.error);
-          tx.oncomplete = () => conn.close();
-        };
-        db.onerror = () => reject(db.error);
-      })
-  );
-}
+const snapshot=()=>readSavedWorld(page);
 async function until(check, description, ms = 10000) {
   const end = Date.now() + ms;
   let s;

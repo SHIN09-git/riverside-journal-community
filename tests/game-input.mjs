@@ -20,19 +20,56 @@ export async function enterGame(page) {
   await page.locator('#opening').waitFor({ state: 'hidden' });
 }
 
+// Fixtures run on a blank page before the client can set data-installation.
+// Ask the same server for its ID. Only the Vite development host has a fixed ID.
+export async function seedProfileWorld(page, state, {events=[], preserve=false, dev=false}={}) {
+  const installation=dev ? 'development' :
+    (await (await page.request.get(new URL('/build.json',page.url()).href)).json()).installation;
+  if (!installation) throw Error('测试存档缺少安装标识。');
+  await page.evaluate(({installation, state, events, preserve})=>new Promise((resolve,reject)=>{
+    const open=indexedDB.open('riverside-journal@'+installation,2);
+    open.onupgradeneeded=()=>{
+      const db=open.result;
+      if (!db.objectStoreNames.contains('worlds')) db.createObjectStore('worlds');
+      if (!db.objectStoreNames.contains('author_outbox')) {
+        db.createObjectStore('author_outbox',{keyPath:['worldId','branchId','eventId']})
+          .createIndex('by_sequence',['worldId','branchId','eventSeq']);
+      }
+    };
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{
+      const db=open.result, tx=db.transaction(['worlds','author_outbox'],'readwrite');
+      const worlds=tx.objectStore('worlds'), current=worlds.get('current');
+      current.onsuccess=()=>{
+        if (preserve && current.result!==undefined) return;
+        worlds.put(state,'current');
+        for(const event of events) tx.objectStore('author_outbox').put(event);
+      };
+      tx.oncomplete=()=>{db.close();resolve();};
+      tx.onabort=()=>{db.close();reject(tx.error);};
+    };
+  }),{installation, state, events, preserve});
+}
+
 export function readSavedWorld(page,slot='current') {
-  return page.evaluate(slot => new Promise((resolve,reject) => {
-    const request = indexedDB.open('riverside-journal');
+  return readGameData(page,'worlds',slot);
+}
+
+export function readGameData(page,store,key) {
+  return page.evaluate(({store,key}) => new Promise((resolve,reject) => {
+    const installation = document.documentElement.dataset.installation;
+    const request = indexedDB.open('riverside-journal' + (installation ? '@' + installation : ''));
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains('worlds')) { db.close(); resolve(undefined); return; }
-      const tx = db.transaction('worlds','readonly');
-      const entry = tx.objectStore('worlds').get(slot);
+      if (!db.objectStoreNames.contains(store)) { db.close(); resolve(undefined); return; }
+      const tx = db.transaction(store,'readonly');
+      const rows=tx.objectStore(store);
+      const entry = key===undefined ? rows.getAll() : rows.get(key);
       tx.oncomplete = () => { db.close(); resolve(entry.result); };
       tx.onabort = () => { db.close(); reject(tx.error); };
     };
-  }),slot);
+  }),{store,key});
 }
 // Follow the same disclosure a player uses when a reply belongs to another topic.
 export async function revealReply(page,label) {

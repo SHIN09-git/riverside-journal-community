@@ -1,3 +1,5 @@
+import {fieldDevice} from './field-art';
+import {FieldActivity} from './field-activity';
 import {paperPicture} from './ui-ink';
 import {choosePace,combatInterval,currentPace,retimeEnemy} from './combat-pace';
 import {CombatEffects} from './combat-effects';
@@ -121,6 +123,7 @@ function placeQuestText(label:HTMLElement,x:number,y:number,text:string) {
 }
 export type SceneUI = {
   paused: () => boolean;
+  fieldTone: (pitch: number, root: number) => void;
   played: (delta: number, playing: boolean) => void;
   interact: (o: Place) => void;
   observeWater: () => void;
@@ -133,6 +136,7 @@ export const tileX = (x: number) => (x + 0.5) * TILE;
 export const feet = (y: number) => (y + 0.5) * TILE + 8;
 
 export class WorldScene extends Phaser.Scene {
+  private field?: FieldActivity;
   private shown?: Region;
   private opaqueGround=false;
   private floor!:Phaser.GameObjects.Image;
@@ -525,6 +529,7 @@ export class WorldScene extends Phaser.Scene {
     this.combatMarks=[];
     this.hurtUntil=0;
     this.wardenHurtUntil=0;
+    this.field?.reset();
     this.children.removeAll(true);
     this.rim=undefined;
     this.constellation=undefined;this.nightShade=undefined;
@@ -769,7 +774,10 @@ export class WorldScene extends Phaser.Scene {
       const task=r.episode?.moments.find(n=>o.id.endsWith('/'+n.at) && fieldTrial(r.episode,n));
       const trial=fieldTrial(r.episode,task);
       const shore=trial?marineTrial(trial,o.name):clue?shoreSign(o.name):undefined;
-      const texture = o.id===vale.island?'vale/shrine/true/'+Math.min(6,s.whitebriar?.vale?.finds?.length ?? 0):
+      const field=r.episode?.field, device=o.id.split('/').at(-1)!;
+      const texture = field&&o.kind==='sign'?
+        this.texture('field-device/'+field.story+'/'+field.kind+'/'+device,()=>fieldDevice(field,device)):
+        o.id===vale.island?'vale/shrine/true/'+Math.min(6,s.whitebriar?.vale?.finds?.length ?? 0):
         [vale.tree,vale.trail,vale.north,vale.south].some(id=>id===o.id)
         ? this.texture('vale/'+o.id,()=>valeProp(o.id)) :
         shore ? this.texture('shore/'+shore,()=>shoreProp(shore)) :
@@ -2197,7 +2205,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.modernArt) this.gatherPose=this.time.now;
   }
   interact() {
-    if (this.ui.paused()) return;
+    if (this.ui.paused() || this.field?.manual('help')) return;
     this.cancelPath();
     const target=this.focus().target;
     if(target?.kind==='drop') this.takeDrop(target.enemyId);
@@ -2217,7 +2225,7 @@ export class WorldScene extends Phaser.Scene {
     return foe && {...foe,vulnerable:encounterVulnerable(foe)};
   }
   async attack(id?:string,shortTap=false) {
-    if(this.inputBlocked()) return;
+    if(this.inputBlocked() || this.field?.manual('strike')) return;
     this.buffered=undefined;
     const focus=this.focus().target;
     const aimed=id ?? (focus?.kind==='enemy'?focus.enemyId:undefined);
@@ -2351,6 +2359,7 @@ export class WorldScene extends Phaser.Scene {
         this.hero.setTexture(this.person(this.world.state.player.facing,0));
       }
     }
+    (this.field??=new FieldActivity(this,this.world,this.ui)).tick(delta,!still,now);
     this.ui.played(delta, !still);
     if (!still) {
       this.combatEffects.update(delta);

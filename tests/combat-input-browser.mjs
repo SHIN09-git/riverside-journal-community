@@ -5,7 +5,7 @@ import {chromium} from 'playwright-core';
 import {createServer} from 'vite';
 import {newAdventure} from '../src/world/store.ts';
 import {white} from '../src/contracts/whitebriar.ts';
-import {clickTile} from './game-input.mjs';
+import {clickTile,seedProfileWorld} from './game-input.mjs';
 import {installSoundProbe,soundProbe} from './sound-probe.mjs';
 
 const output=process.argv[2] ?? 'output/playwright/combat-input';
@@ -87,25 +87,15 @@ async function play(browser,origin,enabled,muted=false,timed=false) {
   state.whitebriar.soldiers.forEach(soldier=>soldier.hp=0);
   Object.assign(state.player,{region:white.pass,x:18,y:11,facing:'right'});
   state.facts.visited.push(white.pass);
-  await page.evaluate(({state,muted})=>new Promise((resolve,reject)=>{
+  await page.evaluate(muted=>{
     localStorage.setItem('riverside.control-keys.v1',JSON.stringify({up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',
       interact:'KeyE',attack:'KeyK',ability:'KeyF',map:'KeyM',journal:'KeyJ',bag:'KeyI',pause:'Escape',target:'KeyQ'}));
     if(muted) {
       localStorage.setItem('riverside.sound.v1',JSON.stringify({muted:true}));
       localStorage.setItem('riverside.combat-fx','off');
     }
-    const open=indexedDB.open('riverside-journal',2);
-    open.onupgradeneeded=()=>{
-      open.result.createObjectStore('worlds');
-      open.result.createObjectStore('author_outbox',{keyPath:['worldId','branchId','eventId']})
-        .createIndex('by_sequence',['worldId','branchId','eventSeq']);
-    };
-    open.onerror=()=>reject(open.error);
-    open.onsuccess=()=>{
-      const db=open.result,tx=db.transaction('worlds','readwrite');
-      tx.objectStore('worlds').put(state,'current');tx.onabort=()=>reject(tx.error);tx.oncomplete=()=>{db.close();resolve();};
-    };
-  }),{state,muted});
+  },muted);
+  await seedProfileWorld(page,state,{dev:true});
   await page.goto(origin,{waitUntil:'commit'});
   await page.locator('canvas[aria-label]').waitFor({timeout:15000}).catch(error=>{
     throw Error(errors.join('\n') || error.message);

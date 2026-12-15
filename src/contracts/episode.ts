@@ -7,6 +7,7 @@ import { residentNames, worldPatch } from './world-patch';
 import {encounterBehavior,encounterDesign} from './encounter';
 import {localAppearanceId,persona,personKind,personRole,personView} from './people';
 import {singleUseWork,workId,workOption,workPlace} from './field-work';
+import {fieldSpec} from './field-activity';
 import {episodeFieldProblem} from './episode-work';
 import {abilityId} from './abilities';
 import {militaryBell} from './whitebriar';
@@ -71,6 +72,7 @@ const moment = z.strictObject({
   text: prose, reading:authoredReading.nullable().optional(), choices: z.array(choice).min(1).max(4)
 });
 export const episodeSchema = z.strictObject({
+  field:fieldSpec.optional(),
   playContract:playContract.nullable().optional(),
   route:routePlan.nullable().optional(),
   changes:z.array(worldPatch).max(8).optional(),
@@ -103,7 +105,7 @@ export const sceneEpisodeDraft=episodeDraft.extend({
 export const worldContext = z.strictObject({
   availableActivities:z.array(z.strictObject({id:z.string().max(240),title:z.string().max(240),action:z.string().max(2000)})).max(3).optional(),
   chapter:chapterContext.optional(),
-  frontier:z.strictObject({destination:word.nullable(),sword:z.boolean(),medicine:z.enum(['undecided','kept','given']),
+  frontier:z.strictObject({caravan:ref.optional(),destination:word.nullable(),sword:z.boolean(),medicine:z.enum(['undecided','kept','given']),
     used:z.boolean(),guardEvent:ref.optional(),inscription:z.boolean(),seal:z.boolean(),passport:z.boolean(),victory:ref.optional(),firstSite:ref.optional(),
     breadShelfSeenEvent:ref.optional(), ropeTraceEvent:ref.optional(), bell:militaryBell.optional(),
     companion:z.strictObject({name:z.literal('栗米'),bell:z.enum(['seek','shield']),found:z.number().int().nonnegative(),bond:ref}).optional(),
@@ -167,9 +169,10 @@ export function episodeShapeFor(world: WorldContext, structuredOutput=false, sha
   const patchOptions=structuredOutput ? movable.length
     ? [moveResident.extend({person:z.enum(movable)}),...fixedEdits] : fixedEdits : worldPatch.options;
   const edits=z.array(z.union(patchOptions)).max(8), changes=structuredOutput?edits:edits.optional();
-  const authoredShape=structuredChoices ? authoredEpisode.omit({fixtureActions:true}).extend({choiceContract}) : structuredOutput ? sharedOperations
-    ? authoredEpisode.omit({choiceContract:true}).extend({fixtureActions:episodeSchema.shape.fixtureActions.unwrap()})
-    : authoredEpisode.omit({fixtureActions:true,choiceContract:true}) : authoredEpisode;
+  const offeredEpisode=authoredEpisode.omit({field:true});
+  const authoredShape=structuredChoices ? offeredEpisode.omit({fixtureActions:true}).extend({choiceContract}) : structuredOutput ? sharedOperations
+    ? offeredEpisode.omit({choiceContract:true}).extend({fixtureActions:episodeSchema.shape.fixtureActions.unwrap()})
+    : offeredEpisode.omit({fixtureActions:true,choiceContract:true}) : authoredEpisode;
   const oldArea = z.enum(known), area = z.enum(['site',...known]);
   const reply = plainChoice.omit({via:true}).extend({
     next:plainChoice.shape.next.describe('要继续时填下一项 moment 的 id。每个可玩分支从 moments[0] 沿 next 进入，只有本分支结束才填 null。'),

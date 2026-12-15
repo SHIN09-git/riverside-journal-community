@@ -1,3 +1,4 @@
+import {assertFieldEnvelope} from './field-author.mjs';
 import {whitePlaceNames} from '../world/white-place-names.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -71,9 +72,9 @@ export function episodePrompt(request, feedback) {
     scope==='complete_scene' && '同场 decision 分岔要让玩家随后做不同的事，例如分别找两位不同的人搭档，或把两种回访证言 witness.at 留给不同的人。同一人换台词、同处改 evidence.key 都算同一路。收尾若是同一位见证人，给一项接上异地可动手的返场，将这一项的 chapterEnds 绑在返场后。写 outcome 时，玩家还没走到下一处。',
     '你为《无名旅人拒绝终章》正在游玩的存档写一件此刻会发生的事。按玩家真正做过的事和可查的因果续写，用 basisIndex 选取真实线索。玩家的倾向只表明想怎么做。已有地方的事可在当地兑现，明确要去的新地点要能抵达。',
     request.journey?.kind==='opening' &&
-      '玩家走到首站时，断旗关一定已经打通。开局快照用来选题。写出发和抵达时的情形，以实际可入场的时刻为准。届时守卫洛安在断旗关（'+white.pass+'）。如果后续要问他，可以用人物目标 '+white.rowan+'；仅在剧情确实要求人物在特定地点时声明 entity-at 依赖。快照中的开局位置不能当作抵达时的位置。',
+      '首站可以随商队抵达，不得假设玩家打赢过守卫。开局快照用来选题。写出发和抵达时的情形，以实际可入场的时刻为准。守卫位置必须按已核对的事实处理。如果后续要问他，可以用人物目标 '+white.rowan+'；仅在剧情确实要求人物在特定地点时声明 entity-at 依赖。快照中的开局位置不能当作抵达时的位置。',
     request.journey?.kind==='opening' &&
-      '首图用 episode.anchor="'+white.gate+'"、episode.route=null、site.open=true。site.open 只登记能往返的物理通道，玩家仍须真实解除断旗关的封锁才能通过。把首图的实质动作放在站内。关门处的出发选项只确认出发，choice.open=false。玩家可以暂不出发。首图入口无需交钱、交物或先去别处开路。',
+      '首图用 episode.anchor="'+white.gate+'"、episode.route=null、site.open=true。site.open 只登记能往返的物理通道，玩家可以经伊芙处的商队到达；若选择守村路线，则须真实解除断旗关的禁令后通过。把首图的实质动作放在站内。关门处的出发选项只确认出发，choice.open=false。玩家可以暂不出发。首图入口无需交钱、交物或先去别处开路。',
     openingConcert(request) && !scope &&
       '这张首站可以很小：在关外摆一个能直接到达的台口。使用 episode、site.open=true、site.scenery="recipe/inn-courtyard-v1"、site.music="market-reel"，音乐台初态 playing。一位本地乐手加一个可亲自做完的旁听选择就能成一场戏。听完曲终可用 rest-stage；不想留下也能回去。依照玩家原话决定是否邀请他参与。用能跨状态成立的简短物件名称和说明，舞台开演或歇息由真实物件显示。',
     openingConcert(request) && scope &&
@@ -168,7 +169,7 @@ function reviewEpisode(episode,request,editorial) {
   // Only the standard wishes promise these particular experiences. Free text can ask for other things.
   if(request.journey?.kind==='opening' || !request.journey && request.story?.origin===white.village) {
     const wish=request.journey?.goal ?? request.story?.detail,site=episode.site;
-    if(openingConcert(request) && (!site?.people.some(p=>p.fixture?.kind==='music-stage' && p.fixture.initial==='playing') ||
+    if(episode.field?.kind!=='recital' && openingConcert(request) && (!site?.people.some(p=>p.fixture?.kind==='music-stage' && p.fixture.initial==='playing') ||
       !site.people.some(p=>personRole(p.role))))
       throw Error('玩家选了听乐队演出。请让乐手和正在演出的舞台在首站出现。');
     if(wish===firstStops[2] && site && (!episode.moments.some(n=>n.choices.length>1) ||
@@ -254,6 +255,7 @@ function chapterOpensFromSource(episode,world,sourceRegion) {
 export async function writeEpisode(dir, raw, request, packageId, mechanism) {
   const {authorBasis: _basis,...content} = raw;
   assertChoiceActionBindings(content.episode ?? {});
+  assertFieldEnvelope(request,raw);
   const d = sceneEpisodeDraft.parse(content), draftSite=d.episode.site;
   const scope=mechanism?undefined:request.deliveryScope;
   const manualLayout=draftSite && 'width' in draftSite;

@@ -79,7 +79,7 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
       if(action==='news-wait') probe.explicitWaitInputs.push(Date.now());
       let key;
       if(action==='opening:confirm') key='intentConfirmedAt';
-      if((action==='close' || button.id==='x-close') && document.querySelector('[data-act="close"]')?.textContent==='收好路引') key='closingDialogueAt';
+      if((action==='caravan:defend' || action==='close' || button.id==='x-close') && document.querySelector('[data-act="close"]')?.textContent==='收好路引') key='closingDialogueAt';
       if(action==='white:sword') key='swordInputAt';
       if(key){const at=Date.now();probe.inputs[key]=at;void window.recordReviewInput?.({name:key,at});}
     },true);
@@ -200,7 +200,10 @@ export async function verifyAuthorPlay({page,saved,whenState,until,travel,origin
         {event:updated.whitebriar.destination.eventId,victory:updated.whitebriar.victory});
       await installed?.intent(updated);
       await crossing?.duringReading(updated.whitebriar.destination.eventId);
-      await (await revealReply(page,'收好路引')).click();
+      if (place===white.ivy && !updated.whitebriar.alarm) {
+        await reply('caravan:defend');
+        await whenState(s=>s.whitebriar.alarm && s.caravan==='defend','选择留下守村');
+      } else await (await revealReply(page,'收好路引')).click();
       await page.locator('dialog[open]').waitFor({state:'hidden'});
       return updated;
     }

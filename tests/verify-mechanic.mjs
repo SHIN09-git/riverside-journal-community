@@ -277,7 +277,7 @@ export async function playInstalledSluice({page,btn,saved,until,whenState,origin
   const frozen=await saved();
   await page.waitForTimeout(1250);
   assert.equal((await saved()).gameTick,frozen.gameTick);
-  const cached=await page.evaluate(async url=>!!(await (await caches.open('riverside-packages-v1')).match(url)),payload+'descriptor.json');
+  const cached=await page.evaluate(async url=>!!(await (await caches.open('riverside-packages-v1@'+document.documentElement.dataset.installation)).match(url)),payload+'descriptor.json');
   assert.ok(cached);
   let downloads=0;
   await page.goto('about:blank');await delay(2100);

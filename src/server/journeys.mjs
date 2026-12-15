@@ -14,7 +14,7 @@ import {generationFailure} from '../contracts/generation-feedback.ts';
 import {repriseDevice} from './playbooks.mjs';
 import {changedPremise} from '../contracts/candidate.ts';
 import {reviewedCoastCopyPatch,languageRepairPaths,assertTextRevision,assertReviewedStoryRevision,reviewedStoryCopyPaths,reviewedStoryCopyPatch,
-  openingGateReviewConflict,openingGateReviewVersion,readStoryCandidate,reviewedPlaybookCopyPatch} from './story-review.mjs';
+  openingGateReviewConflict,openingGateReviewVersion,readStoryCandidate,storyReviewInput,reviewedPlaybookCopyPatch} from './story-review.mjs';
 import { requestsSluice, writeMechanic } from './mechanic-author.mjs';
 import { worldContext } from '../contracts/episode.ts';
 import {sceneAuthoringContract} from '../contracts/scene-authoring.ts';
@@ -24,6 +24,7 @@ import { branchKey, observedBranches, observationsFor, receiveCheckpointEvents, 
 import { bindCandidate, eventFor, intentSpeaker, latestProblem, observedCauses, observedFacts, planPredicates, relevantExperience } from './candidates.mjs';
 import {white} from '../contracts/whitebriar.ts';
 import {adoptedComponent,applyBlueprint,reconcileBlueprint} from './blueprints.mjs';
+import {addFieldFacts,bindField,fieldRequest,verifyFieldOptions} from './field-author.mjs';
 import {registeredCoast} from './coast.mjs';
 import {addCoastFacts,bindCoast,verifyAlternates} from './coast-continuity.mjs';
 import {chapterIntentActor,upcomingIdentity,upcomingIntentActor} from '../contracts/chapter.ts';
@@ -122,6 +123,7 @@ const running = new Set(['queued', 'running', 'validating', 'publishing']);
 const resumable = new Set(['suspended','interrupted','timed_out','failed']);
 const generationDirectory = j => path.join(base,j.id);
 const checkStop = new WeakMap();
+const pendingCancellations = new WeakMap();
 const stopTimers = new WeakMap();
 const remoteQueries = new WeakMap();
 const remoteWatchers = new WeakMap();
@@ -298,8 +300,8 @@ function entryProgress(j) {
   if (!j.times.ready && !j.times.activationAcknowledged)
     return {entryState:'resources_loading',entryReason:'等待地图资源载入。'};
   const frontier = observationsFor(j.request.target)?.latest?.worldSummary.world?.frontier;
-  if (j.request.journey?.kind === 'opening' && frontier && !frontier.victory)
-    return {entryState:'blocked_by_gameplay',entryReason:'击败断旗关守门人后，才能通往新地图。'};
+  if (j.request.journey?.kind === 'opening' && frontier && !frontier.victory&&!frontier.caravan)
+    return {entryState:'blocked_by_gameplay',entryReason:'可从伊芙处随商队走，或先打开断旗关。'};
   if (!j.times.activationAcknowledged)
     return {entryState:'blocked_by_gameplay',entryReason:'地图已备好，等待接入当前世界。'};
   return {entryState:'ready',entryReason:null};
@@ -321,7 +323,7 @@ function productionSummary(j) {
   const resumable=!!canResume(j);
   const replacement=resumable && changedConnection(j);
   return {requestId:p.requestId,unitId:p.unitId,intentRevision:p.intentRevision,generationSeq:p.sequence,
-    productionStatus,verifiedCompletionPercent:Math.max(0,...p.checks.map(check=>milestones[check.id]?.[0] ?? 0)),
+    productionStatus,stopReason:p.stop?.reason,verifiedCompletionPercent:Math.max(0,...p.checks.map(check=>milestones[check.id]?.[0] ?? 0)),
     ...entry,budget:budgetView(p.budget),lastTransportEventAt:p.lastTransportEventAt ?? null,
     lastAuthorActivityAt:p.lastAuthorActivityAt ?? null,lastVerifiedArtifactAt:p.lastVerifiedArtifactAt ?? null,
     lastMilestone:p.lastMilestone ?? null,runIdentity:p.runIdentity ?? null,scope:p.scope,
@@ -408,7 +410,7 @@ function upcomingGeneration(j) {
   return {id:j.id,target:j.request.target,number:j.request.number,stage:j.stage,source:j.source,model:j.model,
     intent:j.request.story?.detail,journeyKind:'chapter',requestId:p.requestId,unitId:p.unitId,
     triggerEventId:j.request.upcoming.selectedAtEventId,
-    productionStatus:detail.productionStatus,verifiedCompletionPercent:detail.verifiedCompletionPercent,
+    productionStatus:detail.productionStatus,stopReason:detail.stopReason,verifiedCompletionPercent:detail.verifiedCompletionPercent,
     ...(j.stage==='failed' && {canRecheck:detail.canRecheck}),
     ...(detail.finalReview && {finalReview:true}),
     ...(detail.retryReading && {retryReading:true}),
@@ -481,7 +483,7 @@ async function recoverReviewReservation(j) {
   const last=j.attempts.at(-1),checkpoint=j.production.checkpoint;
   const read=last?.storyReview,proof=last?.validation;
   if(!read || last.providerCalls!==undefined || !['local_copy','local_basis','revalidate'].includes(last.kind) ||
-      !read.started || Object.keys(read).some(k=>!['started','draftHash','openingGate'].includes(k)) ||
+      !read.started || Object.keys(read).some(k=>!['started','draftHash','openingGate','reviewFingerprint','promptBytes'].includes(k)) ||
       !read.draftHash || read.draftHash!==checkpoint.artifact?.sha256 ||
       !proof?.complete || proof.kind!=='validation' || proof.jobId!==j.id || proof.sha256!==checkpoint.validation?.sha256 ||
       last.error!==worldQuotaMessage) return;
@@ -768,7 +770,12 @@ async function reconcileUpcomingPlans(branch) {
       }
       continue;
     }
-    if(!installed.has(j.hash)) void cancelRun(j).catch(reportReconcileError);
+    if(installed.has(j.hash)) continue;
+    const reason=plan && plan.status!=='cancelled'?'redirect':'cancel';
+    // Never hold a player heartbeat waiting for a remote author to stop.
+    // Local withdrawals, however, must be durable before we acknowledge the change.
+    if(running.has(j.stage)) void cancelRun(j,reason).catch(reportReconcileError);
+    else await cancelRun(j,reason);
   }
 }
 
@@ -788,7 +795,7 @@ async function updateEntryFacts(j,branch) {
   if (installed?.payload.entryCondition==='open-gate' && !j.times.actuallyPlayable) {
     j.entryGatePending = true;
   }
-  const gateId = branch.latest.worldSummary.world?.frontier?.victory;
+  const gateId = branch.latest.worldSummary.world?.frontier?.caravan??branch.latest.worldSummary.world?.frontier?.victory;
   const gate = gateId && eventFor(branch,gateId);
   if (j.entryGatePending && gate?.recordedAt && j.times.worldActivation) {
     j.times.actuallyPlayable ??= Math.max(j.times.worldActivation,gate.recordedAt);
@@ -893,7 +900,7 @@ function upcomingRequest(branch,context) {
     chainDepth:1,attemptAllowance:2
   });
   if(plan.derived)applyBlueprint(branch,request);
-  return addCoastFacts(branch,request,context);
+  return addFieldFacts(branch,addCoastFacts(branch,request,context),context);
 }
 
 function upcomingJob(branch,selected) {
@@ -1244,7 +1251,7 @@ function planFrom(branch, current, preview=false, diagnostics={}) {
   if (parent && !facts.declined.includes(parent.hash) && !selected.event.payload.terminal)
     req.planPredicates.push({kind:'declined',contentHash:parent.hash,value:false});
   if (current) req.number = current.request.number;
-  return addCoastFacts(branch,req);
+  return addFieldFacts(branch,addCoastFacts(branch,req));
 }
 function configuredLimit(name, fallback) {
   const value = Number(process.env[name] ?? fallback);
@@ -1260,7 +1267,7 @@ async function yieldToRestoredGame(branch) {
     // The old pages have left and a restored page needs the author. Keep the old actions available if someone returns.
     job.request.consideredEventIds=[];
     job.error='玩家已读取另一份进度，作者转去接续正在游玩的存档。';
-    await cancelJourney({...source,jobId:id});
+    await requestStop(job,'fork');
   }
 }
 let planning = false, planAgain = false;
@@ -1766,7 +1773,10 @@ async function finishStop(j, receipt) {
     run.handledAt = stop.settledAt;
     run.stopReceipt = {...receipt,at:stop.settledAt};
   }
-  if (stop.reason === 'pause') j.stage = settled ? 'suspended' : 'interrupted';
+  // A fork may retire a disposable background observation, never a player's route.
+  // Keep its trigger available to the old branch, not a suspended duplicate task.
+  if (stop.reason==='fork' && j.request.activity && !j.request.upcoming && !j.request.journey?.intentEventId) j.stage='cancelled';
+  else if (['pause','sync_offline','fork'].includes(stop.reason)) j.stage = settled ? 'suspended' : 'interrupted';
   else if (stop.reason === 'restart') j.stage = 'interrupted';
   else if (stop.reason === 'timeout') j.stage = 'timed_out';
   else j.stage = 'cancelled';
@@ -1791,18 +1801,21 @@ async function requestStop(j, reason) {
   if (!running.has(j.stage)) return;
   p.stop = {reason,state:'requested',at:clock.now(),authorWorkPending:!!p.activeTurn,phase:p.activeTurn};
   if (reason === 'timeout') j.times.timedOut = clock.now();
-  else if (reason !== 'pause') {
+  else if (!['pause','sync_offline','fork'].includes(reason)) {
     j.times.cancelled = clock.now();
     j.withdrawOnPublication = true;
   }
-  p.status = reason === 'pause' ? 'suspend_requested' : reason === 'timeout' ? 'timed_out' : 'cancelled';
+  p.status = ['pause','sync_offline','fork'].includes(reason) ? 'suspend_requested' : reason === 'timeout' ? 'timed_out' : 'cancelled';
   const pending = Promise.withResolvers();
   // A control request may be overtaken by another request. All waiters see the same receipt.
   void pending.promise.catch(() => {});
   checkStop.set(j,pending);
   const written = productionEvent(j,reason==='pause'?'suspend_requested':reason==='timeout'?'hard_limit':'cancel_requested');
-  if (ctl) ctl.abort(Error(reason === 'timeout' ? '本轮创作已用完总时间。' :
-    reason === 'pause' ? '玩家申请保留草稿并暂停。' : '玩家已结束这次生成。'));
+  if (ctl) ctl.abort(Object.assign(Error(reason === 'timeout' ? '制作时间不足，未自动加时。' :
+    reason === 'pause' ? '玩家申请保留草稿并暂停。' : reason==='sync_offline'?'等待游戏同步过久，已挂起。':'这次请求已结束。'),
+    {stopReason:reason,resume:['cancel','redirect'].includes(reason)?null:{
+      step:p.lastMilestone?.id??'start',draftRevision:p.checkpoint.artifact?.draftRevision??null,
+      remainingMs:productionLeft(p.budget),needsExtension:!!p.budget.reserveForReviewMs||productionLeft(p.budget)===0}}));
   else {
     try {
       await written;
@@ -2170,9 +2183,46 @@ function textRevisionRaw(raw, draft) {
   return {...raw,proposal:{...raw.proposal,content}};
 }
 
+// Only an actual wait on stale world confirmation may freeze the production
+// clock. An active or remotely unconfirmed author is never given free time.
+async function waitForConfirmedWorld(j,branch,signal) {
+  const p=j.production, b=p.budget, previous=p.status;
+  let timer, since, saving;
+  try {
+    await branch.waitForCurrent(signal,()=>{
+      if(p.activeTurn || pendingRemote(j) || p.stop || b.chargedSince==null || !productionLeft(b)) return;
+      clearProductionTimers(j);
+      stopProduction(b);
+      updateDeadline(j);
+      since=clock.monotonic();
+      b.syncSince=clock.now();
+      p.status='waiting_for_sync';
+      saving=productionEvent(j,'sync_started');
+      void saving.catch(reportReconcileError);
+      timer=clock.schedule(()=>void requestStop(j,'sync_offline').catch(reportReconcileError),180_000);
+    });
+  } finally {
+    if(since!==undefined) {
+      clock.clear(timer);
+      const elapsed=Math.max(0,Math.round(clock.monotonic()-since));
+      b.pureSyncMs=(b.pureSyncMs??0)+elapsed;
+      delete b.syncSince;
+      if(!signal.aborted && !p.stop && running.has(j.stage)) {
+        p.status=previous;
+        startProduction(b);
+        updateDeadline(j);
+        armProduction(j);
+      }
+      await saving;
+      await productionEvent(j,'sync_finished',{pureSyncMs:elapsed});
+    }
+  }
+  signal.throwIfAborted();
+}
+
 async function checkBasisRepair(j, pending, base, raw, signal) {
   const branch = observationsFor(j.request.target), p = j.production;
-  if (branch && j.request.planningFacts) await branch.waitForCurrent(signal);
+  if (branch && j.request.planningFacts) await waitForConfirmedWorld(j,branch,signal);
   signal.throwIfAborted();
   ensureCurrent(j,branch);
   const current = basisIssueFor(j,raw,branch);
@@ -2494,10 +2544,30 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
   await productionEvent(j,'milestone',{id:'structure',artifactHash:contentHash});
   if (j.source!=='mock' && draft.episode && !draft._mechanic) {
     const openingGate=openingGateEvidence(branch,j.request,draft);
+    const storyDraft=j.play?.openingPassage ? {...draft,episode:normalizeOpeningKitPassage(draft.episode,j.play.openingPassage)} : draft;
+    const coastal=registeredCoast(j.request) && !measurement.artifact?.internal && measurement.artifact ?
+      JSON.parse(await loadArtifact(j,measurement.artifact)) : undefined;
+    const reviewInput=storyReviewInput(j.request,storyDraft,fields,openingGate,measurement.copyFields,coastal);
+    const reviewFingerprint=hashJSON({target:j.request.target,intentRevision:j.production.intentRevision,
+      parent:j.request.upcoming?.parentChapterRoot,plan:j.request.upcoming,
+      dependencies:checkpoint.dependencies,draftHash,prompt:reviewInput.prompt});
+    if (checkpoint.approvedReview?.fingerprint===reviewFingerprint && !checkpoint.recoveredOutput) {
+      // Always rebuild and validate the real package, even on a review cache hit.
+      measurement.reusedReview=checkpoint.approvedReview.attemptId;
+      await productionEvent(j,'review_reused',{reviewFingerprint});
+    } else {
+    const b=j.production.budget;
+    const reserve=Math.min(60_000,Math.floor(b.initialLimitMs/10));
+    if(!checkpoint.recoveredOutput && !b.extensions.length && productionLeft(b)<reserve) {
+      b.reserveForReviewMs=reserve;
+      // requestStop resolves only after the controller unwinds. Never await it here.
+      void requestStop(j,'timeout').catch(reportReconcileError);
+      signal.throwIfAborted();
+    }
     // Persist the empty list before the review can be stopped at the quota
     // check. Legacy records with no list infer a call from storyReview.started.
     measurement.providerCalls ??= [];
-    const reading = measurement.storyReview = {started:clock.now(),draftHash,...(openingGate && {openingGate})};
+    const reading = measurement.storyReview = {started:clock.now(),draftHash,reviewFingerprint,promptBytes:Buffer.byteLength(reviewInput.prompt),...(openingGate && {openingGate})};
     j.production.status = 'reviewing';
     await productionEvent(j,'reading_story');
     const recovered = ['reviewing','review'].includes(checkpoint.recoveredOutput?.phase) ? checkpoint.recoveredOutput : null;
@@ -2513,9 +2583,6 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
     try {
       if (!recovered) await beginProviderTurn(j,measurement.token,'reviewing',signal);
       signal.throwIfAborted();
-      const storyDraft=j.play?.openingPassage ? {...draft,episode:normalizeOpeningKitPassage(draft.episode,j.play.openingPassage)} : draft;
-      const coastal=registeredCoast(j.request) && !measurement.artifact?.internal && measurement.artifact ?
-        JSON.parse(await loadArtifact(j,measurement.artifact)) : undefined;
       issues = await abortable(signal,readStoryCandidate(authors,dir,j.request,storyDraft,signal,stats=>{
         if (stats.turnSubmitted || stats.hostActivity==='awaiting_claim') point('submitted',stats.turnSubmitted);
         if (stats.hostActivity==='claimed') point('claimed');
@@ -2523,7 +2590,7 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
         if (stats.firstDelta || stats.hostActivity==='delivered') point('first_result',stats.firstDelta);
         if (stats.turnCompleted) point('provider_completed',stats.turnCompleted);
         return authorProgress(j,reading,valid,stats,'reviewing',measurement.token);
-      },measurement.token,fields,recoveredText,openingGate,measurement.copyFields,coastal));
+      },measurement.token,fields,recoveredText,openingGate,measurement.copyFields,coastal,reviewInput));
       markProviderHandled(j,measurement.token,'reviewing');
       if (recovered) delete checkpoint.recoveredOutput;
     } catch (error) {
@@ -2571,6 +2638,8 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
       const error = Error(report);
       error.draftDiagnosed = true;
       throw error;
+    }
+    checkpoint.approvedReview={fingerprint:reviewFingerprint,attemptId:measurement.token};
     }
   }
   if (replan) {
@@ -2649,7 +2718,7 @@ async function prepareRun(j, branch, signal) {
     }
   }
   if (branch && j.request.planningFacts && j.resumeSaved && !j.request.upcoming) {
-    await branch.waitForCurrent(signal);
+    await waitForConfirmedWorld(j,branch,signal);
     ensureCurrent(j,branch);
     retainDraftInputs(j,branch);
     delete j.candidate;
@@ -2907,12 +2976,12 @@ async function produce(j, ctl, dir) {
       p.status = 'validating';
       await productionEvent(j,'validating');
       if (branch && j.request.planningFacts) await timedJourneyStage(j,'wait_for_current',{before:'validation'},signal,()=>
-        branch.waitForCurrent(signal));
+        waitForConfirmedWorld(j,branch,signal));
       ensureCurrent(j,branch);
       built = await validatePlayable(j,dir,draft,measurement,signal,valid,branch);
-      if(j.request.upcoming && registeredCoast(j.request)) {
+      if(j.request.upcoming && (registeredCoast(j.request)||fieldRequest(j.request))) {
         alternatives=await timedJourneyStage(j,'check_alternatives',{contentHash:path.basename(built)},signal,()=>
-          verifyAlternates(j.request,draft,path.join(dir,'attempt-'+measurement.token,'checks'),
+          (fieldRequest(j.request)?verifyFieldOptions:verifyAlternates)(j.request,draft,path.join(dir,'attempt-'+measurement.token,'checks'),
             'river/event-'+j.id.replaceAll('-',''),signal),choices=>({options:Object.keys(choices??{}).length}));
         ensureCurrent(j,branch);
       }
@@ -2997,7 +3066,7 @@ async function produce(j, ctl, dir) {
     j.hash = path.basename(built);
     await timedJourneyStage(j,'final_publish',{contentHash:j.hash},signal,timing=>publishBuilt(built,async () => {
       if (branch && j.request.planningFacts) await timedJourneyStage(j,'wait_for_current',{before:'publication'},signal,()=>
-        branch.waitForCurrent(signal));
+        waitForConfirmedWorld(j,branch,signal));
       signal.throwIfAborted();
       if (!valid() || j.stage !== 'validating') throw Error('投递已取消。');
       j.stage = 'publishing';
@@ -3076,7 +3145,7 @@ async function promoteUpcoming(j,branch,context) {
     check();
     const request=upcomingBindingRequest(j,branch,context);
     if(!request) throw Error('原来的出发地点在当前世界不可用。');
-    const {draft,variant}=bindCoast(j.request,request,JSON.parse(await loadArtifact(j,artifact)),j.prepared.alternatives);
+    const {draft,variant}=(fieldRequest(j.request)?bindField:bindCoast)(j.request,request,JSON.parse(await loadArtifact(j,artifact)),j.prepared.alternatives);
     const suffix=p.lastBindingAttempt===j.attempt?'-'+randomUUID():'';
     p.lastBindingAttempt=j.attempt;
     const candidateDir=path.join(dir,'binding-'+j.attempt+suffix);
@@ -3313,7 +3382,11 @@ export async function resumeJourney(raw) {
   // A stopped host draft belongs to the game. Its next turn must be claimable by the current chat.
   const selected = savedConfig?.route === 'host' || control.useCurrentAuthor || control.authorPreference
     ? authorSettings({...j.request,authorPreference:preference}) : undefined;
-  if (control.extensionMs) extendProduction(p.budget,control.extensionMs);
+  if (p.budget.reserveForReviewMs && !control.extensionMs) throw Error('剩余制作时间不足一次审读，需要确认追加预算。');
+  if (control.extensionMs) {
+    extendProduction(p.budget,control.extensionMs);
+    delete p.budget.reserveForReviewMs;
+  }
   if (productionLeft(p.budget)<=0) throw Error('制作时间已经用完。需要追加预算才能继续。');
   if(j.prepared && j.request.upcoming) {
     delete j.times.timedOut;
@@ -3362,8 +3435,25 @@ export async function resumeJourney(raw) {
   return summary(j);
 }
 
-async function cancelRun(j) {
-  if (running.has(j.stage)) await requestStop(j,'cancel');
+async function saveCancellation(j) {
+  // Concurrent heartbeats share the write. A failed write leaves a retry marker,
+  // so the in-memory 'cancelled' stage cannot turn the next heartbeat into a false ack.
+  const pending = pendingCancellations.get(j);
+  if (pending) return pending;
+  const saved = productionEvent(j,'cancelled');
+  pendingCancellations.set(j,saved);
+  try {
+    await saved;
+    pendingCancellations.delete(j);
+  } catch (error) {
+    pendingCancellations.set(j,null);
+    throw error;
+  }
+}
+
+async function cancelRun(j,reason='cancel') {
+  if (pendingCancellations.has(j)) return saveCancellation(j);
+  if (running.has(j.stage)) await requestStop(j,reason);
   else if (j.stage==='published' && j.hash && !j.deliveryState) {
     delivery(j,await requestWithdrawal(j.request.target,j.hash));
     await productionEvent(j,'offer_withdrawn');
@@ -3375,7 +3465,7 @@ async function cancelRun(j) {
     j.stage = 'cancelled';
     j.times.cancelled = clock.now();
     if (j.production) j.production.status = 'cancelled';
-    await productionEvent(j,'cancelled');
+    await saveCancellation(j);
   }
 }
 

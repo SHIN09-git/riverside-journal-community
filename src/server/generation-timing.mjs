@@ -56,7 +56,7 @@ export function writingScope(world,trigger,timing) {
   const frontier=world.frontier;
   const promise=world.promises?.find(p=>['progress','deferred'].includes(p.state) && p.nextStep);
   let availableAction=null,estimatedMs=null;
-  if(frontier && !frontier.victory && frontier.destination) {
+  if(frontier && !frontier.victory&&!frontier.caravan && frontier.destination) {
     availableAction=frontier.sword?'护住村口，去断旗关查看守门人或军令':'看看停在村东的马车，再去找掌柜玛菈';
     estimatedMs=[30000,150000];
   } else if(promise) {

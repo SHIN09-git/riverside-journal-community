@@ -142,6 +142,8 @@ export class GameAudio {
   private bandPosition=0;
   private bandBuffer?:AudioBuffer;
   private atPerformance=false;
+  /** Foreground, controllable stage time only; not proof that a human heard the music. */
+  stageElapsed=0;
   private voiceBuffers=new Map<Recording,Promise<AudioBuffer|undefined>>();
   private voiceDone?:(failed:boolean)=>void;
   private activeVoice?: AudioBufferSourceNode;
@@ -174,6 +176,7 @@ export class GameAudio {
       const before=previous;previous=state;
       const here=world.catalog.get(state.player.region),moved=before.player.region!==state.player.region || !same(before.player,state.player);
       const playing=performing(here);
+      if(!playing||!this.atPerformance||before.player.region!==state.player.region)this.stageElapsed=0;
       if(moved || before.whitebriar!==state.whitebriar || events.length || presentation.length || this.atPerformance!==playing) {
         this.atPerformance=playing;
         this.location=soundLocation(here,state);this.mixField();
@@ -464,7 +467,8 @@ export class GameAudio {
     const done=this.voiceDone;this.voiceDone=undefined;
     done?.(failed);
   }
-  frame(playing:boolean,mode:ListeningMode=playing?'field':'away') {
+  frame(playing:boolean,mode:ListeningMode=playing?'field':'away',delta=0) {
+    if(playing&&this.atPerformance&&!document.hidden&&document.hasFocus())this.stageElapsed+=Math.max(0,Math.min(delta,150));
     const next=document.hidden || !document.hasFocus()?'away':mode;
     if(next===this.listening) return;
     this.listening=next;

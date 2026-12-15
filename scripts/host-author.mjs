@@ -21,7 +21,7 @@ try {
   if (health.app !== 'riverside-journal' || health.instanceId !== instanceId) throw Error('此端口不是这份安装的游戏。');
   const token = await readFile(path.join(runtimeDir,hostKeyFile),'utf8');
   const {worker,host,model,effort} = values;
-  const body = JSON.stringify(action === 'next' ? {action,worker,host,model,effort} :
+  const body = JSON.stringify(action === 'next' ? {action,worker,host,model,effort,protocol:2} :
     {action,worker,id:values.id,text:(await readFile(values.file,'utf8')).replace(/^\uFEFF/,'')});
   const until = Date.now()+seconds*1000;
   for (;;) {

@@ -1,3 +1,4 @@
+import {scoped} from './install';
 import { z } from 'zod';
 import {
   checkDescriptor,
@@ -18,6 +19,9 @@ import {restoreEdits} from '../world/patches';
 import {retainVisitedPassages} from '../world/navigation';
 import {restoreMechanic} from '../world/mechanisms';
 import {checkEncounters} from '../world/encounters';
+import {validateLetter} from '../world/night-letter';
+import {caravanRoutes} from '../world/caravan';
+import {validateFields} from '../world/field';
 import {validateVale} from '../world/moon-vale';
 import {restorePromises} from '../world/promises';
 import type { SaveCoordinator } from '../world/save';
@@ -30,7 +34,7 @@ async function fetchOk(url: string, options: RequestInit = {}) {
 export async function loadPackage(hash: string): Promise<PreparedMap> {
   hashSchema.parse(hash);
   const base = '/packages/' + hash + '/';
-  const cache = await globalThis.caches?.open('riverside-packages-v1').catch(() => undefined);
+  const cache = await globalThis.caches?.open(scoped('riverside-packages-v1')).catch(() => undefined);
   const descriptorUrl = base + 'descriptor.json';
   async function read(get: (url: string) => Promise<Response>) {
     const d = await checkDescriptor(await (await get(descriptorUrl)).json(), hash);
@@ -128,9 +132,11 @@ export async function restoreWorld(raw: unknown, buildId: string, load = loadPac
   }
   catalog=restoreEdits(state,catalog);
   for(const pack of packs) if(pack.region.mechanic) catalog=restoreMechanic(state,catalog,pack);
-  catalog=retainVisitedPassages(state,catalog);
+  catalog=retainVisitedPassages(state,caravanRoutes(state,catalog));
   checkEncounters(state,catalog);
   validateVale(state,catalog);
+  validateFields(state,catalog);
+  validateLetter(state,catalog);
   restoreSaveFooting(state, catalog);
   restoreMechanicExperiences(state,packs);
   restorePromises(state,packs);

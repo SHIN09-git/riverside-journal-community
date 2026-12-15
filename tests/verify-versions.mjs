@@ -1,19 +1,11 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {writeFile} from 'node:fs/promises';
-import {enterGame,revealReply} from './game-input.mjs';
+import {enterGame,revealReply,readGameData} from './game-input.mjs';
 
 export async function verifyVersions({page,btn,saved,until,whenState,art,errors}) {
   const action=label=>page.locator('[data-act="'+label+'"]').click();
-  const rows=(store,key)=>page.evaluate(({store,key})=>new Promise((resolve,reject)=>{
-    const open=indexedDB.open('riverside-journal');
-    open.onsuccess=()=>{
-      const db=open.result,tx=db.transaction(store);
-      const req=key===undefined?tx.objectStore(store).getAll():tx.objectStore(store).get(key);
-      req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
-      tx.oncomplete=()=>db.close();
-    };
-  }),{store,key});
+  const rows=(store,key)=>readGameData(page,store,key);
   const before=await saved();assert.equal(before.schemaVersion,1);
   await page.keyboard.press('e');await btn('先替你收麦').click();
   await whenState(s=>s.quest.stage==='active','旧客户端接下委托');

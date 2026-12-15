@@ -2,6 +2,7 @@ import path from 'node:path';
 import {readFile,writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {readTrace} from './continuity-trace.mjs';
+import {worldCosts} from './world-costs.mjs';
 
 const finite=Number.isFinite, round=v=>Math.round(v*1000)/1000;
 const axis=e=>[e.worldId,e.branchId,e.order].join('/');
@@ -128,6 +129,9 @@ function summarizeRow(key,trace,readings,jobs){
   return {key,kind:accepted?.kind??'unknown',opening:journeys.some(j=>j.opening),order:current.order,
     journeyIds:journeys.map(j=>j.jobId),planId:current.planId,revision:current.revision,hash,stage:current.stage,state,
     time:Object.fromEntries(Object.entries(times).map(([k,e])=>[k,e?.at??null])),
+    // Do not count a ready route as a verified entry. Legacy waitMs still measures D→T.
+    entryWaitMs:D&&entered&&finite(distance)?(distance<=0?0:dt(D,entered,'demand-to-entry')):null,
+    entryLowerBoundMs:D&&!entered?dt(D,cutoff,'unentered'):null,
     demandVia:D?.reason,demands:client.filter(m=>m.kind==='departureDemand').length,waitMs:wait,
     netWaitMs:finite(distance)&&finite(gateOffset)?round(Math.max(0,distance-Math.max(0,gateOffset))):null,
     observedWaitMs:stalled?dt(D,cutoff,'unresolved'):null,observationEnd:stalled?cutoff.at:null,
@@ -234,7 +238,7 @@ export function analyze(trace) {
       unresolved:privateChecks.filter(s=>s.result==='unknown').length},
     blueprints:{finalized:plans.filter(p=>p.result!=='open').length,reused:plans.filter(p=>p.verified).length,
       pending:plans.filter(p=>p.result==='open').length,records:plans},
-    costs:resourceAccount(trace,adopted),
+    costs:resourceAccount(trace,adopted),worldCosts:worldCosts(rows,trace),
     stageDurations:Object.fromEntries([...new Set(stages.map(s=>s.stage))].map(k=>[k,distribution(stages.filter(s=>s.stage===k).map(s=>s.durationMs))])),
     phases:Object.fromEntries([...new Set(jobs.flatMap(j=>Object.keys(j.phases??{})))].map(k=>[k,distribution(jobs.map(j=>j.phases[k]).filter(finite))])),
     activeMs:sum(jobs.map(j=>j.events.at(-1)?.activeMs??0)),

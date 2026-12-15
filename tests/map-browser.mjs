@@ -1,4 +1,4 @@
-import { clickTile, enterGame, revealReply } from './game-input.mjs';
+import {clickTile, enterGame, revealReply,readSavedWorld} from './game-input.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, stat, cp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -77,23 +77,7 @@ async function openProfile(slot, setup, legacy=false) {
   await enterGame(page);
 }
 const button = (name) => page.getByRole('button', { name, exact: true });
-async function saved() {
-  return page.evaluate(
-    () =>
-      new Promise((resolve, reject) => {
-        const open = indexedDB.open('riverside-journal');
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const db = open.result,
-            tx = db.transaction('worlds'),
-            q = tx.objectStore('worlds').get('current');
-          q.onsuccess = () => resolve(q.result);
-          q.onerror = () => reject(q.error);
-          tx.oncomplete = () => db.close();
-        };
-      })
-  );
-}
+const saved=()=>readSavedWorld(page);
 async function until(test, label) {
   let latest;
   for (let i = 0; i < 175; i++) {
@@ -152,11 +136,13 @@ try {
   for (let i = 0; i < 120; i++) {
     try {
       health = await (await fetch(origin + '/api/health')).json();
+      if (health.status !== 'ok') { await delay(120); continue; }
       break;
     } catch {
       await delay(150);
     }
   }
+  assert.equal(health?.status,'ok');
   assert.ok(['M1', 'M2', 'M3'].includes(health?.stage));
   buildId=health.buildId;
   await mkdir(art, { recursive: true });
@@ -267,7 +253,9 @@ try {
   assert.deepEqual(paused, { ...active, gameTick: active.gameTick + 5, stateRevision: active.stateRevision + 1 });
   // Submit an intentionally delayed autosave through the project's real IndexedDB writer, only in this temporary profile.
   const { outputFiles } = await bundle({
-    entryPoints: [path.join(root, 'src/world/save.ts')], bundle: true, write: false,
+    stdin: { resolveDir: root, loader:'ts', contents:
+      "import {identify} from './src/runtime/install'; identify(document.documentElement.dataset.installation); export {SaveCoordinator} from './src/world/save';" },
+    bundle: true, write: false,
     platform: 'browser', format: 'esm', target: 'es2022'
   });
   await page.evaluate(
@@ -318,7 +306,7 @@ try {
   });
   assert.deepEqual(await saved(), last);
   const exactDescriptor='/packages/'+ref.contentHash+'/descriptor.json';
-  assert.equal(await page.evaluate(async url=>(await (await caches.open('riverside-packages-v1')).match(url))?.ok,exactDescriptor),true);
+  assert.equal(await page.evaluate(async url=>(await (await caches.open('riverside-packages-v1@'+document.documentElement.dataset.installation)).match(url))?.ok,exactDescriptor),true);
   assert.deepEqual(pinned,[],'重开应直接用本机留存的精确版本');
   assert.equal(await page.locator('#region-name').innerText(), '北方集市');
   const other = await ctx.newPage();
@@ -327,7 +315,7 @@ try {
   assert.equal(await other.locator('canvas').count(), 0);
   await other.close();
   await page.bringToFront();
-  assert.equal(await page.evaluate(async url=>(await caches.open('riverside-packages-v1')).delete(url),exactDescriptor),true);
+  assert.equal(await page.evaluate(async url=>(await caches.open('riverside-packages-v1@'+document.documentElement.dataset.installation)).delete(url),exactDescriptor),true);
   await page.route(descriptorUrl, (r) => r.fulfill({ status: 404, body: 'missing' }));
   await page.reload();
   await page.getByRole('heading', { name: '暂时无法打开无名旅人拒绝终章' }).waitFor();

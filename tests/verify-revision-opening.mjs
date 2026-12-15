@@ -121,8 +121,8 @@ export async function verifyRevisionOpening({page,saved,whenState,until,origin,a
     await page.reload();await enterGame(page);await object(white.ivy);
     assert.equal(await say(),report.pages.farewell);
     assert.deepEqual((await saved()).whitebriar.destination,fixed.whitebriar.destination);
-    await button('close').click();await page.locator('dialog').waitFor({state:'hidden'});
-    const alarm=await whenState(s=>s.whitebriar.alarm && !s.whitebriar.sword,'收尾后响钟');
+    await button('caravan:defend').click();await page.locator('dialog').waitFor({state:'hidden'});
+    const alarm=await whenState(s=>s.caravan==='defend' && s.whitebriar.alarm && !s.whitebriar.sword,'选择守村后响钟');
     report.followup={alarmHud:await hud(page),soldiers:alarm.whitebriar.soldiers.map(s=>s.hp)};
     assert.match(report.followup.alarmHud,/玛菈，拿短剑和伤药/);
     assert.equal(await page.locator('#mini-target').getAttribute('title'),'旅店掌柜玛菈');

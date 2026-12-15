@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { enterGame, revealReply, clickTile } from './game-input.mjs';
+import {enterGame, revealReply, clickTile,readSavedWorld} from './game-input.mjs';
 import { walker } from './verify-water-day.mjs';
 import { readPlayWorld } from './play-world.mjs';
 
@@ -40,14 +40,7 @@ try {
     recordVideo:{dir:temp,size:{width:960,height:676}}});
   page=await context.newPage();video=page.video();
   page.on('pageerror',error=>errors.push(error.message));
-  const saved=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
-    const open=indexedDB.open('riverside-journal');
-    open.onerror=()=>reject(open.error);
-    open.onsuccess=()=>{
-      const db=open.result,tx=db.transaction('worlds'),req=tx.objectStore('worlds').get('current');
-      tx.oncomplete=()=>db.close();req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result);
-    };
-  }));
+  const saved=()=>readSavedWorld(page);
   async function whenState(match,label) {
     for(let attempt=0;attempt<220;attempt++){
       const state=await saved();

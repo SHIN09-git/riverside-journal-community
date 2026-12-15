@@ -1,3 +1,4 @@
+import {scoped} from './install';
 import type {Mark,ReadingMark,ScreenTotals} from '../contracts/continuity';
 import type {PlayerEventV2} from '../contracts/observation';
 import type {JourneyChapter,UpcomingPlan} from '../contracts/chapter';
@@ -20,7 +21,7 @@ export class JourneyTrace {
   private storage:string;
   constructor(private world:WorldStore,private run=crypto.randomUUID(),private sample?:()=>ScreenTotals) {
     this.previous=world.state;
-    this.storage='riverside.measure.v1.'+world.state.worldId+'.'+world.state.branchId;
+    this.storage=scoped('riverside.measure.v1.'+world.state.worldId+'.'+world.state.branchId);
     try {
       const saved=JSON.parse(localStorage.getItem(this.storage)??'[]');
       if(Array.isArray(saved))this.outbox=saved.filter(e=>e?.worldId===world.state.worldId && e?.branchId===world.state.branchId);
@@ -57,6 +58,12 @@ export class JourneyTrace {
     this.save();
     void this.flush();
   }
+  private waitingForControl?:Mark;
+  controllable(){
+    const pending=this.waitingForControl;if(!pending)return;
+    this.waitingForControl=undefined;
+    if(pending.region===this.world.state.player.region)this.mark(pending,true);
+  }
   demand(reason:string,region?:string) {
     const {state:s,catalog}=this.world,c=currentChapter(s),plan=pending(s.upcomingPlan);
     if(!c)return;
@@ -91,6 +98,7 @@ export class JourneyTrace {
     if(change==='activation')for(const ref of s.activePackages.slice(previous.activePackages.length)){
       this.mark({kind:'activated',...keys,hash:ref.contentHash,region:ref.regionId});
     }
+    if(s.caravanEvent&&!previous.caravanEvent)this.mark({kind:'gateOpen',...keys,eventId:s.caravanEvent});
     if(s.whitebriar?.victory && !previous.whitebriar?.victory)this.mark({kind:'gateOpen',...keys,eventId:s.whitebriar.victory});
     let here=previous.player.region;
     for(const e of batch??[]){
@@ -126,8 +134,10 @@ export class JourneyTrace {
         this.mark({kind:'withdrawn',...planKeys(previousOrder),eventId,reason:'cancel'});
       else if(e.kind==='region_entered') {
         here=e.payload.to;
-        if(!previous.facts.visited.includes(here)&&chapterRegions(s,this.world.catalog,c).some(r=>r.id===here))
-          this.mark({kind:'entered',...keys,eventId,region:here,hash:this.world.catalog.all[here]?.contentHash},true);
+        if(!previous.facts.visited.includes(here)&&chapterRegions(s,this.world.catalog,c).some(r=>r.id===here)){
+          const info={...keys,eventId,region:here,hash:this.world.catalog.all[here]?.contentHash};
+          this.mark({kind:'entered',...info},true);this.waitingForControl={kind:'controllable',...info};
+        }
       }else if(e.origin==='player' && ['choice_committed','postcard_printed','combat_evaded','mechanism_adjusted','mechanism_crossed','combat_hit','goods_traded','work_completed'].includes(e.kind)) {
         if(!chapterRegions(s,this.world.catalog,c).some(r=>r.id===here)) continue;
         if(e.kind==='choice_committed'&&e.payload.opportunityId!==here)continue;

@@ -45,7 +45,9 @@ try{
  const gameName='无名旅人拒绝终章';
  assert.equal(await page.locator('h1').innerText(),gameName);
  await page.locator('.opening-art canvas').waitFor();
- const version=JSON.parse(await readFile(path.join(root,'package.json'),'utf8')).version;
+ const {version,scripts}=JSON.parse(await readFile(path.join(root,'package.json'),'utf8'));
+ assert.equal(scripts.sample,'node scripts/play-sample.mjs');
+ assert.deepEqual(await readFile(path.join(root,'scripts/play-sample.mjs')),await readFile(new URL('../scripts/play-sample.mjs',import.meta.url)));
  assert.equal(await page.locator('#version').innerText(),'v'+version);
  await page.screenshot({path:'output/public-invitation.png'});
  const prompt=await page.locator('#prompt').inputValue();

@@ -6,6 +6,7 @@ import {sceneAuthoringContract} from '../contracts/scene-authoring';
 import { episodeState, fixtureActionAt, fixtureTransitions, inArea, reachArea, type Choice, type Moment, type Signal, type WorldContext } from '../contracts/episode';
 import type { World } from './store';
 import type { PlayerEventV2 } from '../contracts/observation';
+import {fieldFinish} from './field';
 import { appendEvent, containsEvent, eventIdAt } from './events';
 import {enactPromises,promiseSettlementProblem} from './promises';
 import type { CandidateFacts, ExperienceRecord } from '../contracts/candidate';
@@ -304,7 +305,7 @@ export function authorWorld(s: World, catalog: RegionCatalog): WorldContext {
     ...(chapterView && {chapter:chapterView}),
     ...(opening && {frontier:{destination:opening.destination?.words ?? null,sword:opening.sword,
       medicine:opening.medicine,used:opening.used,guardEvent:opening.guardEvent,inscription:opening.inscription,
-      seal:opening.seal,passport:!!opening.victory,victory:opening.victory,
+      seal:opening.seal,passport:!!opening.victory,victory:opening.victory,...(s.caravanEvent&&{caravan:s.caravanEvent}),
       ...(opening.breadShelfSeenEvent && {breadShelfSeenEvent:opening.breadShelfSeenEvent}),
       ...(opening.vale?.bell && opening.vale.bond && {companion:{name:'栗米' as const,bell:opening.vale.bell,
         found:opening.vale.finds?.length ?? 0,bond:opening.vale.bond}}),
@@ -497,6 +498,7 @@ export function playerChoice(s: World, catalog: RegionCatalog, id: string, nodeI
   if (Object.values(s.experienceLedger ?? {}).some(x => x.regionId===id && x.state==='declined')) return;
   const { node } = episodeState(r.episode, s.decisions?.[id]);
   if (!node || node.id !== nodeId || node.on !== 'choice' || !Number.isInteger(index)) return;
+  if(r.episode.field&&node.id==='field-'+r.episode.field.kind&&!fieldFinish(s,r,index))throw new PatchConflict('先在现场完成操作。');
   const kind=fieldTrial(r.episode,node);
   if(kind && (node.trial || moves!==undefined) && !acceptsTrial(kind,r.seed,moves)) throw new PatchConflict('再试试，机关还没有解开。');
   const choice=node.choices[index];

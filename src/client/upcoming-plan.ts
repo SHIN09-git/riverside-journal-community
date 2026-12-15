@@ -1,3 +1,4 @@
+import {fieldClues,possibleRoads} from '../world/possible-roads';
 import {inReach,type RegionCatalog} from '../../content/seed/regions';
 import {nightSky} from '../world/stargazing';
 import {shoal,nextFish} from '../world/waterside';
@@ -10,17 +11,19 @@ import {escapeHtml as esc} from './text';
 
 type Plan=NonNullable<World['upcomingPlan']>;
 type Progress=Pick<Plan,'planId'|'revision'> & {status:UpcomingPlanStatus;
-  generation?:{productionStatus?:string;canResume?:boolean;canRecheck?:boolean;finalReview?:boolean;retryReading?:boolean;authorChanged?:boolean;nextAuthor?:string;budget?:{remainingProductionMs:number;initialLimitMs?:number}}};
+  generation?:{productionStatus?:string;stopReason?:string;canResume?:boolean;canRecheck?:boolean;finalReview?:boolean;retryReading?:boolean;authorChanged?:boolean;nextAuthor?:string;budget?:{remainingProductionMs:number;reserveForReviewMs?:number;initialLimitMs?:number}}};
 export const nextStopLabels:Record<UpcomingPlanStatus,string>={stop_unknown:'上份路引的停笔回执还没到，暂不重复委托',queued:'已记下，等候准备',preparing:'正在准备下一站',prepared:'路引已备好',
   binding:'正在核对出发时的情况',promoted:'下一站可以出发',cancelled:'已撤回',stale:'原路引已不适用',budget_exhausted:'作者额度已用完，这份路引仍留在手记里',failed:'这次准备未能完成'};
 const button=(action:string,text:string)=>'<button class="action" data-act="'+esc(action)+'">'+esc(text)+'</button>';
 
 const steps:Record<string,string>={
-  validating:'正在检查下一站的地图',repairing:'正在修订下一站的草稿',reviewing:'正在审读下一站的任务和对白',
+  waiting_for_sync:'正在等待游戏同步，已保存进度，等待不计制作时间',validating:'正在检查下一站的地图',repairing:'正在修订下一站的草稿',reviewing:'正在审读下一站的任务和对白',
   packaging:'正在整理下一站的地图',waiting_auth:'下一站的作者需要登录',waiting_approval:'下一站的作者正在等候授权',
   provider_retry:'下一站的作者正在重试'
 };
 export function nextStopLabel(status:UpcomingPlanStatus,job?:Progress['generation']) {
+  if(status==='failed' && job?.stopReason==='sync_offline') return '游戏同步中断，路引和进度已保留';
+  if(status==='failed' && job?.productionStatus==='timed_out') return job.budget?.reserveForReviewMs?'余量不足，审读前已停笔，尚未发单':'制作超时，路引和已有进度已保留';
   if(status==='failed' && job?.canResume && job.productionStatus==='suspended') return '路引已保留，可以继续';
   if(status==='preparing' && job?.productionStatus && Object.hasOwn(steps,job.productionStatus)) return steps[job.productionStatus];
   return nextStopLabels[status];
@@ -45,7 +48,7 @@ export function nextStopStatus(s:World,live?:Progress) {
 // decide reachability, progress and rewards. Neither is a departure condition.
 export function wayside(s:World,c:RegionCatalog){
   const here=c.all[s.player.region];
-  if(!s.whitebriar?.victory || !here?.episode?.site || localEncounters(s).some(activeEncounter))return;
+  if(!(s.whitebriar?.victory||s.caravan==='join') || !here?.episode?.site || localEncounters(s).some(activeEncounter))return;
   const sky=nightSky(s,c);
   if(sky?.open)return;
   const pool=shoal(c,here);
@@ -104,7 +107,7 @@ export function tripNotice(s:World) {
 export function chapterChoices(s:World,c:RegionCatalog,originId?:string,allowTrips=true) {
   const chapter=currentChapter(s);
   if(!chapter?.result) return '';
-  if(!s.whitebriar?.victory) return '<p>先打开断旗关，再回来定下一段旅程。</p>'+button('close','合上手记');
+  if(!(s.whitebriar?.victory||s.caravan==='join')) return '<p>向伊芙报名随商队出发，或打开断旗关后再定下一段旅程。</p>'+button('close','合上手记');
   const from=originId && chapterPlace(s,c,originId);
   const next=from || chapterPlace(s,c);
   if(!next) return '<p>回到有人带路的地方，或找一块路牌，就能再出发。</p>'+button('close','合上手记');
@@ -132,12 +135,16 @@ export function nextStopPage(s:World,c:RegionCatalog,live?:Progress,originId?:st
   }
   const job=pending && live?.planId===plan.planId && live.revision===plan.revision?live.generation:undefined;
   const resume=status==='failed' && job?.canResume;
-  const extra=resume && job.budget?.remainingProductionMs===0;
+  const extra=resume && (job.budget?.remainingProductionMs===0 || !!job.budget?.reserveForReviewMs);
   const note=departureNote(s,c,live);
   const summary=plan && status?'<p><strong>'+esc(plan.words)+'</strong></p><p role="status">'+esc(nextStopLabel(status,job))+'</p>'+
     (job?.authorChanged?'<p>待接手 · '+esc(job.nextAuthor ?? '当前作者')+'</p>':'')+
     (note?(!resume?'<p>'+esc(note.action)+'</p>':'')+(note.location?'<p class="book-place">出发处 · '+esc(note.location)+'</p>':''):''):'';
-  const form=active && place?'<label for="upcoming-intent">办完眼前的事，接下来想去哪里？</label>'+
+  const roads=possibleRoads(s,c),clues=fieldClues(s,c);
+  const suggestions=(clues?'<p>'+esc(clues)+'</p>':'')+
+    (roads.length?'<p class="book-place">顺路想想 · 选了只填入草稿</p><div class="book-actions">'+
+      roads.map(road=>button('consider:'+road.id,road.label)).join('')+'</div>':'');
+  const form=active && place?suggestions+'<label for="upcoming-intent">办完眼前的事，接下来想去哪里？</label>'+
     '<input id="upcoming-intent" required minlength="2" maxlength="100" placeholder="写下想去的地方或想做的事">'+
     '<p class="book-place">出发处　'+esc(place.region.name)+' · '+esc(place.place.name)+'</p><div class="book-actions">'+
     button('upcoming-save',pending?'改成这个打算':'请先准备路引')+'</div>':'';

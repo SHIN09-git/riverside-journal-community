@@ -1,0 +1,467 @@
+/* 灯下行记 · A dark field kit, warm paper for reading, amber for actions.
+   Do not scale the canvas or paint text into images. All measurements
+   inherit the existing UI / reading scales; only trim and ink use px. */
+:root {
+  --way-night:#28243c;
+  --way-field:#28243cf5;
+  --way-edge:#d8ab6b;
+  --way-accent:#ffd28a;
+  --way-ivory:#fff6df;
+  --way-ribbon:#863b46;
+  --way-ink:#352638;
+  --way-sub:#694958;
+  --way-press:#ffcf78;
+  --way-rule:1px solid #a77b55;
+  --way-title:'Noto Serif CJK SC','Songti SC','STSong','SimSun',var(--body-font);
+  --way-paper:linear-gradient(111deg,#f8e6c9,#fff9e9 16%,#fff7e3 80%,#f8e6c9);
+  --way-shadow:0 0 0 2px #28243c,0 4px 0 1px #211c2c70,0 7px 16px #271c3636;
+  --way-shore:url('./waybook-shore.svg');
+  --serif:var(--way-title);
+}
+:root[data-way-ink] {
+  --way-ink:#1e1722;
+  --way-sub:#382632;
+  --way-ribbon:#722034;
+  --way-paper:#fffdf6;
+  --way-night:#171327;
+  --way-field:#171327;
+  --way-edge:#ffe4a7;
+  --way-ivory:#fff;
+}
+#opening .opening-title {color:#fff4d1;text-shadow:0 2px #392137,0 5px 16px #241a3b}
+#opening .opening-title i {background:linear-gradient(90deg,transparent,#ffdb95 35%,#fff4c3,#ffdb95 65%,transparent)}
+#opening #skip-opening,.boot button {
+  border:1px solid var(--way-edge);border-image:none;background:var(--way-night);color:var(--way-ivory);
+  box-shadow:var(--way-shadow);padding-inline:.9rem
+}
+.boot {background:var(--way-paper);color:var(--way-ink);border:2px solid var(--way-edge);box-shadow:var(--way-shadow)}
+
+/* Field. New surfaces stay within the two columns observed by the camera. */
+#game {--way-hud-rule:1px solid #dcb375b0;color:var(--way-ivory)}
+#game .hud-left,#game .hud-right {gap:clamp(7px,.55rem,14px);text-shadow:none}
+#game .player-hud,#game .quest-hud,#game .chart,#game #journal>summary,#game #way-tools,
+#game .navigation-hint,#game #star-route:not([hidden]) {
+  border:var(--way-hud-rule);background:var(--way-field);box-shadow:var(--way-shadow);
+  border-radius:3px;color:var(--way-ivory)
+}
+#game .player-hud {padding:.24rem .75rem .24rem .24rem;max-width:100%;gap:.56rem}
+#game .player-hud::before {display:none}
+#game .portrait-frame {
+  padding:0;position:relative;flex-shrink:0;background:linear-gradient(143deg,#ffda8d,#bf654c);
+  box-shadow:0 0 0 1px #130f1f,inset 0 0 0 2px #ffe9ae80;border:1px solid #ffd797
+}
+#game .portrait-frame img {object-fit:contain}
+#game .player-info {min-width:0}
+#game .player-name {align-items:baseline;gap:.5rem}
+#game .player-name>strong {font-size:1.06rem;letter-spacing:.11em}
+#game .gold {font:650 max(15px,.8rem)/1 var(--body-font);color:var(--way-accent);font-variant-numeric:tabular-nums}
+#game #vitals small {color:var(--way-ivory);font:600 max(12px,.64rem)/1.3 var(--body-font)}
+#game .heart-row img {filter:brightness(1.32) saturate(1.3);image-rendering:pixelated}
+#game .heart-row .empty {opacity:.55}
+#game .way-key {
+  display:inline-grid;place-items:center;font:650 clamp(12px,.66rem,18px)/1.1 var(--body-font);
+  min-width:1.45em;padding:.11em .25em .17em;background:#171427;color:var(--way-accent);
+  border-radius:3px;border:1px solid #fdd68b80;box-shadow:0 1px #171426
+}
+#game .way-key[data-long] {display:none}
+#game .portrait-frame .way-key {position:absolute;bottom:0;right:0}
+#game .quest-hud {
+  padding:.54rem .72rem .65rem;border-left:3px solid var(--way-edge);
+  background:linear-gradient(90deg,#ba8a5420,transparent 32%),var(--way-field);overflow-wrap:anywhere
+}
+#game .quest-hud>summary {
+  display:flex;flex-wrap:wrap;gap:.25rem .4rem;width:100%;font-weight:600;min-height:1.35rem;
+  color:var(--way-accent);line-height:1.38
+}
+#game .quest-hud[open]>summary {padding-bottom:.38rem;border-bottom:1px solid #e8c8975c}
+#game .quest-heading {color:inherit;font-size:max(14px,.74rem);letter-spacing:.08em}
+#game .quest-tag {font-size:max(13px,.68rem);letter-spacing:0;color:var(--way-ivory)}
+#game .chevron {margin-left:auto;border-color:var(--way-accent)}
+#game #quest {border-radius:2px}
+#game #quest h2 {font:800 1.18rem/1.4 var(--way-title);color:var(--way-ivory);margin:.36rem 0 .22rem;letter-spacing:.055em}
+#game #quest p {color:var(--way-ivory);font-size:1rem;line-height:1.52;letter-spacing:.01em;text-wrap:pretty}
+#game #quest small {font-size:max(14px,.75rem);line-height:1.55;color:var(--way-accent);margin:.32rem 0 .12rem}
+#game #quest:hover h2 {color:var(--way-accent);text-decoration:underline;text-underline-offset:.16em;text-decoration-thickness:1px}
+#game :is(#quest-locate,#quest-next,#chapter-summary,.navigation-hint .action) {
+  min-height:max(36px,1.9rem);margin:.25rem .38rem 0 0;padding:.25rem .56rem;
+  background:#423650;border:1px solid #f5ce87a0;color:#fff1c9;border-radius:2px;
+  font-size:max(14px,.76rem);box-shadow:inset 0 -2px #292039
+}
+#game :is(#quest-locate,#quest-next,#chapter-summary,.navigation-hint .action):is(:hover,:focus-visible) {
+  background:var(--way-accent);color:var(--way-night);filter:none
+}
+#game #way-bearing {display:inline-block;font-size:max(14px,.76rem);line-height:1.35;color:var(--way-ivory);font-weight:600}
+#game #way-bearing[hidden] {display:none}
+#game .chart {padding:4px;gap:4px}
+#game .chart-paper {outline:none;border:1px solid #daae75;box-shadow:none}
+#game .chart-caption {
+  display:flex;justify-content:center;width:100%;padding:.16rem .2rem .22rem;
+  border:none;background:none;box-shadow:none;gap:.34rem;min-height:1.38rem
+}
+#game .chart-caption strong {font-size:max(15px,.84rem);color:var(--way-ivory);font-family:var(--way-title)}
+#game .chart-caption::before {content:'';width:1.45em}
+#game .chart-caption .way-key {margin-left:0}
+#game .chart-caption img {display:none}
+#game .north {background:var(--way-night);color:var(--way-accent);font-size:max(12px,.63rem)}
+#game .chart:hover .chart-paper {outline:2px solid var(--way-accent)}
+#game #way-tools {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;
+  width:var(--chart-width);container:kit/inline-size;pointer-events:auto;flex:none;overflow:visible
+}
+#way-tools button {
+  display:flex;align-items:center;justify-content:center;gap:.2em;min-height:max(38px,2rem);
+  padding:.18em .2em;min-width:0;background:none;border:0;font-weight:600;
+  font-size:max(14px,.72rem);color:var(--way-ivory)
+}
+#way-tools button+button {border-left:1px solid #f3d4a457}
+#way-tools svg {width:1.2em;height:1.2em;color:var(--way-accent);flex:none}
+#way-tools #way-light {width:max(36px,1.9rem)}
+#way-tools button:is(:hover,:focus-visible,[aria-pressed=true]) {background:#f3c678;color:#241f34}
+#way-tools button:is(:hover,:focus-visible,[aria-pressed=true]) svg {color:#38253c}
+#game #journal>summary {
+  padding:.28rem .6rem;gap:.42rem;min-height:max(38px,2rem);
+  font-size:max(14px,.78rem);letter-spacing:.04em
+}
+#game #journal>summary img {filter:brightness(0) saturate(100%) invert(90%) sepia(40%) saturate(490%) hue-rotate(328deg)}
+#game #journal[open] .journal-paper {
+  border:1px solid var(--way-edge);background:var(--way-night);box-shadow:var(--way-shadow);
+  padding:.44rem;gap:.34rem;border-radius:2px
+}
+#game #journal[open] #history {color:#ffefd4;background:#15122491}
+#game .journal-paper .open-book {background:var(--way-ivory);color:#3e2841;border:1px solid var(--way-edge)}
+#game .journal-paper .open-book:hover {background:var(--way-press)}
+#game :is(.journal-tabs,#history) button {background:#463951;color:#fff3d3;border:1px solid #977959}
+#game :is(.journal-tabs,#history) button:is(:hover,[aria-pressed=true]) {background:var(--way-accent);color:#251d33}
+#game[data-way-light] .chart-paper,#game:has(#journal[open]) #way-tools {display:none}
+#game[data-way-light] .chart-caption {min-height:max(36px,1.7rem)}
+#game :is(.quest-name,.quest-edge-label,#field-label) {
+  background:var(--way-field);border:1px solid var(--way-edge);border-radius:2px;color:var(--way-ivory);
+  padding:.18rem .47rem;box-shadow:0 2px 0 #21192e90
+}
+#game :is(.quest-edge-label,.quest-badge) {color:#ffdf9d;background:var(--way-night)}
+#game .exit {background:var(--way-field);border:1px solid var(--way-edge);color:var(--way-ivory);box-shadow:0 3px #282238}
+#game .exit:is(:hover,[data-tracked]) {background:var(--way-accent);color:var(--way-night)}
+#game #float-note {background:var(--way-field);border:var(--way-hud-rule);color:var(--way-ivory);box-shadow:0 3px #28223970}
+#game #save-status {background:#251f35d9;padding:.13rem .33rem;color:var(--way-ivory);text-shadow:none;font-size:.75rem;border-radius:2px}
+#game #save-status[data-status=error] {background:#801933;color:#fff;outline:2px solid #ffc579}
+#game #opening-generation {
+  padding:.32rem .57rem;background:var(--way-field);color:var(--way-accent);
+  border:1px solid var(--way-edge);box-shadow:var(--way-shadow);font-size:max(14px,.75rem)
+}
+#game #opening-generation:is(:hover,:focus-visible) {background:var(--way-press);color:var(--way-night)}
+#game #context button {
+  background:linear-gradient(#ffdf93,#ffbb64);border:2px solid #39243b;
+  color:#331d35;box-shadow:inset 0 0 0 1px #fff6b7,0 2px 0 #31223e;border-radius:3px
+}
+#game #context button:enabled:is(:hover,:focus-visible) {background:#ffe3a7;filter:none}
+#game .context kbd {background:#31253f;color:#fff7d9;border:1px solid #241936;box-shadow:0 2px #8e5643}
+#game .context-divider {background:#a6754c}
+#game #warden-status {border-color:var(--way-edge);background:var(--way-night);color:var(--way-ivory)}
+#game #warden-warning {color:#fff1ca;background:#702d41}
+#game :is(button,summary,[role=button]):focus-visible {outline:3px solid #fff6ca;outline-offset:1px;box-shadow:0 0 0 5px #362644}
+@container kit (max-width:9.9rem) {
+  #game #way-tools :is(#way-journal,#way-bag) svg {display:none}
+}
+@container kit (max-width:8.5rem) {
+  #game #way-tools .way-key {display:none}
+}
+@container kit (max-width:6.8rem) {
+  #game #way-tools :is(#way-journal,#way-bag) svg {display:block}
+  #game #way-tools :is(#way-journal,#way-bag) span {display:none}
+  #game #way-tools #way-light {width:auto;aspect-ratio:1}
+}
+@container traveler (max-width:10rem) {
+  #game .player-hud {gap:.33rem;padding-right:.37rem}
+  #game .player-name {gap:.22rem}
+  #game .player-name>strong {font-size:.92rem;letter-spacing:.02em}
+  #game .player-name .gold {font-size:max(13px,.65rem)}
+}
+@media(max-width:600px) {
+  #game .player-hud {padding:.15rem .42rem .15rem .15rem}
+  #game .quest-hud {padding:.35rem .42rem .45rem}
+  #game .quest-hud>summary {gap:.19rem .26rem}
+  #game #quest h2 {font-size:1rem}
+  #game #quest p {font-size:max(15px,.79rem)}
+  #game #way-bearing {font-size:max(13px,.65rem)}
+  #game #quest-locate {padding-inline:.34rem}
+  #game .chart-caption .way-key,#game .portrait-frame .way-key,#game #journal>summary img {display:none}
+  #game .chart-caption::before {display:none}
+  #game #journal>summary {padding-inline:.33rem;letter-spacing:0;gap:.15rem}
+  #game .hud-right:has(.journal[open]) {z-index:3}
+  #game:has(#journal[open]) {--notes-width:min(80vw,18rem)}
+}
+@media(pointer:coarse) {
+  #game :is(#way-tools button,#quest-locate,#journal>summary,#quest-next,.exit) {min-height:44px}
+  #game #way-tools .way-key,#game .portrait-frame .way-key,#game .chart-caption .way-key,#game .chart-caption::before {display:none}
+}
+
+/* The book opens onto paper. Dark strips and a warm fold line distinguish
+   destination, selected tab, and available action without recolouring art. */
+#dialog:not([data-layout=conversation]) {
+  color:var(--way-ink);background:var(--way-paper);
+  border:2px solid var(--way-edge);border-image:none;border-radius:4px;
+  box-shadow:0 0 0 4px #29243a,0 16px 55px #20182eb5;scrollbar-color:#926548 #f5dfbd
+}
+#dialog:not([data-layout=conversation])::backdrop {background:#211c35ad;backdrop-filter:blur(3px)}
+#dialog:not([data-layout=conversation]) .dialog-head {
+  border:none;border-bottom:2px solid var(--way-edge);color:var(--way-ivory);
+  background:linear-gradient(90deg,#46345266,transparent),var(--way-night);padding:.56rem .86rem .56rem 1rem
+}
+#dialog:not([data-layout=conversation]) .dialog-title {gap:.58rem;flex:1;min-width:0}
+#dialog:not([data-layout=conversation]) .dialog-title::after {
+  content:"";flex:1;height:1px;background:linear-gradient(90deg,#dbaf67b0,#dbaf6718);margin-left:.4rem
+}
+#dialog .dialog-title h2 {font:700 1.32rem/1.35 var(--way-title);letter-spacing:.09em;overflow-wrap:anywhere}
+#dialog:not([data-layout=conversation]) #x-close {
+  display:flex;gap:.33rem;justify-content:center;align-items:center;width:auto;
+  color:var(--way-ivory);background:transparent;border:1px solid #f7d4978c;border-radius:3px;
+  box-shadow:none;min-width:40px;padding-inline:.48rem
+}
+#dialog:not([data-layout=conversation]) #x-close kbd {display:block;font:600 max(14px,.74rem)/1 var(--body-font);color:inherit}
+#dialog:not([data-layout=conversation]) #x-close img {filter:brightness(0) saturate(100%) invert(90%) sepia(32%) saturate(430%)}
+#dialog:not([data-layout=conversation]) #x-close:hover {background:#60435d}
+#dialog :is(.action,.binding,.tabs button,.open-book,.atlas-filter,.atlas-places button,.atlas-results button,.atlas-tools button) {
+  border:1px solid #ae865d;box-shadow:inset 0 -2px #dbb47e;
+  border-radius:3px;background:#fff6df;color:var(--way-ink);
+  font-weight:600;line-height:1.4;letter-spacing:.02em;overflow-wrap:anywhere
+}
+#dialog :is(.action,.binding,.open-book) {padding:.42rem .69rem}
+#dialog :is(.action,.binding,.tabs button,.open-book,.atlas-filter,.atlas-places button,.atlas-results button,.atlas-tools button):enabled:is(:hover,:focus-visible) {
+  background:var(--way-press);color:#362438;box-shadow:inset 0 -2px #be8453;filter:none
+}
+#dialog :is(.action.primary,.binding[aria-pressed=true],.tabs button[aria-pressed=true],.atlas-places button[aria-pressed=true]) {
+  background:var(--way-night);color:var(--way-ivory);border-color:var(--way-night);box-shadow:inset 0 -2px #140c22
+}
+#dialog :is(.action,.binding):disabled {opacity:1;color:#755b52;background:#eddfc6;box-shadow:none;border-color:#b79b7b}
+#dialog :is(button,select,input,summary,a):focus-visible {
+  outline:3px solid #8a3745;outline-offset:1px;box-shadow:0 0 0 5px #ffebbd
+}
+#dialog .dialog-head button:focus-visible {outline-color:#fff6cc;box-shadow:0 0 0 5px #31233e}
+#dialog .detail {color:var(--way-sub);line-height:1.62}
+#dialog .choices {gap:.52rem}
+#dialog .scale-setting select,#dialog .author-details select,#dialog #journey-scope,
+#dialog :is(#generation-intent,.talk-input-row input,.atlas-index input) {
+  color:var(--way-ink);background:#fffdf4;border:1px solid #977457;
+  border-radius:2px;box-shadow:inset 0 2px 1px #5a463417
+}
+#dialog .way-setting {display:grid;gap:.26rem;background:#efdbb7;padding:.4rem .65rem;margin-block:.38rem .9rem}
+#dialog .way-setting small {font-size:max(14px,.74rem);line-height:1.52;color:var(--way-sub)}
+#dialog .reading-sample {border-left-color:var(--way-ribbon);color:var(--way-ink);background:#fcf1d6}
+#dialog :is(.save-row,.scale-setting,.bindings>div) {border-color:#cab18e}
+#dialog :is(.item-row,.travel-item) {border-color:#bda37c}
+#dialog :is(.item-art,.travel-item>div:first-child) {border:1px solid #c3996a;background:#f6dfb8;box-shadow:inset 0 1px #fff3cf;border-radius:2px}
+#dialog[data-view=pause] {width:min(30rem,calc(100vw - 24px))}
+#dialog[data-view=pause] #dialog-body {padding:.95rem 1.1rem}
+#dialog[data-view=pause] .pause-place,#dialog .travel-bag header {
+  background:linear-gradient(90deg,#28243c 0%,#28243cec 31%,transparent 74%),var(--way-shore) right center/auto 100% no-repeat,#28243c;
+  min-height:clamp(86px,6.5rem,16dvh);padding:.75rem .95rem;
+  color:var(--way-ivory);box-shadow:inset 0 0 0 1px #ffdc982e,0 2px 0 #b48d60;image-rendering:pixelated
+}
+#dialog[data-view=pause] .pause-place img {display:none}
+#dialog[data-view=pause] .pause-place strong,#dialog .travel-bag header strong {
+  font:750 1.38rem/1.32 var(--way-title);letter-spacing:.1em;color:var(--way-ivory)
+}
+#dialog[data-view=pause] .pause-place small,#dialog .travel-bag header small {
+  color:#ffe2a8;font-size:max(14px,.74rem);line-height:1.48;text-shadow:0 1px 2px #24172a
+}
+#dialog[data-view=pause] .pause-place>div {max-width:62%}
+#dialog[data-view=pause] .choices {margin-top:.85rem;gap:.52rem}
+#dialog[data-view=pause] .choices .action {min-height:max(43px,2.42rem);font-size:max(16px,.86rem)}
+#dialog[data-view=pause] .choices .primary {
+  font-weight:750;letter-spacing:.17em;color:#3a2536;background:#ffcf79;border:1px solid #a46336;
+  box-shadow:inset 0 2px #ffeca7,inset 0 -3px #d28d4b
+}
+#dialog[data-view=pause] .choices .primary:is(:hover,:focus-visible) {background:#ffdf91;outline:2px solid #503240}
+#dialog[data-view=pause] .choices [data-act=menu-generation]:nth-child(2) {grid-column:1/-1}
+#dialog[data-view=pause] .choices [data-act=menu-generation]:not(:hover,:focus-visible) {background:#f6e4c0;color:var(--way-ribbon)}
+#dialog[data-view=pause] .choices [data-act=menu-new-game]:not(:hover,:focus-visible) {
+  color:var(--way-ribbon);background:transparent;border-color:#bd9277;box-shadow:none
+}
+#dialog #delivery {border-top:1px solid #cead7c;background:none;color:var(--way-sub)}
+#dialog .travel-bag .bag-totals {padding:.38rem .5rem;background:#252039e8;color:#ffefc6;line-height:1.6;border:1px solid #edc9869c}
+#dialog .travel-bag header>img {background:#bc7052;border-color:#ffdb8d}
+#dialog .travel-bag h3 {color:var(--way-ribbon);border-color:#b18c68;font-family:var(--way-title)}
+#dialog .travel-bag .bag-route,#dialog .travel-bag .travel-item small {color:var(--way-sub)}
+#dialog .travel-bag footer {background:#f4e3c3;border-left:3px solid var(--way-ribbon);color:var(--way-ink)}
+#dialog .travel-item .tip {font-weight:600;color:var(--way-ribbon)}
+
+/* Map and record open on the same paper, with matching tabs. */
+#dialog .atlas {background:transparent;border:0}
+#dialog:is([data-view=map],[data-view=journal]) #dialog-body {background:var(--way-paper);color:var(--way-ink)}
+#dialog:is([data-view=map],[data-view=journal]) .book-tabs {
+  background:none;border:none;border-bottom:1px solid #ba9666;gap:.35rem;padding:0 0 .58rem
+}
+#dialog .book-tabs button {
+  border:0;box-shadow:inset 0 -2px transparent;background:none;color:var(--way-sub);
+  font-size:max(16px,.89rem);padding:.36rem .68rem;border-radius:2px;font-weight:600
+}
+#dialog .book-tabs button:is(:hover,:focus-visible) {background:#f4dfaf;color:var(--way-ink)}
+#dialog .book-tabs button[aria-pressed=true] {background:var(--way-night);color:var(--way-ivory);box-shadow:inset 0 -3px var(--way-edge)}
+#dialog .book-row {padding:.58rem .72rem;color:var(--way-ink);border:1px solid #ccb083;border-left:4px solid transparent;background:#fff7e5}
+#dialog .book-row:hover {background:#f8e2b9}
+#dialog .book-row[aria-pressed=true] {background:var(--way-night);border-color:var(--way-night);border-left-color:var(--way-edge);color:var(--way-ivory)}
+#dialog .book-row[aria-pressed=true] small {color:var(--way-accent)}
+#dialog .book-row b {font-family:var(--way-title);font-weight:800}
+#dialog .book-list {border-right-color:#d2b693}
+#dialog .journal-book {gap:1rem}
+#dialog :is(.book-detail,.atlas-detail,.local-detail) h3 {
+  font:750 1.24rem/1.45 var(--way-title);color:var(--way-ink);text-wrap:pretty;overflow-wrap:anywhere
+}
+#dialog :is(.book-step,.atlas-help,.atlas-route-status:not(:empty)) {
+  background:#f3e2c4;color:var(--way-ink);padding:.55rem .75rem;border-left:4px solid var(--way-ribbon)
+}
+#dialog :is(.book-step h4,.book-place,.atlas-index label,.atlas-goal) {color:var(--way-ribbon);font-weight:650}
+#dialog .book-actions :is([data-atlas=route],[data-act^="book-map:"]):not(:disabled,:hover,:focus-visible) {
+  background:var(--way-night);color:var(--way-ivory);box-shadow:none
+}
+#dialog .atlas-viewport,#dialog .atlas-terrain {box-shadow:0 0 0 1px #6a4c43,0 3px 0 #b48e61}
+#dialog .atlas-terrain {margin-block:2px .38rem}
+#dialog .atlas-pin b {background:#fff1c9;border-color:#835f45;box-shadow:0 1px 3px #2915257a}
+#dialog .atlas-pin.local-goal b {background:#ffcd74;color:#31283f;box-shadow:0 0 0 4px #382a46}
+#dialog .atlas-pin.selected b {background:var(--way-night);color:var(--way-ivory);border-color:var(--way-edge)}
+#dialog .atlas-pin span,#dialog .map-player span {background:#fff5dfe8;color:#3a263d;border-radius:2px}
+#dialog .map-player span {background:var(--way-night);color:#fff1bd}
+#dialog .atlas-legend,#dialog .journal-book+footer small {color:var(--way-sub);font-size:max(14px,.77rem)}
+#dialog .atlas-places button {min-height:max(34px,1.86rem)}
+#dialog .atlas-filter {min-height:max(38px,2.03rem);font-size:max(15px,.84rem)}
+#dialog .atlas-index,#dialog .local-detail {border-left-color:#ceb48e}
+
+/* Dialogue: let the world remain visible above a letter. De-emphasise
+   panels behind the text without blurring world sprites or losing focus. */
+#app:has(#dialog[open][data-layout=conversation]) #game:not([data-warden-active]) :is(.hud-left,.hud-right,#exits,#quest-labels,#float-note,#context) {
+  visibility:hidden
+}
+#dialog[data-layout=conversation] {
+  background:var(--way-paper);border:2px solid #dfaf6a;border-bottom:none;
+  border-image:none;border-radius:5px 5px 0 0;
+  box-shadow:0 0 0 4px #2f263f,0 -6px 0 0 #ffda90,0 -12px 42px #1f182b5e
+}
+#dialog[data-layout=conversation]::backdrop {background:linear-gradient(#21152b30,transparent 32%,#21152b30 60%,#160f24c9)}
+#dialog[data-layout=conversation] .talk-portrait {
+  position:relative;outline:2px solid #2b223a;border:3px solid #ffdfa0;
+  background:linear-gradient(150deg,#3b2d53,#a55450 56%,#ffcc76);
+  box-shadow:0 0 0 4px #d6ab73,0 5px 0 3px #a8795260
+}
+#dialog[data-layout=conversation] .talk-portrait img {image-rendering:pixelated}
+#dialog[data-layout=conversation] #talk-speaker {
+  color:var(--way-ribbon);font-family:var(--way-title);font-weight:800;letter-spacing:.055em
+}
+#dialog[data-layout=conversation] #talk-speaker::before {background:#ffbe5b;border:2px solid #783449;box-shadow:0 0 0 2px #ffd991}
+#dialog[data-layout=conversation] #talk-lines .speech {color:var(--way-ink);line-height:1.62}
+#dialog[data-layout=conversation] #talk-notes:not(:empty) {border-left:3px solid #b67942;background:linear-gradient(90deg,#f4deaf,#faedcc42)}
+#dialog[data-layout=conversation] #talk-notes .detail {color:var(--way-sub)}
+#dialog[data-layout=conversation] .talk-interaction {border:0;background:none;padding:0;margin-top:.75rem}
+#dialog[data-layout=conversation] #talk-options .action {
+  background:#fff9e9;color:var(--way-ink);border:1px solid #a57653;border-radius:3px;
+  box-shadow:inset 0 -2px #dcb683;padding:.4em .72em
+}
+#dialog[data-layout=conversation] #talk-options .action[data-shortcut]::before {
+  border:1px solid #705449;box-shadow:0 2px #624439;background:var(--way-night);color:#fff3ca;
+  border-radius:2px;font-family:var(--body-font);padding:.02em .16em;margin-right:.6em
+}
+#dialog[data-layout=conversation] #talk-options .action.primary {
+  background:var(--way-night);color:var(--way-ivory);border-color:var(--way-night);box-shadow:inset 0 -3px #161023
+}
+#dialog[data-layout=conversation] #talk-options .action:enabled:is(:hover,:focus-visible) {
+  color:#311f32;background:#ffda88;border-color:#7b4a40;box-shadow:inset 4px 0 #863444,inset 0 -2px #c58d4b
+}
+#dialog[data-layout=conversation] #talk-options .action:disabled {color:#705641;background:#efdfbf;border-color:#baa17c;box-shadow:none}
+#dialog[data-layout=conversation] #x-close {
+  border:1px solid #936a50;border-radius:3px;background:#f4e4c6;color:#553c3c;box-shadow:inset 0 -2px #c4986b
+}
+#dialog[data-layout=conversation] #read-scroll:not([hidden]) {background:var(--way-night);color:var(--way-accent);border-color:#d09c5c}
+#dialog[data-layout=conversation] #read-scroll:is(:hover,:focus-visible) {background:var(--way-accent);color:var(--way-night)}
+#dialog[data-layout=conversation] .talk-reading:focus-visible {outline:none}
+#dialog[data-layout=conversation] .talk-reading:focus-visible #talk-speaker::before {background:#8d3748}
+#dialog[data-layout=conversation] .talk-disclosure summary {color:#6a3040}
+#dialog[data-layout=conversation] #talk-options:not(:empty) {gap:.45rem}
+#dialog[data-layout=conversation] #listen-line {color:var(--way-ribbon)}
+
+/* The author ledger reports only confirmed phases and the game's own
+   percentage. A suspended or unknown run never gets a guessed trail. */
+#dialog[data-view=generation] {width:min(38rem,calc(100vw - 24px))}
+#dialog .generation-now {
+  background:var(--way-night);color:var(--way-ivory);border:1px solid #39273d;
+  border-left:4px solid #dca657;box-shadow:0 2px 0 #ba9167;padding:.75rem .95rem;border-radius:2px
+}
+#dialog .generation-now small {color:var(--way-accent);overflow-wrap:anywhere}
+#dialog .generation-now h3 {font:750 1.2rem/1.45 var(--way-title);color:var(--way-ivory);letter-spacing:.04em;overflow-wrap:anywhere}
+#dialog .generation-now .detail,#dialog .generation-now #upcoming-production {color:var(--way-ivory);font-weight:500}
+#dialog .generation-now :is(#generation-entry,#generation-percent) {color:var(--way-accent);font-weight:650}
+#dialog .generation-now p:empty {display:none}
+#dialog .generation-now progress {accent-color:var(--way-accent)}
+#dialog .generation-now progress::-webkit-progress-bar {background:#534963;border-radius:2px}
+#dialog .generation-now progress::-webkit-progress-value {background:var(--way-accent);border-radius:2px}
+#dialog .generation-now progress:not([value]) {display:none}
+#dialog .generation-now :is(#generation-artifact,#generation-scope) {font-size:max(15px,.77rem);line-height:1.6;color:#f3e2c6}
+#dialog .generation-now #generation-subject:not(:empty) {border-left:2px solid #ffcd7f;padding-left:.5rem}
+#dialog .way-steps {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0;margin:.62rem 0 .55rem;list-style:none}
+#dialog .way-steps li {
+  position:relative;text-align:center;font-size:clamp(13px,.76rem,1.5rem);
+  color:#ddd0d2;line-height:1.42;overflow-wrap:anywhere
+}
+#dialog .way-steps li::before {
+  content:'';display:block;position:relative;z-index:1;width:.53em;height:.53em;
+  margin:.28em auto .55em;background:var(--way-night);border:2px solid #bc9d89;transform:rotate(45deg)
+}
+#dialog .way-steps li+li::after {content:'';position:absolute;height:2px;left:-50%;right:50%;top:calc(.545em + 1px);background:#947983}
+#dialog .way-steps [data-state=done]::before {background:var(--way-accent);border-color:var(--way-accent)}
+#dialog .way-steps [data-state=done]::after,#dialog .way-steps [aria-current=step]::after {background:var(--way-accent)}
+#dialog .way-steps [aria-current=step] {color:var(--way-accent);font-weight:750}
+#dialog .way-steps [aria-current=step]::before {background:#ffc364;border-color:var(--way-night);outline:2px solid #ffe5a0}
+#dialog .generation-controls:not(:has(button:not([hidden]))) {display:none}
+#dialog .generation-controls .action:is([data-act=generation-retry],[data-act=generation-resume],[data-act=generation-query],[data-act=generation-extend]):enabled:not(:hover,:focus-visible) {
+  color:#422538;background:#ffd27d;border-color:#ae7444;box-shadow:inset 0 -2px #cb9052
+}
+#dialog .generation-controls .action[data-act=generation-stop] {color:var(--way-ribbon)}
+#dialog #generation-local:not(:empty) {padding:.48rem .68rem;background:#f2deba;color:var(--way-ink);border-left:3px solid #a96a45}
+#dialog .author-details {background:#fff9e9;border-color:#c7a57b}
+#dialog .author-details summary {background:#f2e1c0;color:var(--way-ink)}
+#dialog .author-details summary:hover {background:var(--way-press)}
+#dialog .author-details pre,#dialog #author-settings [role=status] {color:var(--way-sub)}
+#dialog #reload-map:not([hidden]) {background:#ffe8bc;border-color:#8d3946;color:#3d273b}
+:root[data-way-ink] #dialog :is(.book-step,.travel-item,.way-setting,.reading-sample,.author-details summary) {background:#fffaf1;color:#1e1722}
+:root[data-way-ink] #dialog :is(.action,.book-row,.book-tabs button,select,input[type=text]) {border:2px solid #4c2b37}
+:root[data-way-ink] #dialog :is(.action,.book-row,.book-tabs button):focus-visible {outline:3px solid #160b28;box-shadow:0 0 0 5px #ffc657}
+:root[data-way-ink] #dialog :is(.pause-place,.travel-bag header) {background:var(--way-night)}
+:root[data-way-ink] #game :is(.quest-tag,#vitals small,#quest p) {color:white}
+:root[data-way-ink] #game .quest-hud {background:var(--way-night)}
+:root[data-way-ink] #game :is(.way-key,.quest-heading,#way-bearing) {color:#ffe2a1}
+@media(min-width:1040px) and (pointer:fine) {
+  #dialog[data-layout=conversation] #dialog-body[data-way-answers] .talk-heading::after {
+    content:'方向键选回答　Enter 确认';font:500 max(14px,.71rem)/1.4 var(--body-font);
+    margin-left:auto;color:var(--way-sub);letter-spacing:.03em
+  }
+}
+@media(max-width:600px) {
+  #dialog:not([data-layout=conversation]) .dialog-head {padding:.42rem .5rem}
+  #dialog:not([data-layout=conversation]) #x-close kbd {display:none}
+  #dialog[data-view=pause] #dialog-body {padding:.62rem}
+  #dialog[data-view=pause] .pause-place {min-height:88px;padding:.6rem}
+  #dialog[data-view=pause] .pause-place>div {max-width:68%}
+  #dialog[data-view=pause] .pause-place small {font-size:max(13px,.7rem)}
+  #dialog .travel-bag header {flex-wrap:wrap;min-width:0}
+  #dialog .travel-bag header>div {min-width:0;overflow-wrap:anywhere;max-width:100%}
+  #dialog .travel-bag header .bag-totals {margin:0;font-size:max(14px,.75rem)}
+  #dialog .way-steps li {font-size:clamp(12px,3.4vw,16px)}
+  #dialog .generation-now {padding:.65rem .55rem}
+  #dialog .author-details label {grid-template-columns:minmax(0,1fr);gap:.2rem}
+  #dialog .book-tabs {gap:.27rem}
+  #dialog .book-tabs button {padding:.28rem .45rem}
+  #dialog .dialog-title h2 {font-size:1.12rem}
+}
+@media(max-width:480px) {
+  #dialog[data-layout=conversation] #x-close kbd {display:none}
+  #dialog[data-layout=conversation] #x-close {width:44px;min-height:44px;padding-inline:.25rem}
+  #dialog[data-layout=conversation] .talk-heading {padding-right:max(48px,2.7rem)}
+}
+@media(pointer:coarse) {
+  #dialog :is(.book-tabs button,.atlas-places button,.atlas-tools button,.action,.book-row,.atlas-filter,.open-book,.binding,.author-details summary) {min-height:44px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  #dialog .action,#game #way-tools button {transition:background-color .12s ease,color .12s ease}
+  #game .chart:hover .chart-paper {transition:outline-color .1s ease}
+}
+@media(prefers-reduced-motion:reduce) {
+  #game *,#dialog *,#opening * {transition:none!important;scroll-behavior:auto!important}
+}

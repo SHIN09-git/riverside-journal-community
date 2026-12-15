@@ -1,3 +1,4 @@
+import {seedProfileWorld} from './game-input.mjs';
 import {register} from 'tsx/esm/api';
 
 let worldModule;
@@ -34,25 +35,7 @@ export async function seedRiverside(page,origin,buildId,{originalLayout=false,op
   await page.route(url,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>河谷测试存档</title>'}));
   try {
     await page.goto(url);
-    await page.evaluate(state=>new Promise((resolve,reject)=>{
-      const open=indexedDB.open('riverside-journal',2);
-      open.onupgradeneeded=()=>{
-        const db=open.result;
-        if(!db.objectStoreNames.contains('worlds')) db.createObjectStore('worlds');
-        if(!db.objectStoreNames.contains('author_outbox')) {
-          const outbox=db.createObjectStore('author_outbox',{keyPath:['worldId','branchId','eventId']});
-          outbox.createIndex('by_sequence',['worldId','branchId','eventSeq']);
-        }
-      };
-      open.onerror=()=>reject(open.error);
-      open.onsuccess=()=>{
-        const db=open.result,tx=db.transaction('worlds','readwrite'),worlds=tx.objectStore('worlds');
-        const current=worlds.get('current');
-        current.onsuccess=()=>{if(current.result===undefined) worlds.put(state,'current');};
-        tx.oncomplete=()=>{db.close();resolve();};
-        tx.onabort=()=>{db.close();reject(tx.error);};
-      };
-    }), state);
+    await seedProfileWorld(page,state,{preserve:true});
   } finally {
     await page.unroute(url);
   }

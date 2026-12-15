@@ -10,8 +10,6 @@ export async function evaluateInVm(code:string,input:MechanicInput) {
   const runtime=(await engine).newRuntime();
   runtime.setMemoryLimit(4*1024*1024);
   runtime.setMaxStackSize(128*1024);
-  const deadline=performance.now()+100;
-  runtime.setInterruptHandler(()=>performance.now()>deadline);
   const ctx=runtime.newContext({intrinsics:{BaseObjects:true,Eval:true,JSON:true,MapSet:true,RegExp:true}});
   try {
     const script=[
@@ -21,6 +19,8 @@ export async function evaluateInVm(code:string,input:MechanicInput) {
       'const encoded=encodeResult(RiverProgram.evaluate(decodeInput('+JSON.stringify(data)+')));',
       'typeof encoded === "string" && encoded.length <= 16384 ? encoded : null;'
     ].join('\n');
+    const deadline=performance.now()+100;
+    runtime.setInterruptHandler(()=>performance.now()>deadline);
     const answer=ctx.evalCode(script,'mechanic.js',{type:'global'});
     if(answer.error) {
       answer.error.dispose();

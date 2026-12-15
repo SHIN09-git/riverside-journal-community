@@ -15,7 +15,7 @@ const duration = (ms:number) => {
 const productionLabels:Record<string,string>={
   queued:'路引已受理',preparing:'正在核对地点和素材',authoring:'正在写作',waiting_auth:'作者需要登录',waiting_approval:'作者正在等候授权',
   waiting_provider:'正在等候作者服务',provider_retry:'作者服务正在重试',validating:'正在检查地图',repairing:'正在修订已保存的草稿',
-  reviewing:'正在审读任务和对白',
+  waiting_for_sync:'正在等待游戏同步，已保存进度',reviewing:'正在审读任务和对白',
   packaging:'正在整理地图',staged:'地图已备好',active:'地图已接入',suspend_requested:'正在等候停工确认',suspended:'已停工，草稿已保留',
   stop_unknown:'正在核对作者状态',cancelled:'本次生成已停止',failed:'这次制作遇到了问题',timed_out:'本次制作时间已用完'};
 const authorWait = new Set(['waiting_auth','waiting_approval','waiting_provider','provider_retry']);
@@ -25,18 +25,21 @@ const endedTitles:Record<string,string>={capability_gap:'当前作者无法生�
 export function hostProgress(job:Project) {
   if (job.authorConfig?.route!=='host') return '';
   const labels={configured:'已登记当前聊天。',awaiting_claim:'路引正在等待当前聊天领取。',
-    claimed:'当前聊天已领取路引。',delivered:'当前聊天已交稿。',revoked:'旧稿的交付已撤回。',
+    claimed:'当前聊天已领取路引。',delivered:'当前聊天已交稿。',revoked:'旧请求已停止收件。',
     unknown:job.checkpoint?.draftHash?'游戏已保留一份草稿。':''};
   const last=job.hostLastReportAt?'最近一次聊天回报在 '+new Date(job.hostLastReportAt).toLocaleTimeString()+'。':'';
   return labels[job.hostActivity ?? 'unknown']+last+(job.hostHandedOff?'后续任务已移交给新作者。':'')+
     (job.cancelState==='local_delivery_revoked'?'外面的助手是否已经停下，目前还没收到确认。':'');
 }
 function stageTitle(job:Project) {
+  if(job.budget?.reserveForReviewMs) return '余量不足，审读前已保留原稿';
+  if(job.stopReason==='sync_offline') return '同步中断，已保存进度并挂起';
   if(job.authorChanged) return '请确认接手的作者';
   const status=job.productionStatus ?? '';
   if(status==='stop_unknown') {
     if(job.remoteRun?.state==='running') return '作者仍在制作';
     if(job.remoteRun?.state==='waiting_approval') return '作者正在等候授权';
+    return '正在核对上次请求，不会重复委托';
   }
   if (endedTitles[job.stage] && status!=='stop_unknown') return endedTitles[job.stage];
   if (job.hostActivity==='awaiting_claim' && authorWait.has(status)) return '等待当前聊天领取路引';
@@ -55,7 +58,7 @@ export function productionReadout(job:Project,gateLocked:boolean,active:boolean,
     timing?.samples && timing.lowMs && timing.highMs && elapsed<timing.highMs && job.productionStatus==='authoring'?
       '依照 '+timing.samples+' 次同类交付，估计还需 '+duration(Math.max(0,timing.lowMs-elapsed))+' 至 '+duration(timing.highMs-elapsed)+'。':
       ['authoring','repairing'].includes(job.productionStatus ?? '')?'现有记录还不能估计剩余时间。':'';
-  const time=budget?'已用制作时间 '+spentTime(elapsed)+'。'+
+  const time=budget?'已用制作时间 '+spentTime(elapsed)+'。'+(budget.pureSyncMs?'另有同步等待 '+spentTime(budget.pureSyncMs)+'。':'')+
     (budget.softExceeded?'已经过了通常的准备时间。':''):'正在取得制作时间。';
   const progress=job.hostActivity==='awaiting_claim' && authorWait.has(job.productionStatus ?? '') ? waitingForChat :
     pct===10 && job.productionStatus==='authoring'?'已核对这次去处。作者还在写第一份完整草稿。':'';
@@ -73,6 +76,11 @@ export function generationProgress(job:Project|undefined|null, timing:Timing|und
   if (!connected) return result('尚未取得作者状态','正在联系本机作者，暂时无法估时。');
   if (!job) return paused ? result('主动开发已暂停','写下目的地可以重新开始。') :
     result('当前没有生成任务','当你定下去处，或在旅途中做出新的行动，作者会收到线索。');
+  if(job.productionStatus==='waiting_for_sync') return result('正在等待游戏同步','进度已保存，纯等待不占制作时间。');
+  if(job.productionStatus==='stop_unknown') return result(stageTitle(job),'请打开「新地图进度」查看作者状态。');
+  if(job.stopReason==='sync_offline') return result('游戏同步中断，已挂起','恢复连接后可继续原稿。');
+  if(job.stage==='timed_out') return result(stageTitle(job),(job.lastMilestone?.label??'已保留路引。')+
+    (job.canResume?'请确认追加制作时间，续稿会占用相应的作者调用额度。':''));
   if(job.authorChanged) return result('请确认接手的作者',generationFailure(job.stage,job.checkpoint?.errors,job)!);
   if(job.retryReading || job.draftExhausted) return result(job.retryReading?'审读中断，原稿已保留':'这份草稿已停工',
     generationFailure(job.stage,job.checkpoint?.errors,job)!);
@@ -87,7 +95,7 @@ export function generationProgress(job:Project|undefined|null, timing:Timing|und
     return result(delivery==='staged'?'地图已备好':'正在接入游戏',
       delivery==='staged'?'回到游戏继续行走或问路，地图会在安全时接入。':'作者已经交稿，游戏正在接收地图。',3);
   }
-  if (job.productionStatus==='stop_unknown') return result(stageTitle(job),'请打开「新地图进度」查看作者状态。');
+
   const failure=generationFailure(job.stage,job.checkpoint?.errors,job);
   if (failure) return result(endedTitles[job.stage],failure);
   if (job.stage==='queued' || job.productionStatus==='queued') return result('已排队','作者接手这份路引后才会开始准备。',0);

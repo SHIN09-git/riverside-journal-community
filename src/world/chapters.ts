@@ -1,3 +1,4 @@
+import {canTravel} from './caravan';
 import type {InvitationLink,InvitationRecord} from '../contracts/chapter';
 import {offeredTrip} from '../contracts/coast';
 import type {RegionCatalog} from '../../content/seed/regions';
@@ -121,7 +122,7 @@ export function chapterStartPlace(s:World,catalog:RegionCatalog,words:string,anc
 
 export function openUpcomingBinding(s:World,catalog:RegionCatalog,events?:PlayerEventV2[]) {
   const plan=s.upcomingPlan,chapter=currentChapter(s);
-  if(!plan || !['queued','binding'].includes(plan.status) || plan.branchId!==s.branchId || !chapter?.result || !s.whitebriar?.victory ||
+  if(!plan || !['queued','binding'].includes(plan.status) || plan.branchId!==s.branchId || !chapter?.result || !canTravel(s) ||
     chapter.rootEventId!==plan.parentChapterRoot || chapter.intentEventId!==plan.parentIntentEventId) return;
   if(plan.status==='binding' && chapterPlace(s,catalog,plan.bindingAnchorId)?.region.id===plan.bindingSourceRegion) return;
   const spot=chapterPlace(s,catalog,plan.anchorId) ?? chapterPlace(s,catalog);

@@ -15,3 +15,6 @@ scripts/host-author.mjs -text
 scripts/install-player.mjs -text
 PLAY.md -text
 *.html -text
+
+scripts/play-sample.mjs -text
+package.json -text

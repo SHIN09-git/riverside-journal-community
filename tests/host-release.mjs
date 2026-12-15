@@ -45,7 +45,10 @@ try {
   const stoppedJob=await (await post('api/journey/cancel',{...target,jobId:oldJob.id})).json();
   assert.equal(stoppedJob.cancelState,'local_delivery_revoked');
   assert.equal(stoppedJob.providerStopped,null);
-  assert.deepEqual(await next(),{id:old.id,cancelled:true});
+  assert.deepEqual(await next(),{
+    id:old.id,cancelled:true,reason:'cancel',resume:null,
+    message:'玩家已撤回这份路引，旧稿不再接入。'
+  });
   await assert.rejects(run('scripts/host-author.mjs','reply','--worker',worker,'--id',old.id,
     '--file',path.join(root,'content','authoring','ferry-sample.json')),/已撤回/);
   const r=await fetch(base+'api/journey/start',{method:'POST',headers:{'Content-Type':'application/json'},

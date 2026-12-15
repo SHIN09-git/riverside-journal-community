@@ -17,6 +17,7 @@ import {canDiscussBread,canPreparePass,canPullWardenBell,villageClear,wardenBell
 import {localEncounters} from './encounters';
 import {resolveRoad} from '../contracts/connections';
 import {whitePlaceNames} from './white-place-names';
+import {canTravel} from './caravan';
 import {canGuideOpeningActivity,firstStopSite} from './opening-interview';
 import {arrivalTopic} from './topics';
 import {instrumentJob,fieldTrial,validTrialMoves} from '../contracts/field-trial';
@@ -73,7 +74,7 @@ export function goals(s:World,catalog:RegionCatalog):Goal[] {
       if(w.interview?.farewell) result.push(seed('seed/white/chapter','出村前再说两句',white.ivy,w.destination?
         '听伊芙说完，收好第一站的路引。':'听伊芙说完，再回村里看看。'));
       else if(!w.destination) result.push(seed('seed/white/chapter','先定一个去处',white.ivy,'去村中找引路人伊芙，告诉她第一站想去哪儿。'));
-      else result.push(seed('seed/white/chapter','村口的马车',white.wagon,'去村东看看商队马车。'));
+      else if(s.caravan!=='join')result.push(seed('seed/white/chapter','商队或城门',white.ivy,'问伊芙能否跟商队出发，或选择留下守村。'));
     }
     else if(!w.sword) result.push(seed('seed/white/chapter','护住村口',white.mara,'玛菈守在旅店门口。她想请你带上剑和伤药，去赶走马车旁的两副残甲。'));
     else if(!villageClear(w)) result.push(seed('seed/white/chapter','护住村口',white.wagon,'两副会动的盔甲堵在村口。玛菈给了你一把短剑和一包伤药。'));
@@ -104,10 +105,10 @@ export function goals(s:World,catalog:RegionCatalog):Goal[] {
     if(w.destination) {
       const site=firstStopSite(s,catalog);
       const visited=!!site && s.facts.visited.includes(site.id);
-      const step=visited?'你已持路引到过'+site.name+'。':site?(w.victory?'从关门出发，前往':'打通断旗关后前往')+site.name+'。':
+      const step=visited?'你已持路引到过'+site.name+'。':site?(w.victory?'从关门出发，前往':s.caravan==='join'?'从伊芙处出发，前往':'在伊芙处选好路线后前往')+site.name+'。':
         '路引已托给伊芙。回音送到时，可以向她或关门处打听。';
       result.push({...seed('seed/white/wish','路引上的第一站',w.victory?white.gate:white.ivy,w.destination.words,visited),
-        ...(site && w.victory && {area:site.id,target:undefined}),hint:step});
+        ...(site && canTravel(s) && {area:site.id,target:undefined}),hint:step});
     }
     const bread=w.breadSack;
     const learned=s.abilities?.learned;
@@ -302,7 +303,7 @@ function status(s:World,catalog:RegionCatalog,g:Goal,step=episodeAction(s,catalo
   if(g.id===white.watchSignals) return s.whitebriar?.watchSignals?'active':'offer';
   if(g.id===vale.journey) return s.whitebriar?.vale?.call?'ready_to_turn_in':s.whitebriar?.vale?'active':'offer';
   if(g.id==='seed/white/chapter' && s.whitebriar?.alarm && !s.whitebriar.sword) return 'offer';
-  if(g.id==='seed/white/wish' && s.whitebriar?.destination && (!s.whitebriar.victory || !firstStopSite(s,catalog))) return 'waiting';
+  if(g.id==='seed/white/wish' && s.whitebriar?.destination && (!canTravel(s) || !firstStopSite(s,catalog))) return 'waiting';
   if(g.id==='seed/white/bread') {
     const w=s.whitebriar!, decision=w.breadSack?.decision;
     if(!decision) return canDiscussBread(w)?'clue':'waiting';
@@ -403,7 +404,7 @@ function instructions(s:World,catalog:RegionCatalog,g:Goal,state:GoalState,step:
         say('talk','去旅店找玛菈，问这炉面包怎么分。',w?.breadSack?.foundEvent && !w.breadShelfSeenEvent && !w.breadSack.testimonyEvent?
           '想核实纸条上的红线，也可以看看旅店门边的面包架。':undefined);
       if(w.breadSack.decision.to==='village') return state==='waiting'?
-        say('wait','先打开断旗关，再回旅店找玛菈领面包。','断旗关还未打开。'):
+        say('wait','先打开断旗关，再回旅店找玛菈领面包。','还没有决定走哪条路。'):
         say('turn_in','回旅店找玛菈，领取她留的面包。','和玛菈说话，选择“领取面包”。');
       return state==='waiting'?say('wait','先打开断旗关，再去马车旁核对面包。','关门打开后，车夫才会装车。'):
         say('inspect','去村东马车旁，核对装在车上的面包和货签。');
@@ -411,10 +412,10 @@ function instructions(s:World,catalog:RegionCatalog,g:Goal,state:GoalState,step:
       if(g.target===white.bellRope && w && canPullWardenBell(w)) return say('inspect','现在可以拉响侧墙上的军钟。');
       return say('inspect',g.text);
     case 'seed/white/wish':
-      if(state==='waiting') return !w?.victory && firstStopSite(s,catalog)?
-        say('wait','先打开断旗关，再去路引上的第一站。','断旗关还未打开。'):
+      if(state==='waiting') return !canTravel(s) && firstStopSite(s,catalog)?
+        say('wait','可跟伊芙的商队走，也可以去守村。','还没有决定走哪条路。'):
         say('wait','等伊芙带回第一站的消息。','第一站的路还没有消息。');
-      if(w?.destination) return say('reach','从断旗关去'+catalog.all[g.area]?.name+'。');
+      if(w?.destination) return say('reach',(s.caravan==='join'&&!w.victory?'从伊芙处去':'从断旗关去')+catalog.all[g.area]?.name+'。');
       return say('talk',w?.victory?'到关门处写下第一站，写明去哪儿、到了想做什么。':'去找伊芙，告诉她第一站想去哪儿。');
     case 'seed/supplies':
       if(state==='offer') return say('talk','去井边问桑婆婆需要什么。');

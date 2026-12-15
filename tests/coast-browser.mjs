@@ -117,7 +117,7 @@ async function start(){
     return h&&h.pid===server.pid&&h.status==='ok'&&h;
   },'本地服务',26000);
   build=health.buildId;
-  const options={headless:true,viewport:{width,height},locale:'zh-CN',...(args.includes('--film')&&{recordVideo:{dir:f('video'),size:{width,height}}})};
+  const options={headless:true,...(process.env.RIVERSIDE_CHROMIUM&&{executablePath:process.env.RIVERSIDE_CHROMIUM}),viewport:{width,height},locale:'zh-CN',...(args.includes('--film')&&{recordVideo:{dir:f('video'),size:{width,height}}})};
   context=await chromium.launchPersistentContext(f('browser'),options).catch(()=>chromium.launchPersistentContext(f('browser'),{...options,channel:'msedge'}));
   page=context.pages()[0]??await context.newPage();
   page.on('pageerror',e=>{errors.push(e.message);log('页面错误',{error:e.message});});
@@ -152,8 +152,9 @@ async function opening(){
     await press('opening:confirm');
     const s=await until(s=>s.whitebriar?.destination?.words===coastGoals.oven,'确认第一站');
     log('第一站愿望',{words:s.whitebriar.destination.words,event:s.whitebriar.destination.eventId});
-    await (await revealReply(page,'收好路引')).click();
-    await dismiss();
+    await press('caravan:defend');
+    await page.locator('dialog[open]').waitFor({state:'hidden'});
+    await until(s=>s.caravan==='defend' && s.whitebriar.alarm,'确认留下守村');
   }
   if(!(await saved()).whitebriar.sword)await choose(white.mara,'white:sword');
   for(let i=0;i<2;i++)await check(async()=>{

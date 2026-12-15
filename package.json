@@ -1,6 +1,6 @@
 {
   "name": "riverside-journal",
-  "version": "0.12.0",
+  "version": "0.13.0-preview.1",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -10,6 +10,14 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "typecheck": "tsc --noEmit",
+    "worlds:index": "node --import tsx scripts/world-index.mjs",
+    "worlds:bench": "node --import tsx scripts/world-benchmark.mjs",
+    "worlds:review": "node scripts/world-review.mjs",
+    "worlds:demo": "node scripts/world-demo.mjs",
+    "worlds:tool": "node --import tsx scripts/world-tool.mjs",
+    "test:worlds": "node --import tsx scripts/world-index.mjs --check && node --import tsx --test --test-concurrency=2 \"tests/next-world*.test.mjs\"",
+    "test:worlds:slot": "node --import tsx tests/next-worlds-slot.mjs",
+    "test:worlds:browser": "node --import tsx tests/next-worlds-browser.mjs",
     "build": "npm run typecheck && node scripts/build.mjs",
     "start": "node src/server/start.mjs",
     "play": "node scripts/play.mjs",
@@ -61,7 +69,12 @@
     "test:handwork": "node tests/journey-browser.mjs --scene-kit-check --handwork",
     "test:ecology": "node tests/journey-browser.mjs --world-events --ecology",
     "test:vale": "node tests/journey-browser.mjs --scene-kit-check --vale",
-    "test:vale-counter": "node tests/journey-browser.mjs --scene-kit-check --vale --counter"
+    "test:vale-counter": "node tests/journey-browser.mjs --scene-kit-check --vale --counter",
+    "sample": "node scripts/preview-013.mjs sample",
+    "sample:player": "node scripts/play-sample.mjs",
+    "verify:013": "node scripts/verify-013.mjs",
+    "test:013": "node --import tsx --test --test-concurrency=1 tests/preview-013.test.mjs tests/next-worlds.test.mjs",
+    "test:013:browser": "node tests/preview-013-browser.mjs"
   },
   "dependencies": {
     "@jitl/quickjs-singlefile-cjs-release-sync": "0.32.0",

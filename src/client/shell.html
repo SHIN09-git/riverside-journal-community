@@ -7,7 +7,7 @@
   </div>
   <div class="hud-left">
     <section class="player-hud" aria-label="玩家状态">
-      <button class="portrait-frame" data-panel="pause" aria-label="打开游戏菜单" title="游戏菜单"><img data-art="portrait" alt="旅人"></button>
+      <button class="portrait-frame" data-panel="pause" aria-label="打开游戏菜单" title="游戏菜单"><img data-art="portrait" alt="旅人"><kbd class="way-key" id="way-pause-key" aria-hidden="true"></kbd></button>
       <div class="player-info">
         <div class="player-name"><strong>旅人</strong><button id="worn-pin" type="button" data-panel="bag" hidden></button><span class="gold" id="gold"></span></div>
         <div id="vitals"></div>
@@ -18,6 +18,7 @@
       <summary><span class="quest-heading"><img data-art="flag" class="pixel-icon" alt="">手记目标</span><span id="quest-tag"></span><i class="chevron"></i></summary>
       <div id="quest" role="button" tabindex="0" aria-label="查看追踪目标的日志详情"></div>
       <button id="quest-locate" class="action" hidden>地图定位</button>
+      <span id="way-bearing" hidden></span>
       <button id="quest-next" class="action" hidden>下一站路引</button>
       <button id="chapter-summary" class="action" hidden>旅程目标</button>
     </details>
@@ -29,8 +30,13 @@
   <aside class="hud-right" aria-label="方位与见闻">
     <button class="chart" data-panel="map" aria-label="打开旅行地图" title="旅行地图">
       <span class="chart-paper"><canvas id="mini-terrain" aria-hidden="true"></canvas><span id="mini-quests"></span><span id="mini-stars" aria-hidden="true"></span><i id="mini-target" hidden></i><i id="mini-you">▲</i><span class="north">北</span></span>
-      <span class="chart-caption"><img data-art="pin" class="pixel-icon" alt=""><strong id="region-name"></strong></span>
+      <span class="chart-caption"><img data-art="pin" class="pixel-icon" alt=""><strong id="region-name"></strong><kbd class="way-key" id="way-map-key" aria-hidden="true"></kbd></span>
     </button>
+    <nav id="way-tools" aria-label="随身行装">
+      <button id="way-journal" type="button" data-panel="journal" aria-label="翻阅行记"><span>行记</span><kbd class="way-key" id="way-journal-key" aria-hidden="true"></kbd></button>
+      <button id="way-bag" type="button" data-panel="bag" aria-label="检查背包"><span>背包</span><kbd class="way-key" id="way-bag-key" aria-hidden="true"></kbd></button>
+      <button id="way-light" type="button" aria-label="轻装看风景" aria-pressed="false" aria-keyshortcuts="F2" title="轻装看风景 · F2"></button>
+    </nav>
     <details id="journal" class="journal">
       <summary><img data-art="book" class="pixel-icon" alt="">旅途见闻<i class="chevron"></i></summary>
       <section class="journal-paper" aria-label="旅途见闻记录">

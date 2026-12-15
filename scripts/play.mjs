@@ -63,8 +63,8 @@ async function playPort() {
   return parsePort(await readFile(portFile, 'utf8'));
 }
 async function gamePage(url) {
-  const res = await fetch(url, { method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(5000) });
-  if (!res.ok || !res.headers.get('content-type')?.startsWith('text/html'))
+  const res = await fetch(url, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(5000) });
+  if (!res.ok || !res.headers.get('content-type')?.startsWith('text/html') || !/<html\b/i.test(await res.text()))
     throw Error('游戏首页无法打开，请检查构建和启动日志 ' + logFile);
   return url;
 }
@@ -121,7 +121,9 @@ async function start(author) {
     child.once('error', (error) => { failure = error; });
     child.unref();
   } finally { await log.close(); }
+  const until=Date.now()+90000;
   for (;;) {
+    if(Date.now()>until)throw Error('启动等待已超过 90 秒，请先核对安装包和日志。');
     const info = await health(port);
     if (info?.status === 'ok') return info.pid === child.pid ? gamePage(url) : reuseGame(url,info,author);
     if (failure) throw failure;

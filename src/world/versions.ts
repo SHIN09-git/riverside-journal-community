@@ -1,3 +1,4 @@
+import {fieldRecord,nightLetter} from '../contracts/field-activity';
 import {z} from 'zod';
 import {canonical, hashSchema, type PreparedMap} from '../contracts/content';
 import type {World, WorldV1} from './store';
@@ -11,7 +12,10 @@ import {upcomingIntentActor} from '../contracts/chapter';
 
 const id=z.string().min(1).max(200), count=z.number().int().nonnegative();
 export const versionFields={
+  fields:z.record(hashSchema,fieldRecord).optional(),nightLetter:nightLetter.optional(),caravan:z.enum(['join','defend']).optional(),caravanEvent:id.optional(),
   schemaVersion:z.literal(2),gameTick:count,encounters:encounterBook,
+  // Opaque, opt-in map book. Old maps still open even if the extension cannot be decoded.
+  expedition:z.string().optional(),
   readingRecords:z.record(z.string().min(1).max(500),readingRecord).optional(),
   firstPassages:z.record(id,id).optional(),
   ancestry:z.array(z.strictObject({branchId:id,throughEventSeq:count,packages:z.array(hashSchema).optional()})),

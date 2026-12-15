@@ -18,7 +18,7 @@ export const readingMark=z.strictObject({
   at:count,tick:z.number().nonnegative(),origin:z.number().nonnegative(),
   kind:z.enum(['leadShown','later','refused','expired','intentExpressed','offerAccepted','arcAccepted','derived',
     'parentResult','bindingReady','packageLoaded','safeToActivate','activated','playable','gateOpen','departureDemand',
-    'entered','firstAction','resolved','withdrawn','superseded','interrupted','resumed','loadFailed','operation']),
+    'entered','controllable','firstAction','resolved','withdrawn','superseded','interrupted','resumed','loadFailed','operation']),
   order:id.optional(),chapter:id.optional(),planId:z.uuid().optional(),revision:count.optional(),trigger:id.optional(),
   eventId:id.optional(),hash:z.string().regex(/^[a-f0-9]{64}$/).optional(),region:id.optional(),
   screens:screenTotals.optional(),

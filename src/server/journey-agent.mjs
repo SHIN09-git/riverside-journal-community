@@ -32,8 +32,10 @@ export const authors = new Authors(async (target,signal,config,{providerSessionI
   await mkdir(dir, { recursive: true });
   return openConfiguredAuthor(dir,config,signal,{meter:authorUsage(target),providerSessionId});
 },snapshotAuthorSettings);
+import {fieldRequest,fieldSchema,fieldPrompt,fieldDraft} from './field-author.mjs';
 import {coastBrief,coastDraft,coastShape,registeredCoast} from './coast.mjs';
 export function destinationPrompt(request, feedback) {
+  if(fieldRequest(request))return fieldPrompt(request,feedback);
   if(registeredCoast(request))return coastBrief(request,feedback);
   if(request.activity?.world && requestsSluice(request)) return sluiceBrief(request,feedback);
   const book=request.activity?.world && selectedPlaybook(request);
@@ -143,6 +145,7 @@ export async function generateDestination(dir,request,signal,feedback,progress =
         const {sampleMechanic} = await import('../../content/authoring/sample-mechanic.mjs');
         return sampleMechanic(request);
       }
+      if(fieldRequest(request))return fieldDraft(request);
       if(registeredCoast(request))return coastDraft(request);
       return sampleEpisode(request,feedback);
     }
@@ -224,6 +227,7 @@ export async function generateDestination(dir,request,signal,feedback,progress =
 }
 
 export function destinationSchema(request,revisionBook) {
+  if(fieldRequest(request))return fieldSchema(request);
   if(registeredCoast(request))return coastShape;
   const activity = request.activity;
   const sluice=requestsSluice(request);
@@ -263,6 +267,7 @@ export function parseDestinationDraft(request,raw) {
 }
 
 function normalizeDestinationDraft(request,result) {
+  if(fieldRequest(request))return fieldDraft(request,result.proposal.content);
   if(registeredCoast(request))return coastDraft(request,result.proposal.content);
   if (!request.activity?.world || !request.planningFacts) return result;
   if (['capability_gap','asset_gap'].includes(result.proposal.kind)) {

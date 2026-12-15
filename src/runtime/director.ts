@@ -1,3 +1,4 @@
+import {scoped} from './install';
 import { eventAck, observationAck, observationBodyLimit, snapshotPageAck, snapshotPageLimit, snapshotPageSize,
   type PlayerEventV2 } from '../contracts/observation';
 import { supplyStatusFor } from '../contracts/story';
@@ -16,11 +17,11 @@ export type Project = {
   id: string; number: number; stage: string; source: string; name?: string;
   chapterId?:string; journeyKind?:'opening'|'chapter'|'continuation';
   model?:string; intent?:string; attempt?:number; story?:{detail:string}; times?:Record<string,number>;
-  requestId?:string; unitId?:string; productionStatus?:string; verifiedCompletionPercent?:number|null;
+  requestId?:string; unitId?:string; productionStatus?:string; stopReason?:string; verifiedCompletionPercent?:number|null;
   entryState?:string; entryReason?:string|null; canPause?:boolean; canResume?:boolean; cancelState?:string;
   canReconcile?:boolean; canRetryStop?:boolean; canRecheck?:boolean; finalReview?:boolean; retryReading?:boolean; draftExhausted?:boolean;
   remoteRun?:{state:string;submissionState:string;providerSessionId?:string;providerTurnId?:string;checkedAt?:number|null;providerUsage?:unknown};
-  budget?:{profile:string; remainingProductionMs:number; initialLimitMs:number; approvedProductionLimitMs:number; productionBudgetUsedMs:number; softExceeded:boolean};
+  budget?:{profile:string; remainingProductionMs:number; pureSyncMs?:number; reserveForReviewMs?:number; initialLimitMs:number; approvedProductionLimitMs:number; productionBudgetUsedMs:number; softExceeded:boolean};
   lastTransportEventAt?:number; lastAuthorActivityAt?:number; lastVerifiedArtifactAt?:number;
   hostActivity?:'configured'|'awaiting_claim'|'claimed'|'delivered'|'revoked'|'unknown';
   hostLastReportAt?:number|null; hostHandedOff?:boolean; providerStopped?:boolean|null;
@@ -105,7 +106,7 @@ export class Director {
     this.checkpoints=[...world.state.ancestry];
     this.clock=new PlayClock(this.target,this.clientId);
     this.trace=new JourneyTrace(world,this.clientId,()=>this.clock.sample());
-    this.readyKey='riverside.ready.'+worldId+'.'+branchId;
+    this.readyKey=scoped('riverside.ready.'+worldId+'.'+branchId);
     try {
       const pending=JSON.parse(localStorage.getItem(this.readyKey) ?? '[]');
       if(Array.isArray(pending)) for(const r of pending)

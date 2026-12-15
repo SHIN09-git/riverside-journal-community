@@ -23,6 +23,10 @@ jobs:
       - run: node scripts/art-catalog.mjs --check
       - run: npm run build
       - run: npm test
+      - run: node --import tsx scripts/world-index.mjs --check
+      - run: npm run test:013:browser
+      - run: npm run test:worlds:browser
+      - run: npm run test:worlds:slot
       - run: node scripts/build-invitation.mjs --check
       - run: node tests/invitation-browser.mjs
       - run: node --import tsx tests/combat-input-browser.mjs output/input --inputs-only

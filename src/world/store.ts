@@ -1,3 +1,7 @@
+import {oldKe,recordLetter,type LetterKey} from './night-letter';
+import {canTravel,caravanRoutes} from './caravan';
+import {addInput,fieldSourceValid} from './field';
+import type {FieldAt,FieldRecord} from '../contracts/field-activity';
 import {whitePlaceNames} from './white-place-names';
 import { z } from 'zod';
 import {
@@ -630,8 +634,38 @@ export class WorldStore {
     else delete trialNotes[id];
     return this.commit({...s,trialNotes},'setting');
   }
+  nightLetter(key:LetterKey):Result {
+    const next=structuredClone(this.state),r=this.catalog.get(next.player.region),spot=oldKe(next,r);
+    const person=spot&&this.catalog.locate(spot.ke);
+    if(!person||!inReach(next.player,person.place))return fail('先回原来那家店，走到老柯身边。');
+    const answer=recordLetter(next,r,key);
+    if(!answer)return fail('还没有这条消息，或已经做过这件事。');
+    return this.record(next,'quest',answer.text,{kind:'night_letter',targetIds:[answer.proof.ke,r.id],causeEventIds:answer.causes,
+      payload:{key:answer.key,hash:answer.proof.hash}});
+  }
+  fieldAction(at:FieldAt,key:string,hash:string,revision:number,duration?:number):Result {
+    const s=this.state,r=this.catalog.get(s.player.region);
+    if(hash!==r.contentHash||revision!==(s.fields?.[hash]?.count??0))return fail('手记已更新，请在原地重读。');
+    let changed;
+    try{changed=addInput(s,r,at,key,duration);}catch(error){return fail(error instanceof Error?error.message:'这一步不属于现在的现场。');}
+    if(!changed)return fail('请先走到设施旁。');
+    const {q,row}=changed;
+    if(q.result&&q.index!==undefined){
+      row.result=q.result;row.eventId=eventIdAt(s,s.eventSeq+1);
+      return this.commitDecision(r.id,'field-'+row.kind,q.index,hash,undefined,undefined,row);
+    }
+    const next=structuredClone(s);(next.fields??={})[hash]=row;
+    return this.commit(next,'setting')?ok(q.text):fail('请稍后再试。');
+  }
+  fieldBeat(key:string,hash:string,revision:number,duration:number):Result {
+    return this.fieldAction('floor',key,hash,revision,duration);
+  }
   decide(id: string, node: string, index: number, expectedHash?:string, moves?:readonly number[],practice?:Practice): Result {
+    return this.commitDecision(id,node,index,expectedHash,moves,practice);
+  }
+  private commitDecision(id:string,node:string,index:number,expectedHash?:string,moves?:readonly number[],practice?:Practice,row?:FieldRecord):Result{
     const next = structuredClone(this.state);
+    if(expectedHash&&row)(next.fields??={})[expectedHash]=row;
     let result;
     try { result = playerChoice(next,this.catalog,id,node,index,expectedHash,moves); }
     catch(error) {if(error instanceof PatchConflict) return fail(error.message); throw error;}
@@ -645,7 +679,8 @@ export class WorldStore {
       category:'outcome',body:result.choice.flavor?[text,result.choice.flavor]:[text]
     },pack.contentHash);
     if (!this.commit(next, 'action', 'change', text, {
-      kind: 'choice_committed',causeEventIds:result.causes, payload: { opportunityId: id, nodeId: node, option: index,
+      kind: 'choice_committed',causeEventIds:[...result.causes,...(row&&this.catalog.get(id).episode?.field?.source?[this.catalog.get(id).episode!.field!.source!.eventId]:[])], payload: { opportunityId: id, nodeId: node, option: index,
+        ...(row&&{field:{kind:row.kind,result:row.result!,hash:expectedHash!}}),
         step:this.state.decisions?.[id]?.length ?? 0, terminal:!result.choice.next,...(practice && {practice}),
         ...(result.receipt && {fixtureReceipt:result.receipt}) }, targetIds:result.targets
     }, result.catalog))
@@ -680,13 +715,13 @@ export class WorldStore {
     }
     this.onDeparture?.(id,'passage');
     const region = this.catalog.all[id], episode = region?.episode;
-    if(this.state.whitebriar && episode?.anchor===white.gate && !this.state.whitebriar.victory) return fail('旧王的禁令仍锁着关门。');
+    if(this.state.whitebriar && episode?.anchor===white.gate && !canTravel(this.state)) return fail('旧王的禁令仍锁着关门。');
     if (episode?.route) return fail('这段路要从地图上的路口步行进入。');
     if (!episode?.site || !region.episodeSpawn || !episodeState(episode, this.state.decisions?.[id]).open)
       return fail('这条路还没打开。');
     const retained=revisitablePassage(this.catalog,id);
     if(retained) return fail('从'+retained.source.name+'的路牌走去'+region.name+'。');
-    const entrance = this.catalog.locate(episode.anchor), p = this.state.player;
+    const entrance = this.catalog.locate(this.catalog.connections[id+'/passage']?.ends[0].id??episode.anchor), p = this.state.player;
     if (!entrance || entrance.region.id !== p.region || !inReach(p,entrance.place)) return fail('先走到入口旁。');
     const depart=gateDeparture(this.state,region);
     if(depart) {
@@ -768,12 +803,26 @@ export class WorldStore {
     this.commit(next,'setting');
     return ok('');
   }
-  finishOpeningConversation(at:string):Result {
+  caravan(action:'join'|'defend'):Result{
+    const s=this.state,w=s.whitebriar;
+    if(!w?.destination||!this.nearOpeningSpeaker(white.ivy)||w.alarm||s.caravan)return fail('先向伊芙确认路引。');
+    if(action==='defend'){
+      const next=structuredClone(s);next.caravan='defend';return this.finishWhite(next,soundAlarm(next),true);
+    }
+    if(action!=='join')return fail('这不是商队的路。');
+    const next=structuredClone(s);next.caravan='join';next.caravanEvent=eventIdAt(s,s.eventSeq+1);
+    if(next.whitebriar?.interview)delete next.whitebriar.interview.farewell;
+    const text='伊芙替你留了座。路通以后，回到她身边就能出发。';
+    if(!this.commit(next,'action','quest',text,{kind:'caravan_joined',causeEventIds:[w.destination.eventId],
+      targetIds:[white.ivy],payload:{destination:w.destination.eventId}},caravanRoutes({...next,eventSeq:next.eventSeq+1},this.catalog)))return fail('再问问伊芙。');
+    return ok(text);
+  }
+  finishOpeningConversation(at:string,defend=true):Result {
     const s=this.state,w=s.whitebriar;
     if(!w?.interview?.farewell) return ok('');
     if(!hasOpeningInterview(w,at,s.activePackages) || !this.nearOpeningSpeaker(at)) return fail('先走到跟前。');
     const next=structuredClone(s);
-    if(!w.alarm) return this.finishWhite(next,soundAlarm(next),true);
+    if(!w.alarm&&defend) return this.finishWhite(next,soundAlarm(next),true);
     delete next.whitebriar!.interview!.farewell;
     this.commit(next,'setting');
     return ok('');
@@ -958,7 +1007,7 @@ export class WorldStore {
   }
   beginChapter(raw:string,goalIndex?:number,jobId?:string,rewrite=false,originId?:string,trigger?:string,follow=false):Result {
     const s=this.state,previous=currentChapter(s);
-    if(!s.whitebriar?.victory || !previous || !rewrite && !previous.result)
+    if(!canTravel(s) || !previous || !rewrite && !previous.result)
       return fail('先完成当前目标，或在行纪里放下这件事。');
     const invite=trigger?chapterInvitation(s,this.catalog,trigger):undefined;
     if(follow && (!this.allowTrips||!invite?.trip||!invite.record||s.shortTrip?.state==='active'))return fail('这次只能先约一站。');
@@ -1015,7 +1064,7 @@ export class WorldStore {
     }
     if(result.presentation?.some(event=>event.kind==='attack' && event.attackKind==='soldier_slash' && event.phase==='telegraph' && event.sourceId!==white.rowan))
       rememberOpeningLesson(next,'danger');
-    if(next.whitebriar) catalog=syncWhitePlaces(catalog,next.whitebriar);
+    if(next.whitebriar) catalog=caravanRoutes(next,syncWhitePlaces(catalog,next.whitebriar));
     this.commit(next,ambient?(result.detail?'ambient':'enemy'):'action',result.category,result.text,result.detail,catalog,result.presentation);
     return result.changed ? ok(result.text) : fail(result.text);
   }
@@ -1209,7 +1258,7 @@ export class WorldStore {
     const exit = !blocked && this.catalog.get(player.region).exits.find((e) => same(e, target));
     if(exit && mapWalk) return '已停在出口附近。';
     if(this.state.whitebriar && player.region===white.village && !blocked) {
-      if(!this.state.whitebriar.alarm && (target.x>=18 || this.state.whitebriar.interview?.farewell)) {
+      if(this.state.caravan!=='join'&&!this.state.whitebriar.alarm && (target.x>=18 || this.state.whitebriar.interview?.farewell)) {
         this.finishWhite(next,soundAlarm(next),true);return true;
       }
       if(exit && !villageClear(this.state.whitebriar)) return false;
@@ -1817,7 +1866,8 @@ export class WorldStore {
           : Object.values(this.catalog.all).some((r) => r.places.some((p) => p.id === condition.entityId));
       if (!matches) return { phase: 'stale', message: '当前世界已不满足地图的接入条件。' };
     }
-    const catalog = this.catalog.attach(pack.region, pack.spawn);
+    if(pack.region.episode?.field&&!fieldSourceValid(latest,pack.region.episode.field))return {phase:'stale',message:'前一站的凭据已经改变。'};
+    let catalog = this.catalog.attach(pack.region, pack.spawn);
     const passage = catalog.connections[pack.region.id+'/passage'];
     const ref: ActiveRef = {
       packageId: m.packageId,
@@ -1846,6 +1896,7 @@ export class WorldStore {
       (next.entities.merchants ??= {})[r.merchantId] = { gold: 0, grain: r.initialGrain, revision: 0 };
     }
     next.activePackages.push(ref);
+    catalog=caravanRoutes(next,catalog);
     this.expireOpeningActivity(next,catalog);
     if (offer?.offerId === contentHash)
       (next.offerDecisions ??= {})[contentHash] = { target:m.target, offerId:contentHash,
@@ -1854,7 +1905,7 @@ export class WorldStore {
     const goal=pack.region.episode && goals(next,catalog).find(g=>g.id===ref.regionId && !g.done);
     const step=goal && describeGoal(next,catalog,goal);
     const entryCondition=next.whitebriar && pack.region.episode?.anchor===white.gate && pack.region.episode.site?.open
-      ? 'open-gate' : step && !step.waiting && !step.ended && step.reachable
+      ? canTravel(next)?'available-action':'open-gate' : step && !step.waiting && !step.ended && step.reachable
         ? 'available-action' : 'unconfirmed';
     appendEvent(latest, next, 'travel', pack.region.episode ? pack.region.note : pack.region.ferrySpawn
         ? '渡口开了去' + pack.region.name + '的船。'

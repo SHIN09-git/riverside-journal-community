@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import {readFile,readdir,writeFile} from 'node:fs/promises';
 import {river} from '../content/seed/water-day.ts';
-import {enterGame,revealReply} from './game-input.mjs';
+import {enterGame,revealReply,readGameData} from './game-input.mjs';
 import {walker} from './verify-water-day.mjs';
 import {readPlayWorld} from './play-world.mjs';
 import {readPlayReport} from '../scripts/play-report.mjs';
@@ -115,13 +115,7 @@ export async function verifyRestoredPromise({page,btn,saved,whenState,until,trav
       assert.ok(archiveReceipts.every(a=>a.target.branchId===seed.branchId && a.restoredBranchId===fork.branchId));
       assert.ok(archiveReceipts[0].accepted.includes(intent));
       const pending=await until(async()=>{
-        const ids=await page.evaluate(()=>new Promise((resolve,reject)=>{
-          const q=indexedDB.open('riverside-journal');
-          q.onerror=()=>reject(q.error);q.onsuccess=()=>{
-            const db=q.result,tx=db.transaction('author_outbox'),all=tx.objectStore('author_outbox').getAll();
-            all.onsuccess=()=>resolve(all.result.map(e=>e.eventId));tx.oncomplete=()=>db.close();
-          };
-        }));
+        const ids=(await readGameData(page,'author_outbox')).map(e=>e.eventId);
         return !ids.includes(intent) && ids;
       },'原口信获回执，存档后的改口仍留在原分支');
       assert.ok(pending.includes(afterBackup));
