@@ -65,16 +65,9 @@ async function exercise(origin,health) {
       const state=await readSavedWorld(page);
       return state&&predicate(state)&&state;
     },label);
-    const dismiss=async()=>{
-      for(let i=0;i<5&&await page.locator('#dialog').isVisible();i++){
-        await page.locator('#dialog-body[inert]').waitFor({state:'hidden'});
-        if(await page.locator('#x-close').isVisible())await page.locator('#x-close').click();
-        await delay(230);
-      }
-      await page.locator('#dialog').waitFor({state:'hidden'});
-    };
+    const closed=()=>page.locator('#dialog').waitFor({state:'hidden'});
     const visit=async(x,y)=>{
-      await dismiss();
+      await closed();
       await clickTile(page,x,y);
       await page.locator('#dialog').waitFor({state:'visible'});
     };
@@ -86,7 +79,8 @@ async function exercise(origin,health) {
       await visit(14,10);
       for(const action of ['interest:investigation','detail:3','confirm'])await press('opening:'+action);
       await press('caravan:join');
-      await dismiss();
+      // Joining the caravan closes the dialog after saving. A second click can race the close.
+      await closed();
       const ready=await saved(s=>s.caravan==='join'&&s.activePackages.length,'商队首站');
       assert.ok(!ready.whitebriar.alarm&&!ready.whitebriar.victory);
       console.log('商队已接入首站，未替玩家打仗。');
@@ -96,7 +90,10 @@ async function exercise(origin,health) {
       await delay(700);
       await visit(13,9);
       await press(page.locator('[data-act^="event:"][data-act*=":inspect:"]'));
-      await delay(280);
+      // The notice leaves a reading open. Wait for its invitation, then dismiss it once.
+      await page.locator('#dialog .invitation').first().waitFor({state:'visible'});
+      await page.locator('#dialog-body[inert]').waitFor({state:'hidden'});
+      await page.locator('#x-close').click();
       const hash=city.activePackages.find(p=>p.regionId===city.player.region).contentHash;
       const choose=async(x,y,name)=>{
         await visit(x,y);
