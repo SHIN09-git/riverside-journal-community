@@ -13,14 +13,17 @@ const manifest=[],errors=[];
 const local=process.argv.includes('--file');
 let server,base=pathToFileURL(resolve(process.env.RIVERSIDE_DEMO??'output/worlds/跨海路书.html')).href;
 if(!local){
-  const root=resolve('build');
+  const root=resolve('build-source');
   server=createServer(async(req,res)=>{
     const path=new URL(req.url,'http://127.0.0.1').pathname;
     if(!/^\/(?:index.html|build.json|assets\/[\w.~-]+)?$/.test(path)){res.writeHead(404).end();return;}
     try{
       const type=path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':path.endsWith('.json')?'application/json':
         path.endsWith('.otf')?'font/otf':path==='/'||path.endsWith('.html')?'text/html':'application/octet-stream';
-      res.writeHead(200,{'Content-Type':type});res.end(await readFile(resolve(root,path.slice(1)||'index.html')));
+      const bytes=await readFile(resolve(root,path.slice(1)||'index.html'));
+      // The normal app server attaches its installation identity to this response.
+      res.writeHead(200,{'Content-Type':type});
+      res.end(path==='/build.json'?JSON.stringify({...JSON.parse(bytes),installation:'development'}):bytes);
     }catch{res.end();}
   });
   await new Promise(done=>server.listen(0,'127.0.0.1',done));

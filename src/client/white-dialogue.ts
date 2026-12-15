@@ -27,7 +27,11 @@ function openingDialogue(talk:Dialogue,w:WhiteOpening,gate:boolean) {
         speech.route.text);
       talk.notes.push('你的第一站：「'+w.destination.words+'」');
       talk.waybill=true;
-      talk.replies.push(btn('close','收好路引',true),btn('opening-progress','查看新地图进度'));
+      if(!gate&&!w.alarm){
+        talk.notes.push('绕过断旗关可以先出发，守村则会进入战斗。');
+        talk.replies.push(btn('caravan:join','随商队先行 · 不战斗',true),btn('caravan:defend','留下守村 · 进入战斗'));
+      }
+      talk.replies.push(btn('close','收好路引',gate||w.alarm),btn('opening-progress','查看新地图进度'));
     } else {
       talk.lines.push('路引我先收好。等你想好了，再来告诉我。也可以到关门那儿再写。');
       talk.replies.push(btn('close','回村里看看',true));
@@ -188,7 +192,13 @@ export function whiteDialogue(s:World,person:string,catalog?:RegionCatalog) {
           talk.lines.push(start+'「'+(w.firstDestination ?? w.destination).words+'」刚才在关里，守门人抬锤时，你是怎么闯过去的？');
           talk.replies.push(btn('white:ivy-return',ivyRecount(w),true));
         }
-        talk.lines.push(site?w.victory?'路接上了。第一站是「'+site.name+'」，从关门出去就能到。':
+        if(!gate&&!w.alarm&&!s.caravan)
+          talk.replies.unshift(btn('caravan:join','随商队先行 · 不战斗',true),btn('caravan:defend','留下守村 · 进入战斗'));
+        if(!gate&&!w.victory&&s.caravan==='join'&&site)
+          talk.replies.unshift(btn('passage:'+site.id,'上车 · 去'+site.name,true));
+        talk.lines.push(s.caravan==='join'&&!w.victory?
+          (site?'车夫已经来了。这班车到「'+site.name+'」。':'车还在路上。等路接上了，再来找我。'):
+          site?w.victory?'路接上了。第一站是「'+site.name+'」，从关门出去就能到。':
           '第一站是「'+site.name+'」。断旗关打开以后，就能照路引走了。':
           gate?'关门开了。看看路引上有没有新的消息。':w.ivyReturnEvent?'村里这段路的箭头转好了。照着路牌往东，到关门处再接着走。':
             w.victory?'等关外有了消息，可以在关门处看路引。':'我记着你的打算。路引上写着「'+w.destination.words+'」。');

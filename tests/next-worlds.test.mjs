@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {newWorld} from '../src/world/store.ts';
-import {act,check,composeStop,current,deliver,express,fork,knowledge,last,migrate,patch,readBrief,restore,reviewBrief,revisit,submit,travel,withdraw} from '../src/world/next/book.ts';
+import {act,check,composeStop,current,deliver,enter,express,fork,knowledge,last,migrate,patch,readBrief,restore,reviewBrief,revisit,submit,travel,withdraw} from '../src/world/next/book.ts';
 import {expand,prepare,preview,tool} from '../src/world/next/tools.ts';
 import {bakery,relay,testimony,waterworks,simpleAuthor,watch,refuge} from '../src/world/next/samples.ts';
 import {details,searchAssets,searchPlay,partPreview} from '../src/world/next/catalog.ts';
@@ -14,7 +14,11 @@ async function install(b,author,opts={}){
   const checked=await check(b,d);
   assert.ok(checked.terminal.length);
   for(const route of checked.terminal)assert.equal(simulate(raw.stop,route.actions).result.fact,route.fact);
-  await submit(b,d);return d;
+  const before=b.current;
+  await submit(b,d);
+  assert.equal(b.current,before,'submitting a map cannot move the player');
+  assert.equal(b.pending?.kind,'installed');
+  await enter(b);return d;
 }
 function step(b,id){
   const loc=current(b),s=loc.draft.stop,n=findNode(s,loc.node),{action}=previewStep(s,n,id);
@@ -60,7 +64,7 @@ test('A → B → A 路引同名也要重签，已发生线索不回滚，迟交
   await express(b,'B');await express(b,'A');const fresh=await composeStop(b,relay(b));
   await assert.rejects(submit(b,old),/许可/);
   await assert.rejects(submit(fork(b,'other'),fresh),/许可/);
-  await submit(b,fresh);step(b,'wire-a');
+  await submit(b,fresh);await enter(b);step(b,'wire-a');
   assert.equal(last(b).to,'a');
   await express(b,'留下线索');const next=await composeStop(b,waterworks(b));
   step(b,'hold');await assert.rejects(submit(b,next),/许可/);
@@ -93,7 +97,7 @@ test('世界例外有边界；世界全局、伪造证据、陌生角色读历�
   content.proposal.mode='district';
   content.proposal.exception={district:s.district,cause:'旧线路断裂',until:'换新轨时解除',rule:{id:'backup',law:'静电只供读卡器。',observable:'proof'}};
   s.ruleIds.push('backup');s.states[0].actions[0].rule='backup';
-  const d=await composeStop(b,content);await submit(b,d);
+  const d=await composeStop(b,content);await submit(b,d);await enter(b);
   assert.equal(b.worlds.mneme.rules[0].law,old);
   assert.equal(b.events.at(-2).id,original);
 });
@@ -142,7 +146,7 @@ test('能力开关独立，已生成的版本可离线载入；迁移不补做�
     await assert.rejects(composeStop(b,relay(b),b.order,{...enabled,[flag]:false}));
   }
   assert.equal((await tool(b,'readBrief')).locked.length,1);
-  await tool(b,'composeStop',relay(b));await tool(b,'check');await tool(b,'submit');
+  await tool(b,'composeStop',relay(b));await tool(b,'check');await tool(b,'submit');await enter(b);
   await restore(b);
   revisit(b,'kiln');assert.equal(current(b).node,'given');
   assert.throws(()=>readBrief(b),/许可/);

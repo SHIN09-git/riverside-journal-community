@@ -22,7 +22,8 @@ export async function enterGame(page) {
 
 export function readSavedWorld(page,slot='current') {
   return page.evaluate(slot => new Promise((resolve,reject) => {
-    const request = indexedDB.open('riverside-journal');
+    const installation = document.documentElement.dataset.installation;
+    const request = indexedDB.open('riverside-journal' + (installation ? '@' + installation : ''));
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;

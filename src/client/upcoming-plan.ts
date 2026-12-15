@@ -1,3 +1,4 @@
+import {fieldClues,possibleRoads} from '../world/possible-roads';
 import {inReach,type RegionCatalog} from '../../content/seed/regions';
 import {nightSky} from '../world/stargazing';
 import {shoal,nextFish} from '../world/waterside';
@@ -47,7 +48,7 @@ export function nextStopStatus(s:World,live?:Progress) {
 // decide reachability, progress and rewards. Neither is a departure condition.
 export function wayside(s:World,c:RegionCatalog){
   const here=c.all[s.player.region];
-  if(!s.whitebriar?.victory || !here?.episode?.site || localEncounters(s).some(activeEncounter))return;
+  if(!(s.whitebriar?.victory||s.caravan==='join') || !here?.episode?.site || localEncounters(s).some(activeEncounter))return;
   const sky=nightSky(s,c);
   if(sky?.open)return;
   const pool=shoal(c,here);
@@ -106,7 +107,7 @@ export function tripNotice(s:World) {
 export function chapterChoices(s:World,c:RegionCatalog,originId?:string,allowTrips=true) {
   const chapter=currentChapter(s);
   if(!chapter?.result) return '';
-  if(!s.whitebriar?.victory) return '<p>先打开断旗关，再回来定下一段旅程。</p>'+button('close','合上手记');
+  if(!(s.whitebriar?.victory||s.caravan==='join')) return '<p>向伊芙报名随商队出发，或打开断旗关后再定下一段旅程。</p>'+button('close','合上手记');
   const from=originId && chapterPlace(s,c,originId);
   const next=from || chapterPlace(s,c);
   if(!next) return '<p>回到有人带路的地方，或找一块路牌，就能再出发。</p>'+button('close','合上手记');
@@ -139,7 +140,11 @@ export function nextStopPage(s:World,c:RegionCatalog,live?:Progress,originId?:st
   const summary=plan && status?'<p><strong>'+esc(plan.words)+'</strong></p><p role="status">'+esc(nextStopLabel(status,job))+'</p>'+
     (job?.authorChanged?'<p>待接手 · '+esc(job.nextAuthor ?? '当前作者')+'</p>':'')+
     (note?(!resume?'<p>'+esc(note.action)+'</p>':'')+(note.location?'<p class="book-place">出发处 · '+esc(note.location)+'</p>':''):''):'';
-  const form=active && place?'<label for="upcoming-intent">办完眼前的事，接下来想去哪里？</label>'+
+  const roads=possibleRoads(s,c),clues=fieldClues(s,c);
+  const suggestions=(clues?'<p>'+esc(clues)+'</p>':'')+
+    (roads.length?'<p class="book-place">顺路想想 · 选了只填入草稿</p><div class="book-actions">'+
+      roads.map(road=>button('consider:'+road.id,road.label)).join('')+'</div>':'');
+  const form=active && place?suggestions+'<label for="upcoming-intent">办完眼前的事，接下来想去哪里？</label>'+
     '<input id="upcoming-intent" required minlength="2" maxlength="100" placeholder="写下想去的地方或想做的事">'+
     '<p class="book-place">出发处　'+esc(place.region.name)+' · '+esc(place.place.name)+'</p><div class="book-actions">'+
     button('upcoming-save',pending?'改成这个打算':'请先准备路引')+'</div>':'';

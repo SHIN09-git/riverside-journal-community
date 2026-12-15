@@ -1,5 +1,6 @@
+import {scoped} from '../runtime/install';
 import type {WorldStore} from '../world/store';
-import {act,check,composeStop,current,deliver,express,fork,last,migrate,readBrief,restore,revisit,submit,travel,withdraw,
+import {act,check,composeStop,current,deliver,express,fork,last,migrate,readBrief,restore,revisit,submit,travel,withdraw,enter,rebind,
   type Book} from '../world/next/book';
 import {type Order,type Pos,type Site,type Switches,type Step} from '../world/next/contract';
 import {findNode,findSite,near,pathTo,previewStep} from '../world/next/engine';
@@ -24,7 +25,7 @@ const flagsFor=(params:URLSearchParams,active:boolean):Switches=>({
   author:active&&params.get('author')!=='off',parts:active&&params.get('parts')!=='off',
   extensions:active&&params.get('extensions')!=='off'
 });
-const key='riverside.worlds.preview.v1';
+const key=scoped('riverside.worlds.preview.v1');
 function download(name:string,value:unknown) {
   const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),a=document.createElement('a');
   a.href=url;a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
@@ -38,11 +39,20 @@ function blocked(raw:string,error:unknown) {
   d.append(note,save,leave);document.body.append(d);d.showModal();
 }
 export async function openDemo() {
-  const raw=localStorage.getItem(key);
+  let raw=localStorage.getItem(key);
   let b:Book;
   try {b=raw?await restore(JSON.parse(raw)):migrate({worldId:'preview',branchId:crypto.randomUUID()});}
   catch(error){blocked(raw??'',error);return;}
-  return show(b,async next=>{localStorage.setItem(key,JSON.stringify(next));},{volume:45,muted:true},true);
+  return show(b,async next=>{
+    // A stale tab must not silently replace a newer choice, even across reloads.
+    const write=()=>{
+      if(localStorage.getItem(key)!==raw)throw Error('另一页已更新。请刷新后再继续，未覆盖新进度。');
+      const encoded=JSON.stringify(next);
+      localStorage.setItem(key,encoded);
+      raw=encoded;
+    };
+    if(navigator.locks)await navigator.locks.request(key,write);else write();
+  },{volume:45,muted:true},true);
 }
 export async function openJourney(store:WorldStore,sound:Sound) {
   const original=store.state;
@@ -78,6 +88,7 @@ async function show(initial:Book,persist:Persist,sound:Sound,demo:boolean){
   if(!current(b) && flags.author) {
     await express(b,'到海堤边的面包房去。',{requires:['provision']});
     await submit(b,await composeStop(b,bakery(b),b.order,flags),flags);
+    await enter(b,flags);
     await persist(b);
   }
   const style=document.createElement('style');
@@ -117,6 +128,7 @@ async function show(initial:Book,persist:Persist,sound:Sound,demo:boolean){
     const chosen=state().actions[0];
     return chosen?findSite(stop(),chosen.at):undefined;
   }
+  let wishDraft='';
   function book(){
     const here=current(b),allowed=offers.filter(o=>!b.locations[o.id] &&
       (o.make!==testimony||!!here && !!state().result?.follow));
@@ -125,7 +137,9 @@ async function show(initial:Book,persist:Persist,sound:Sound,demo:boolean){
     journal.innerHTML='<h3>下一站想去哪儿？</h3>'+
       (!flags.author?'<p>新创作已关闭。已有地图、游玩结果和导出仍可用。</p>':'')+
       (b.order?'<p>路引第 '+b.order.revision+' 版 · '+esc(b.order.words)+'</p><nav>'+
-        btn('brief','导出作者简报')+btn('import','读入该版交稿')+btn('withdraw','撤回这份路引')+'</nav>':'')+
+        (b.pending?.kind==='dirty'?btn('renew','按沿途经历重核'):
+          b.pending?.kind==='installed'?btn('enter','现在出发'):btn('brief','导出作者简报')+btn('import','读入该版交稿'))+
+        btn('withdraw','撤回这份路引')+'</nav>':'')+
       (flags.author && allowed.length?'<fieldset><legend>沿路听到的邀约 · 本地样稿</legend><nav>'+
         allowed.map(o=>btn('take:'+o.id,o.label,o.make===testimony || o.make===relay)).join('')+'</nav></fieldset>':'')+
       (flags.author?'<fieldset><legend>也可以自己写下想去的地方</legend><input id="wj-wish" maxlength="105" placeholder="我想去…" aria-label="自写下一站">'+
@@ -136,6 +150,8 @@ async function show(initial:Book,persist:Persist,sound:Sound,demo:boolean){
         b.events.slice(-12).reverse().map(e=>'<p>'+esc(e.what)+'</p>').join('')+'</div></details>'+
       '<nav>'+btn('export','导出路书')+(!b.order && !b.events.some(e=>['result','action','revisit','delivery'].includes(e.type))?btn('recover-book','从备份恢复路书'):'')+(demo?btn('copy','另存一份')+btn('restore','读取副本'):'')+btn('journal','合上手记',true)+'</nav>'+
       '<input type="file" hidden accept="application/json,.json" id="wj-upload">';
+    const wish=journal.querySelector<HTMLInputElement>('#wj-wish');
+    if(wish){wish.value=wishDraft;wish.oninput=()=>{wishDraft=wish.value;};}
     const input=find<HTMLInputElement>('#wj-upload');
     input.onchange=()=>void request(async()=>{
       const file=input.files?.[0];if(!file)return;
@@ -153,7 +169,7 @@ async function show(initial:Book,persist:Persist,sound:Sound,demo:boolean){
       if(!b.order || packet.orderId!==b.order.id || packet.basis!==b.order.basis)throw Error('作者稿对应的是另一版路引。');
       const draft=await composeStop(b,expand(packet.body),b.order,flags);
       await check(b,draft,flags);await submit(b,draft,flags);
-      settlePlace();
+      note='地图已经准备好，请在手记里决定何时出发。';
     });
   }
   function render(){
@@ -215,9 +231,9 @@ async function show(initial:Book,persist:Persist,sound:Sound,demo:boolean){
   async function take(offer:Offer){
     await express(b,offer.words,{requires:offer.requires});
     const d=await composeStop(b,expand(offer.make(b)),b.order,flags);
-    await check(b,d,flags);await submit(b,d,flags);settlePlace();
+    await check(b,d,flags);await submit(b,d,flags);await enter(b,flags);settlePlace();
   }
-  const copyKey='wj-checkpoint:'+b.target.worldId;
+  const copyKey=scoped('wj-checkpoint:'+b.target.worldId);
   const close=()=>{window.removeEventListener('keydown',keyboard,true);cancelAnimationFrame(raf);audio.close();dialog.close();dialog.remove();style.remove();};
   const command=async (id:string)=>{
     audio.arm();
@@ -239,7 +255,10 @@ async function show(initial:Book,persist:Persist,sound:Sound,demo:boolean){
     else if(id==='wish'){
       const input=find<HTMLInputElement>('#wj-wish');if(!input.value.trim())throw Error('写下这次想去的地方。');
       await express(b,input.value);
-    }else if(id==='withdraw')withdraw(b);
+      wishDraft='';
+    }else if(id==='renew')await rebind(b);
+    else if(id==='enter'){await enter(b,flags);settlePlace();}
+    else if(id==='withdraw')withdraw(b);
     else if(id.startsWith('take:'))await take(offers.find(o=>o.id===id.slice(5))!);
     else if(id.startsWith('visit:')){revisit(b,id.slice(6));settlePlace();}
     else if(id==='other'){const action=state().actions.find(a=>a.at!==focus);if(action){const q=findSite(stop(),action.at);await walkTo(q.at,q);}}
@@ -259,6 +278,7 @@ async function show(initial:Book,persist:Persist,sound:Sound,demo:boolean){
   function keyboard(e:KeyboardEvent){
     if(!dialog.open)return;
     e.stopImmediatePropagation();
+    if(e.isComposing||e.keyCode===229)return;
     const t=e.target as HTMLElement;
     if(e.key==='Escape'){
       e.preventDefault();if(busy)return;

@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
-export const buildDir = path.join(root, 'build');
+// The source-review launcher opts in. Never have Vite empty the archived player's build/.
+export const buildDir = path.join(root, process.env.RIVERSIDE_REBUILT_PREVIEW === '1' ? 'build-source' : 'build');
 
 export async function authorRuntimeRevision() {
   const hash=createHash('sha256');
@@ -38,7 +39,7 @@ async function verifySampledAudio() {
 export async function buildClient() {
   await verifySampledAudio();
   const { build } = await import('vite');
-  await build({ root });
+  await build({ root, build: { outDir: buildDir } });
   const names = await readdir(buildDir, { recursive: true, withFileTypes: true });
   const files = names
     .filter((entry) => entry.isFile())
