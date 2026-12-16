@@ -8,6 +8,13 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "build:bell": "tsc -p src/bell/tsconfig.json && node scripts/bell-build.mjs",
+    "sample:bell": "node scripts/bell-sample.mjs",
+    "test:bell:unit": "node --import tsx tests/bell/unit.mjs",
+    "test:bell:browser": "node --import tsx tests/bell/browser.mjs",
+    "test:bell:faults": "node --import tsx tests/bell/faults.mjs",
+    "test:bell:regression": "node tests/bell/regression.mjs",
+    "report:bell": "node tests/bell/report.mjs",
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "typecheck": "tsc --noEmit",
     "worlds:index": "node --import tsx scripts/world-index.mjs",

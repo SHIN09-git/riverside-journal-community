@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#122f35">
+  <title>谁学会了你的钟声 · 无名旅人拒绝终章</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./src/bell/client/style.css">
+</head>
+<body>
+  <main id="isle" aria-label="谁学会了你的钟声">
+    <canvas id="sea" role="img" aria-label="雾港地图，点击地面移动，方向键走路，E 交互"></canvas>
+    <div id="pins"></div>
+    <header id="hud">
+      <div id="where"><div id="place"></div><div id="condition"></div></div>
+      <nav id="tools" aria-label="旅人工具"></nav>
+    </header>
+    <aside id="caption" role="status" aria-live="polite"></aside>
+    <section id="panel" aria-label="附近的行动"></section>
+    <section id="tide" aria-label="停留时可以做的事"></section>
+    <dialog id="modal" aria-labelledby="title"></dialog>
+    <div id="announce" role="status" aria-live="polite" class="sr"></div>
+  </main>
+  <noscript>请在支持 JavaScript 的桌面或手机浏览器中打开。</noscript>
+  <script type="module" src="./src/bell/client/main.ts"></script>
+</body>
+</html>
