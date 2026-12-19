@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import {register} from 'node:module';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {fileURLToPath} from 'node:url';
 import {mkdtemp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -11,7 +14,19 @@ import {baseCatalog,face,newAdventure,WorldStore} from '../../src/world/store.ts
 import {whiteBattle} from '../../src/world/whitebriar.ts';
 import {distance} from '../../content/seed/regions.ts';
 
-const mode=process.argv[2], root=await mkdtemp(path.join(tmpdir(),'riverside-fixture-copy-'));
+const [mode,root]=process.argv.slice(2);
+if (!root) {
+  // Standalone replays need the same lifetime as the test runner. A terminal
+  // event may still be followed by queued writes to the journey directory.
+  const directory=await mkdtemp(path.join(tmpdir(),'riverside-fixture-copy-'));
+  try {
+    const child=spawn(process.execPath,['--import','tsx',fileURLToPath(import.meta.url),mode,directory],
+      {stdio:'inherit',windowsHide:true});
+    const [code]=await once(child,'close');
+    process.exitCode=code ?? 1;
+  } finally { await rm(directory,{recursive:true,force:true,maxRetries:3}); }
+  process.exit();
+}
 process.env.RIVERSIDE_RUNTIME_DIR=root;
 process.env.RIVERSIDE_AGENT='deepseek';
 process.env.RIVERSIDE_AUTONOMY='on';
@@ -91,7 +106,8 @@ const passing=mode==='publish' || legacy;
 const stale=mode==='late-premise';
 const terminal=passing?'published':stale?'superseded':'failed';
 const output=process.env.RIVERSIDE_FIXTURE_COPY_EVIDENCE;
-try {
+await replay();
+async function replay() {
   if (legacy) await prepareLegacyState();
   const ack=await api.playerActivity({schemaVersion:2,target,events:events.filter(event=>event.eventSeq<=accepted.snapshotEventSeq),
     observedAt:Date.now(),playing:true,snapshotEventSeq:accepted.snapshotEventSeq,snapshotStateRevision:accepted.snapshotStateRevision,
@@ -174,9 +190,6 @@ try {
         .map(([file,value])=>writeFile(path.join(dir,file),JSON.stringify(value,null,2)+'\n')));
     }
   }
-} finally {
-  await delay(70);
-  await rm(root,{recursive:true,force:true});
 }
 
 async function prepareLegacyState() {
