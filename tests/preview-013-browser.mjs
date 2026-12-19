@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import {signalTour} from './signal-tour.mjs';
 import { chromium } from 'playwright-core';
 import { clickTile, enterGame, readSavedWorld, revealReply } from './game-input.mjs';
 
@@ -43,7 +44,7 @@ async function healthy(origin,server) {
   return health;
 }
 
-async function exercise(origin,health) {
+async function exercise(origin,health,route) {
   const executablePath=process.env.RIVERSIDE_CHROMIUM??(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined);
   const browser=await chromium.launch({headless:true,...(executablePath?{executablePath}:
     process.platform==='win32' && !process.env.CI?{channel:'msedge'}:{})});
@@ -93,30 +94,35 @@ async function exercise(origin,health) {
       // The notice leaves a reading open. Wait for its invitation, then dismiss it once.
       await page.locator('#dialog .invitation').first().waitFor({state:'visible'});
       await page.locator('#dialog-body[inert]').waitFor({state:'hidden'});
-      await page.locator('#x-close').click();
+      if(route){
+        await press(page.locator('#dialog [data-act^="offer-now:"]').first());
+        await saved(s=>s.upcomingPlan||s.activePackages.length>=2,'预订行李房');
+      }
+      if(await page.locator('#dialog').isVisible())await page.locator('#x-close').click();
       const hash=city.activePackages.find(p=>p.regionId===city.player.region).contentHash;
       const choose=async(x,y,name)=>{
         await visit(x,y);
         await press(page.locator('[data-act^="field:"][data-act$=":'+name+'"]'));
       };
-      await choose(7,7,'left');
-      await saved(s=>s.fields?.[hash]?.count===1,'诊所试接');
+      await choose(route==='rail'?19:7,7,route==='rail'?'right':'left');
+      await saved(s=>s.fields?.[hash]?.count===1,'现场试接');
       await choose(13,9,'lock');
       await press('field-back');
       const unconfirmed=await readSavedWorld(page);
       assert.equal(unconfirmed.fields[hash].result,undefined);
       await press(page.locator('[data-act^="field:"][data-act$=":lock"]'));
       await press(page.locator('[data-act^="settle:field:"]'));
-      const committed=await saved(s=>s.fields?.[hash]?.result==='care','二次确认后落闸');
+      const committed=await saved(s=>s.fields?.[hash]?.result===(route??'care'),'二次确认后落闸');
       await page.reload();
       await enterGame(page);
       const restored=await saved(s=>!!s.fields?.[hash]?.eventId,'刷新后保留现场结果');
       assert.equal(restored.worldId,initial.worldId);
       assert.equal(restored.branchId,committed.branchId);
       assert.deepEqual(restored.fields[hash],committed.fields[hash]);
+      if(route)await signalTour({route,page,origin,press,button,closed,visit,choose,saved,city});
       assert.deepEqual(errors,[]);
       assert.deepEqual(external,[]);
-      console.log('成功：记忆城 → 告示 → 诊所试接 → 返回不落闸 → 确认 → 刷新读回同一条记录。');
+      console.log('成功：记忆城 → 告示 → 现场试接 → 返回不落闸 → 确认 → 刷新读回同一条记录。');
       console.log('构建 '+health.buildId+'；无页面错误或外站请求。');
     } catch(error) {
       console.error('测试页末尾：',(await page.locator('body').innerText()).slice(-520),errors,external);
@@ -154,7 +160,12 @@ async function checkLauncher(work, source) {
   const server=spawn(process.execPath,entry,{cwd:work,env,stdio:'inherit',windowsHide:true});
   try {
     const health=await healthy(origin,server);
-    if(source)await exercise(origin,health);
+    if(source){
+      if(process.argv.includes('--long-walk'))await exercise(origin,health,'care');
+      else if(process.argv.includes('--signals')){
+        for(const route of ['care','rail'])await exercise(origin,health,route);
+      }else await exercise(origin,health);
+    }
     return health.installation;
   } finally {
     if(server.exitCode===null&&server.signalCode===null){

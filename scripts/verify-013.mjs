@@ -1,4 +1,4 @@
-// Check the pinned snapshots, then compare a fresh local build with the historical player.
+// Keep the preview audit and the released client independently reproducible.
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
@@ -50,9 +50,13 @@ const entries = await readdir(folder, {recursive:true,withFileTypes:true});
 assert.ok(!entries.some(entry=>entry.isSymbolicLink()), '重建目录不应含软链接');
 const actual = entries.filter(entry=>entry.isFile())
   .map(entry=>path.relative(folder,path.join(entry.parentPath,entry.name)).split(path.sep).join('/')).sort();
-const expected = paths.filter(name=>name.startsWith('build/')).map(name=>name.slice(6)).sort();
+const args=process.argv.slice(2);
+assert.ok(!args.length || args.length===1&&args[0]==='--preview','只支持 --preview 核对历史客户端。');
+const target=args.length ? Object.fromEntries(paths.filter(name=>name.startsWith('build/')).map(name=>[name.slice(6),files[name]]))
+  : JSON.parse(await readFile(path.join(root,'docs','release-013-build.json'),'utf8'));
+const expected = Object.keys(target).sort();
 assert.deepEqual(actual, expected, '重建文件清单不符，请查看源码与依赖版本');
 for (const name of actual)
-  assert.equal(sha(await readFile(path.join(folder, name))),files['build/'+name], '重建文件不符：'+name);
-console.log('本地重建客户端：' + actual.length + '/' + expected.length +
+  assert.equal(sha(await readFile(path.join(folder, name))),target[name], '重建文件不符：'+name);
+console.log((args.length?'历史预览客户端：':'0.13.0 正式客户端：')+actual.length + '/' + expected.length +
   ' SHA-256 一致（构建产物一致不代表原始源码文本相同）。');

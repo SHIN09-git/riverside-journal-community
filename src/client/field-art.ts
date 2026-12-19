@@ -3,10 +3,13 @@
 import type Phaser from 'phaser';
 import type { FieldSpec } from '../contracts/field-activity';
 import type { FieldState } from '../world/field';
+import {paintSignals,signalDevice} from './signal-art';
+import {signals} from '../world/signal';
 import { Pixels } from './pixels';
 
 export function fieldDevice(spec: FieldSpec, at: string) {
   const art = new Pixels(30, 28);
+  if(spec.signal&&spec.signal.stage!=='harbour')return signalDevice(art,spec.signal,at);
   const rect = (x: number, y: number, w: number, h: number, color: string) => art.rect(x, y, w, h, color);
   const ink = '#271d36', shadow = '#49415c', rose = '#92616b', gold = '#dfa453',
     wood = '#a15c41', red = '#bf474b', cream = '#ffe3b1', blue = '#7999d8';
@@ -83,11 +86,30 @@ export function fieldDevice(spec: FieldSpec, at: string) {
   return art.canvas;
 }
 
+const ink=0x201932, shade=0x614161, wood=0xb86952, cream=0xffe2a4, sky=0x393254,
+  blue=0x82a6ed, gold=0xefab55, red=0xd25051, white=0xdce6ff;
+
 export function paintField(g: Phaser.GameObjects.Graphics, spec: FieldSpec, quest: FieldState, frame: number) {
-  const ink=0x201932, shade=0x614161, wood=0xb86952, cream=0xffe2a4, sky=0x393254,
-    blue=0x82a6ed, gold=0xefab55, red=0xd25051, white=0xdce6ff;
   const rect=(x:number,y:number,w:number,h:number,c:number,alpha=1)=>
     g.fillStyle(c,alpha).fillRect(Math.round(x),Math.round(y),w,h);
+  g.clear();
+  const stage=signals(spec);
+  if(stage&&quest.signal&&!quest.signal.retired&&!quest.sent)paintSignals(rect,stage,quest,frame);
+  else paintStandardField(rect,spec,quest,frame);
+
+  // Storm rescues are available after either harbour route.
+  if(quest.started){
+    const hold=quest.pattern[quest.beat]==='high'&&!quest.held,x=(quest.origin?.x??13)*16;
+    if(quest.beat<4){
+      rect(x,129,16,90,hold?blue:red,.25);
+      rect(x,130,1,88,hold?blue:red); rect(x+15,130,1,88,hold?blue:red);
+    }
+    for(let i=0;i<4;i++)rect(186+i*16,123,12,4,i<quest.beat?gold:shade);
+    if(quest.beat===4){rect(187,164,58,3,white); rect(214,145,3,43,white);}
+  }
+}
+
+function paintStandardField(rect:Parameters<typeof paintSignals>[0],spec:FieldSpec,quest:FieldState,frame:number){
   const string=(x:number,y:number,length:number,c:number)=>{
     for(let j=0;j<length;j++)rect(x+j,y-j,2,2,c);
   };
@@ -105,7 +127,6 @@ export function paintField(g: Phaser.GameObjects.Graphics, spec: FieldSpec, ques
   };
 
   // Far bank and moon. The same city remains visible after the power choice.
-  g.clear();
   rect(0,0,416,64,sky); rect(0,0,416,18,ink);
   for(let i=0;i<42;i++)rect(i*79%414,i*23%39,1,1,i%5===frame?cream:blue);
   for(let i=0;i<14;i++){
@@ -195,14 +216,5 @@ export function paintField(g: Phaser.GameObjects.Graphics, spec: FieldSpec, ques
         rect(x+12-radius,88+j,radius*2+1,1,ink);
       }
     }
-  }
-  if(quest.started){
-    const hold=quest.pattern[quest.beat]==='high'&&!quest.held,x=(quest.origin?.x??13)*16;
-    if(quest.beat<4){
-      rect(x,129,16,90,hold?blue:red,.25);
-      rect(x,130,1,88,hold?blue:red); rect(x+15,130,1,88,hold?blue:red);
-    }
-    for(let i=0;i<4;i++)rect(186+i*16,123,12,4,i<quest.beat?gold:shade);
-    if(quest.beat===4){rect(187,164,58,3,white); rect(214,145,3,43,white);}
   }
 }

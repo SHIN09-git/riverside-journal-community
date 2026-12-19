@@ -19,6 +19,8 @@ function habitat(r:Region):Water {
 // Find an already reachable bank, with at least two adjoining water tiles.
 // This is a visual activity, never a new obstacle, road or author slot.
 function findShoal(c:RegionCatalog,r:Region):Shoal|null {
+  // An elevated track, cloud bank or airlock uses a blocked skyline, not a river.
+  if(r.episode?.field?.signal&&r.episode.field.signal.stage!=='harbour')return null;
   const start=r.id===white.village?whiteStart:r.id===vale.id?valeArrival:r.episode?.site && r.episodeSpawn;
   if(!r.grid || !start)return null;
   const {width,height}=r.grid,water=habitat(r);

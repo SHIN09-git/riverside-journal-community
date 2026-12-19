@@ -9,6 +9,7 @@ import {carriageGoal} from './onboarding';
 import {chapterChoices,nextStopPage,tripNotice} from './upcoming-plan';
 import {skyPage} from './star-book';
 import {fishAlbum} from './river-sketch';
+import {signalJournal} from './signal-dialogue';
 
 const tabs={active:'进行中',waiting:'等待结果',leads:'线索与委托',done:'已结束',reading:'阅读记录',cards:'海边小笺',chapters:'旅程目标',upcoming:'下一站',fish:'鱼影簿',sky:'星图',help:'操作帮助'};
 type Tab=keyof typeof tabs;
@@ -84,6 +85,7 @@ export class Journal {
         (d.area && !d.ended && !d.waiting?button('book-map:'+g.id,'追踪并定位'):'')+'</div>'+
         (g.id===carriageGoal && d.state==='offer'?'<p class="book-place">接下委托可领短剑和伤药。</p>':'')+
         (d.action!==g.text?'<p>'+esc(g.text)+'</p>':'')+
+        signalJournal(s,c.all[g.id])+
         (d.evidence.length?'<details class="book-evidence"><summary>行动记录</summary><p>'+esc(d.result)+'</p>'+d.evidence.slice(1).map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':'')+
         '<div class="book-actions">'+d.readings.map(r=>button('reading-record:'+r.id,'查看记录 · '+r.title)).join('')+'</div>';
     }

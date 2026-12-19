@@ -13,6 +13,7 @@ const dyes={
 } as const;
 type Dye=keyof typeof dyes;
 const liveries={
+  radio:'plum',orbiter:'blue',
   beekeeper:'honey',ringer:'ocean',scribe:'plum',baker:'ocean',skater:'brick',wick:'reed',
   captain:'ocean',fiddler:'plum',jester:'brick',painter:'reed',maker:'honey',kitewright:'brick',pilot:'ocean',gardener:'moss',
   post:'ocean',forest:'moss',mine:'brick',flour:'reed',river:'ocean',herb:'plum',cook:'honey',
@@ -20,6 +21,7 @@ const liveries={
 } as const;
 type Job=keyof typeof liveries;
 const trades:[RegExp,Job][]=[
+  [/高架通讯员/,'radio'],[/轨道领航员/,'orbiter'],[/风铃塔敲钟人/,'ringer'],
   [/面包师|烘焙师|烤饼师|面包匠|面点师|烤包人/,'baker'],
   [/排戏人|排演师|领舞|滑冰|冰舞|领滑|滑手/,'skater'],
   [/留灯人|掌灯人|剪灯人|点灯姑娘|守灯女/,'wick'],
@@ -243,6 +245,18 @@ export function dressedResident(source:HTMLCanvasElement,style:LocalStyle,pose=0
   } else if(job==='story') {
     p.rect(13,y,5,4,brown);p.rect(14,y,3,2,cream);
   }
+  if(job==='radio'||job==='orbiter'){
+    const suit=job==='radio'?'#ea427a':'#fb8747',led='#91deff';
+    p.rect(5,6,11,2,ink);p.rect(6,6,9,1,suit);p.rect(4,8,3,6,night);
+    p.rect(4,9,2,4,led);p.rect(6,13,3,1,ink);p.rect(8,14,2,1,suit);
+    p.rect(8,9,9,3,ink);p.rect(9,10,7,1,led);p.rect(13,10,2,1,paper);
+    p.rect(4,16,3,5,suit);p.rect(7,15,9,2,suit);p.rect(10,18,5,1,led);
+    p.rect(14,18,3,5,ink);p.rect(15,19,1,2,suit);
+    if(job==='orbiter'){
+      p.rect(4,5,12,3,paper);p.rect(7,4,7,2,silver);
+      p.rect(3,7,2,9,silver);p.rect(4,15,13,2,cream);
+    }
+  }
   return inkCanvas(p.canvas);
 }
 
@@ -301,6 +315,21 @@ export function localPortrait(style:LocalStyle) {
   p.rect(24,39,4,3,leather);p.rect(25,39,2,2,bright);
   for(let i=0;i<2;i++)p.rect(25,43+3*i,2,1,bright);
   switch(job) {
+    case 'radio': case 'orbiter': {
+      const suit=job==='radio'?'#eb437d':'#f68946',led='#95ddff';
+      if(job==='orbiter'){
+        p.oval(22,11,16,9,ink);p.oval(22,11,15,8,silver);p.oval(21,10,13,6,paper);
+        p.rect(6,13,5,18,silver);row(9,10,13,cream);
+      }
+      p.rect(13,10,4,14,ink);p.rect(11,11,4,14,suit);p.line(12,11,22,5,ink);
+      p.oval(12,23,6,7,ink);p.oval(12,23,5,6,dark);p.oval(12,23,3,4,led);p.oval(12,23,2,3,mid);
+      p.line(13,27,19,31,ink);p.rect(18,30,5,2,night);p.rect(19,30,2,1,suit);
+      p.rect(17,17,21,7,ink);p.rect(18,18,19,5,'#463974');row(18,18,18,led);row(20,21,15,led);
+      p.line(21,22,25,18,paper);p.line(27,22,31,18,led);p.rect(36,19,2,3,suit);
+      p.poly([[7,42],[12,32],[21,37],[27,38],[35,33],[39,37],[31,44],[26,46],[22,42]],suit);
+      p.line(12,35,22,40,led);p.line(31,40,35,36,led);
+      break;
+    }
     case 'wick': {
       p.oval(10,16,5,3,'#cf5142');p.oval(10,13,3,4,'#b97a88');
       p.oval(12,15,3,3,paper);p.rect(11,14,3,3,bright);

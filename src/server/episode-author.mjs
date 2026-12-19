@@ -359,6 +359,11 @@ export async function writeEpisode(dir, raw, request, packageId, mechanism) {
   if(mechanism) {play.novelty=mechanism;play.pattern=mechanism.structure;}
   const repeated = [...(request.recentPlay ?? []).slice(-5),...(request.storylinePlay ?? []),...(request.publicOpportunities ?? [])].find(other =>
     other.pattern===play.pattern || !mechanism && other.novelty?.experience?.core===play.novelty.experience.core);
+  if(repeated&&draftSite&&e.field?.signal){
+    const f=e.field.signal;
+    throw Error('与「'+repeated.name+'」的传信玩法重复。保留玩家指定的地点，使用 signal 对象。更换模仿顺序（当前 '+
+      f.copy+'）、查验依据（当前 '+f.test+'）或让帮手从可达变为失联，不能只改名或更换美术。');
+  }
   if (repeated)
     throw Error('这一段与「' + repeated.name + '」的核心体验重复，操作顺序是 ' + play.events.map(n => n.on).join(' → ') +
       '。依据本次行动，修改玩家要解决的实际目标、路线或战斗约束、取舍，或可在现场核验的后果。更换人物和小额奖励不能改变玩法。');

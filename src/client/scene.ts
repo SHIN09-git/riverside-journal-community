@@ -1,4 +1,6 @@
 import {fieldDevice} from './field-art';
+import {signalEdge} from './signal-art';
+import {signals} from '../world/signal';
 import {FieldActivity} from './field-activity';
 import {paperPicture} from './ui-ink';
 import {choosePace,combatInterval,currentPace,retimeEnemy} from './combat-pace';
@@ -594,7 +596,9 @@ export class WorldScene extends Phaser.Scene {
     const trade=this.modernArt?localTrade(r):undefined;
     const workshops=tradeFronts(trade,r.props,landscapeKind==='quay');
     const marine=stage?.quay || trade==='reef' || trade==='bakery' && landscapeKind==='quay';
-    this.surroundings=this.add.tileSprite(0,0,1,1,this.texture(light+(marine?'ocean-edge':pass?'banner-stone-edge':season==='snow'?'snow-edge':landscapeKind==='oasis'?'desert-edge':'woodland-edge'),()=>{
+    const channel=r.episode?.field&&signals(r.episode.field)?.stage;
+    this.surroundings=this.add.tileSprite(0,0,1,1,this.texture(channel?'signal-edge/'+channel:light+(marine?'ocean-edge':pass?'banner-stone-edge':season==='snow'?'snow-edge':landscapeKind==='oasis'?'desert-edge':'woodland-edge'),()=>{
+      if(channel)return signalEdge(channel);
       if(marine)return gradeProp(openWater(),light);
       if(landscapeKind==='oasis')return gradeProp(sandTile(),light);
       const pixels=new Pixels(96,80),rng=random(119);
@@ -776,7 +780,7 @@ export class WorldScene extends Phaser.Scene {
       const shore=trial?marineTrial(trial,o.name):clue?shoreSign(o.name):undefined;
       const field=r.episode?.field, device=o.id.split('/').at(-1)!;
       const texture = field&&o.kind==='sign'?
-        this.texture('field-device/'+field.story+'/'+field.kind+'/'+device,()=>fieldDevice(field,device)):
+        this.texture('field-device/'+field.story+'/'+field.kind+'/'+(field.signal?.stage??'default')+'/'+device,()=>fieldDevice(field,device)):
         o.id===vale.island?'vale/shrine/true/'+Math.min(6,s.whitebriar?.vale?.finds?.length ?? 0):
         [vale.tree,vale.trail,vale.north,vale.south].some(id=>id===o.id)
         ? this.texture('vale/'+o.id,()=>valeProp(o.id)) :
@@ -865,7 +869,8 @@ export class WorldScene extends Phaser.Scene {
     for (let i = 0; i < 330; i++) {
       const x = rand() * width,
         y = rand() * height;
-      if (geometry(r, x - 0.5, y - 0.5) === 'water') this.water.push({ x: x * TILE, y: y * TILE });
+      if (!['harbour','signal'].includes(r.episode?.field?.kind??'')&&geometry(r, x - 0.5, y - 0.5) === 'water')
+        this.water.push({ x: x * TILE, y: y * TILE });
     }
     if(crossing) {
       this.enteringBattle=true;
@@ -1387,7 +1392,8 @@ export class WorldScene extends Phaser.Scene {
     // Only bake the outer scenery when it can be seen. An extreme aspect
     // ratio or a translucent legacy surface can still use the tiled backdrop.
     const dx=Math.max(-x,x+viewW-width),dy=Math.max(-y,y+viewH-height);
-    if((dx>0 || dy>0) && !this.framed && this.modernArt && region.grid && this.opaqueGround) {
+    if((dx>0 || dy>0) && !this.framed && this.modernArt && region.grid && this.opaqueGround &&
+       !(region.episode?.field&&signals(region.episode.field))) {
       const source=this.floor.texture.getSourceImage() as HTMLCanvasElement;
       const light=this.homeLight??this.daylight??settingFor(region).light;
       this.floor.setTexture(this.texture('scene-margin',()=>landscapeEdge(source,region,light)))

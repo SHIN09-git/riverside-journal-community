@@ -134,7 +134,11 @@ export function describeEpisode(draft, world) {
   const hazards=distinct((site?.encounters ?? []).map(e=>e.behavior));
   if(hazards.length) shapeParts.push(hazards);
   const executable=draft.episode.field,mechanic=executable&&['field',executable.version,executable.kind,executable.challenge];
-  const pattern = digest(mechanic??shapeParts);
+  // Field nodes are only the envelope. Identity comes from executable behaviour,
+  // never a stage name, picture, line of dialogue or the side of a vehicle.
+  const signal=executable?.signal;
+  const signalCore=signal&&[...mechanic,signal.copy,signal.test,signal.helperLine==='isolated'?'solo':'assisted'];
+  const pattern = digest(signalCore?[...signalCore,signal.helperLine??'public',signal.recovery??'desk']:mechanic??shapeParts);
   const novelty = {operation:[...operations].sort().join('+'),decision:[...decisions].sort().join('+') || 'action-sequence',
     completion:[...endings].sort().join('+'),space,effects:distinct([...changes]),rhythm:operations.has('victory') || operations.has('evade') ? 'challenge' :
       moments.some(n=>n.on==='reach') ? 'discovery' : !site ? 'old-consequence' : 'encounter',
@@ -144,11 +148,12 @@ export function describeEpisode(draft, world) {
     const nearSpawn=y>=Math.floor(site.height/2),edge=x<3 || x>=site.width-3;
     return behavior+'-'+(nearSpawn?'near':'far')+'-'+(edge?'edge':'inside');
   }).sort();
-  const actions=moments.map(n=>n.trial ?? (n.on==='work'?workFamily(n.at):n.on));
+  const actions=signal?['pact','transmit','compare-replies',signal.test,'admit','grant-access']:moments.map(n=>n.trial ?? (n.on==='work'?workFamily(n.at):n.on));
   const decision=novelty.decision;
-  const limits=distinct([...constraints,...encounterShape,...(connection?[connection]:[])]);
+  const limits=distinct([...constraints,
+    ...(signal?['copy-'+signal.copy,'help-'+(signal.helperLine??'public'),'undo-'+(signal.recovery??'desk')]:[]),...encounterShape,...(connection?[connection]:[])]);
   novelty.experience={goal,actions,constraints:limits.slice(0,20),decision,space,results:distinct([...results]).slice(0,20),
-    core:digest(mechanic??[coreNodes.get(moments[0].id),limits,space])};
+    core:digest(signalCore??mechanic??[coreNodes.get(moments[0].id),limits,space])};
   return {name:draft.name,anchor,newSite:!!site,novelty,pattern,...(draft.editorial && {editorial:draft.editorial}),
     events:moments.map(n=>({on:n.on,...(n.on==='work' && {work:n.at}),...(n.on==='traverse' && {from:n.at,roads:n.choices.map(c=>c.via)}),choices:n.choices.map(c=>c.label),effects:n.choices.map(c=>
       [c.pay && '交付物资',c.gain && '获得物资',c.land && '改变地形',c.open && '开放通道',c.visitor && '迎来居民',c.witness && '留下证词'].filter(Boolean).join('、') || '留下线索')}))};

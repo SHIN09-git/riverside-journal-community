@@ -32,6 +32,7 @@ export const authors = new Authors(async (target,signal,config,{providerSessionI
   await mkdir(dir, { recursive: true });
   return openConfiguredAuthor(dir,config,signal,{meter:authorUsage(target),providerSessionId});
 },snapshotAuthorSettings);
+import {signalIntent,signalOffer,signalBrief} from './signal-author.mjs';
 import {fieldRequest,fieldSchema,fieldPrompt,fieldDraft} from './field-author.mjs';
 import {coastBrief,coastDraft,coastShape,registeredCoast} from './coast.mjs';
 export function destinationPrompt(request, feedback) {
@@ -41,6 +42,7 @@ export function destinationPrompt(request, feedback) {
   const book=request.activity?.world && selectedPlaybook(request);
   if(book) return selectedBrief(request,book,feedback);
   if (request.activity?.world) return [episodePrompt(request, feedback),
+    signalIntent(request)==='optional'&&signalBrief(request),
     !request.deliveryScope && !openingConcert(request) && request.planningFacts?.capabilities.includes('interaction/v1') && mechanicPrompt].filter(Boolean).join('\n\n');
   const activity = request.activity;
   const prompt = [
@@ -253,6 +255,7 @@ export function destinationSchema(request,revisionBook) {
     const selected=compact&&selectedPlaybook(request);
     const episode=selected?compact:compact?z.union([shape,compact]):shape;
     return z.strictObject({proposal:z.union([
+      ...(!sluice&&!selected&&signalIntent(request)==='optional'?[signalOffer]:[]),
       ...(sluice?[]:[z.strictObject({kind:z.literal('episode'),...basis,content:episode})]),
       ...(!selected && !scope && request.planningFacts.capabilities.includes('interaction/v1')?[z.strictObject({kind:z.literal('mechanic'),
         ...basis,content:mechanicShapeFor(activity.world)})]:[]),
@@ -267,7 +270,7 @@ export function parseDestinationDraft(request,raw) {
 }
 
 function normalizeDestinationDraft(request,result) {
-  if(fieldRequest(request))return fieldDraft(request,result.proposal.content);
+  if(fieldRequest(request)||result.proposal?.kind==='field-v1')return fieldDraft(request,result.proposal.content);
   if(registeredCoast(request))return coastDraft(request,result.proposal.content);
   if (!request.activity?.world || !request.planningFacts) return result;
   if (['capability_gap','asset_gap'].includes(result.proposal.kind)) {

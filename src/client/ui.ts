@@ -1,5 +1,7 @@
 import {possibleRoads} from '../world/possible-roads';
-import {fieldOpen,fieldOptions,nextBeat,replayField} from '../world/field';
+import {fieldOpen,fieldOptions,nextBeat,replayField,sharedScore} from '../world/field';
+import {tuneFromKey} from '../world/signal';
+import {flipBeat,signalTalk,startDial,type SignalDial} from './signal-dialogue';
 import {fieldAt,type FieldAt} from '../contracts/field-activity';
 import {keChoices,type LetterKey} from '../world/night-letter';
 import {stageStatus,stageWords} from '../world/stage';
@@ -168,6 +170,7 @@ export class GameUI {
   private currentTopic?: string;
   private writing=false;
   private fieldConfirm?:string;
+  private signalDial?:SignalDial;
   private cargoPage?:'list'|CargoKind;
   private revising = false;
   private reported?: string;
@@ -543,6 +546,12 @@ export class GameUI {
         return;
       }
       if(this.shownTalk && this.currentPanel) {
+        if(this.signalDial && this.readingPages.last && /^(Digit|Numpad)[1-3]$/.test(e.code) &&
+          !e.altKey && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          if(!e.repeat)el('talk-compose').querySelector<HTMLButtonElement>('[data-act="dial:'+(Number(e.code.slice(-1))-1)+'"]')?.click();
+          return;
+        }
         if(this.windowMusic instanceof PostcardPlay){
           const direction=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].indexOf(e.code);
           const digit=/^(Digit|Numpad)[1-6]$/.test(e.code)?Number(e.code.slice(-1))-1:-1;
@@ -1236,6 +1245,8 @@ export class GameUI {
       if(!result.ok) {el('dialog-feedback').textContent=result.text;return;}
     }
     this.fieldConfirm=undefined;
+    this.signalDial=undefined;
+    this.audio.stopBeats();
     this.invitations.disconnect();
     this.finishNewsWait('left');
     this.inquiry=undefined;
@@ -1311,6 +1322,13 @@ export class GameUI {
     } else if(this.readingResult) {
       talk=dialogue();
       talk.lines.push(...this.readingResult.body);
+      // Existing pier packages and archived readings keep their signed text.
+      const field=this.world.catalog.get(this.world.state.player.region).episode?.field;
+      if(!this.readingFromLog && field?.kind==='harbour' && person?.id.endsWith('/desk') &&
+        this.readingResult.id.startsWith('episode:outcome:') && talk.lines[0]===field.law){
+        talk.lines[0]='找右下的乘客约三拍，辨认雾里的两条船。也能按左下的旧船票发信，等一拍再收信。'+
+          (field.challenge==='adventure'?'浪里还有人要救。':'');
+      }
       talk.waybill=!this.readingFromLog && this.readingResult.id.startsWith('white:destination:');
       if(!this.readingFromLog && this.readingResult.id==='white:bread-ask' && person?.id===white.mara)
         talk.replies.push(btn('reading-resume','继续和玛菈商量',true),btn('close','稍后再来'));
@@ -1332,7 +1350,8 @@ export class GameUI {
         const opening=this.world.state.whitebriar;
         if (person && panel !== 'letter' && panel !== 'routes' && !(opening && hasOpeningInterview(opening,person.id,this.world.state.activePackages))) {
           this.addWorldEvents(talk, person);
-          const chapter=currentChapter(this.world.state);
+          const choosingField=this.signalDial || this.fieldConfirm;
+          const chapter=choosingField?undefined:currentChapter(this.world.state);
           if(chapter && !chapter.result && chapterPlace(this.world.state,this.world.catalog,person.id)) {
             const lead=chapterEarlyLead(this.world.state,this.world.catalog);
             const waiting=directDeparture(this.world.state,this.world.catalog);
@@ -1353,7 +1372,7 @@ export class GameUI {
             else if(!departure && opening?.victory && !this.revising && speakerSkin(person) &&
               chapterPlace(this.world.state,this.world.catalog,person.id)) talk.replies.push(btn('upcoming-open','问问下一程的路'));
           }
-          if(!this.revising && (speakerSkin(person) || person.id===white.gate || chapter?.anchorId===person.id)) for(const q of questionsFor(this.world.state,this.world.catalog,person.id))
+          if(!choosingField && !this.revising && (speakerSkin(person) || person.id===white.gate || chapter?.anchorId===person.id)) for(const q of questionsFor(this.world.state,this.world.catalog,person.id))
             talk.replies.push(btn('news-ask:'+q.subjectEventId,q.label));
         }
       }
@@ -1476,7 +1495,7 @@ export class GameUI {
       !this.lights && !this.musicBox && !this.fireside && !this.sketch && person?.id!==white.boat &&
       body.querySelectorAll('#talk-options button:enabled').length>1);
     this.invitations.inline(el('talk-invitation'),this.readingPages.last && !this.trial && !this.windowMusic &&
-      !this.readingFromLog && !this.inquiry && !this.revising,person?.id,this.readingResult?.id);
+      !this.signalDial && !this.fieldConfirm && !this.readingFromLog && !this.inquiry && !this.revising,person?.id,this.readingResult?.id);
     if(person?.id===white.boat) this.scene?.paintRiver(body);
     this.trial?.paint(body);
     this.windowMusic?.mount(body);
@@ -1711,6 +1730,8 @@ export class GameUI {
       talk.replies=options.map(({o:option,cmd},index)=>btn(cmd,option.label,!index));
       talk.moreReplies=[];
       if(!options.length)talk.notes.push('回到中间的操作台，看看下一步。');
+      if(activity.signal)signalTalk(talk,field,location.data,activity,
+        options.some(o=>o.cmd===this.signalDial?.cmd)?this.signalDial:undefined);
       return;
     }
     if(person.id.endsWith('/ke')){
@@ -1739,7 +1760,17 @@ export class GameUI {
     const topics=topicsAt(state,catalog,person).sort((a,b)=>rank(a)-rank(b));
     const chosen=openingTopic(topics,this.currentTopic);
     const game=siteGame(state,catalog,person);
+    // A witness may own the first line just as the next road opens at the same
+    // place. Keep their outcome visible and surface the actual, open passage.
+    const chapter=currentChapter(state);
+    const departures=chapter&&!chapter.result&&chosen?.condition==='witness'
+      ?chapterRegions(state,catalog,chapter):[];
     for(const t of topics) if(t!==chosen) {
+      const e=t.episode;
+      if(t.condition==='entrance'&&t.passage&&e?.episode.site&&t.node&&
+        departures.some(r=>r.id===e.region.id)&&!gateDeparture(state,e.region)){
+        talk.replies.unshift(btn('passage:'+e.region.id,e.episode.site.passage,true));
+      }
       const link=btn('topic:'+t.topicId,t.title);
       if(t.repeat==='recall' && t.read) talk.memories.push(link);
       else if(t.condition==='choice' && priority(t.episode?.region.id)<3)talk.replies.push(link);
@@ -1783,7 +1814,8 @@ export class GameUI {
       if(n && (chosen.condition==='choice' || chosen.condition==='entrance')) {
         const refuse=btn(['refuse',e.region.id,n.id].join(':'),'这件事我不参与');
         // At a working site, leave the actual tools ahead of the option to walk away.
-        if(n.on==='work' && !primary.length) talk.replies.push(refuse);
+        if(chosen.condition==='entrance'&&chosen.passage&&e.episode.field)talk.moreReplies.push(refuse);
+        else if(n.on==='work' && !primary.length) talk.replies.push(refuse);
         else if(n.on==='choice' && n.choices.some(c=>!c.next) && n.choices.some(c=>c.next))
           talk.moreReplies.push(refuse);
         else primary.push(refuse);
@@ -2168,8 +2200,40 @@ export class GameUI {
     }
     if(command==='field-back'){
       this.fieldConfirm=undefined;
+      this.signalDial=undefined;
+      this.audio.stopBeats();
       this.paintDialog();
       return;
+    }
+    if(/^rehear:[sl]{3}$/.test(command)&&this.currentPanel==='journal'){
+      this.audio.threeBeats(command.slice(7));
+      return;
+    }
+    if(command.startsWith('dial:')){
+      const dial=this.signalDial;
+      if(!dial)return;
+      if(command==='dial:try'){
+        dial.preview=dial.code;
+        this.audio.threeBeats(dial.code);
+        this.paintDialog();
+        el('talk-compose').querySelector<HTMLButtonElement>('[data-act="dial:commit"]:enabled')?.focus();
+        const pads=el('talk-compose').querySelector<HTMLElement>('.beat-pads');
+        if(pads){
+          pads.classList.remove('playing');
+          void pads.offsetWidth;
+          pads.classList.add('playing');
+        }
+        return;
+      }
+      if(/^dial:[012]$/.test(command)){
+        this.audio.stopBeats();
+        flipBeat(dial,Number(command.slice(-1)));
+        this.paintDialog();
+        el('talk-compose').querySelector<HTMLButtonElement>('[data-act="dial:try"]')?.focus();
+        return;
+      }
+      if(command!=='dial:commit'||dial.preview!==dial.code)return;
+      command='settle:'+dial.cmd;
     }
     if(command.startsWith('field:')||command.startsWith('settle:field:')){
       // Never confirm a command rendered for an earlier revision, device or map.
@@ -2184,13 +2248,27 @@ export class GameUI {
       const activity=replayField(spec,row);
       const option=fieldOptions(spec,activity,at as FieldAt,state.whitebriar?.vale?.bell).find(item=>item.key===key);
       if(!option)return;
+      const mode=tuneFromKey(key),dial=this.signalDial;
+      if(mode&&(!settling||dial?.cmd!==raw||dial.preview!==dial.code)){
+        const score=mode==='pact'?sharedScore(state,this.world.catalog):undefined;
+        this.signalDial=startDial(raw,mode,activity,score);
+        this.paintDialog();
+        el('talk-compose').querySelector<HTMLButtonElement>('[data-act="dial:try"]')?.focus();
+        return;
+      }
       if(option.confirm&&(!settling||this.fieldConfirm!==raw)){
         this.fieldConfirm=raw;
         this.paintDialog();
         return;
       }
-      const result=await this.performAction(draft=>draft.fieldAction(at as FieldAt,key,hash,Number(count)));
+      const input=mode&&dial?key+'.'+dial.code:key;
+      const result=await this.performAction(draft=>draft.fieldAction(at as FieldAt,input,hash,Number(count)));
       await this.close();
+      if(result.ok&&mode&&dial)this.audio.threeBeats(dial.code);
+      if(result.ok&&key==='sig-reveal'){
+        const replies=replayField(spec,this.world.state.fields?.[hash]).signal?.replies;
+        if(replies)this.audio.answerBeats(replies);
+      }
       this.toast(result.text);
       return;
     }
