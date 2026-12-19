@@ -9,7 +9,7 @@ import {assertFieldEnvelope,fieldDraft,fieldRequest,fieldSchema} from '../src/se
 import {destinationSchema,parseDestinationDraft,destinationPrompt} from '../src/server/journey-agent.mjs';
 import {sampleSignal,signalIntent} from '../src/server/signal-author.mjs';
 import {addInput,fieldOptions,replayField,sharedScore,validateFields} from '../src/world/field.ts';
-import {answers,heardBy,signals,signalHint,signalNotes,tied} from '../src/world/signal.ts';
+import {answers,echoAfter,heardBy,signals,signalHint,signalNotes,tied} from '../src/world/signal.ts';
 import {searchPlay} from '../src/world/next/catalog.ts';
 import {ropePoints,paintSignals} from '../src/client/signal-art.ts';
 
@@ -49,6 +49,21 @@ test('224 paired secrets:  an imitator with identical observations never learns 
     }
   }
   assert.equal(count,224);
+});
+
+test('a preview predicts the actual imitation for every channel without revealing the side',()=>{
+  for(const copy of ['latest','first']){
+    const f=create('skyline',{copy}).field;
+    for(const prior of [undefined,...codes])for(const mode of ['open','lure','focus'])for(const code of codes){
+      const secret=code==='sss'?'lll':'sss';
+      const setup=[pact(secret),mask,...(prior?[send('open',prior)]:[])];
+      const preview=echoAfter(f.signal,prior,mode,code);
+      const next=play(f,[...setup,send(mode,code)]).signal;
+      assert.equal(next.echo,preview);
+      assert.equal(next.replies,undefined);
+      assert.deepEqual(next.checks,{});
+    }
+  }
 });
 
 test('448 decoy paths: private route, public correction, early imitation and late imitation',()=>{

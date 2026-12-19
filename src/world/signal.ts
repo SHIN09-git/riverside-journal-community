@@ -47,6 +47,9 @@ export const answers=(s:SignalState)=>s.replies?sides.map(k=>sideName[k]+'边 '+
 export function repeatHeard(rule:SignalSpec['copy'],prior:Code|undefined,heard:Code):Code {
   return rule==='first'&&prior?prior:heard;
 }
+export function echoAfter(r:SignalSpec,prior:Code|undefined,channel:Channel,code:Code){
+  return receivers(r,channel).includes('watcher')?repeatHeard(r.copy,prior,code):prior;
+}
 const targetSide=(region:string):Side=>{
   let value=0;
   for(const ch of region)value=(Math.imul(value,31)+ch.charCodeAt(0))>>>0;
@@ -78,7 +81,7 @@ export function signalNotes(r:SignalSpec,s:SignalState){
   if(s.replies)notes.push('回拍　'+answers(s));
   if(s.witness)notes.push('查证　'+(s.witness==='mirror'?'票孔里的水线':r.helper+'帮忙'));
   if(readings(r,s))notes.push(readings(r,s));
-  if(s.wrong)notes.push('误放了'+sideName[s.wrong]+'边，先收回。');
+  if(s.wrong&&!s.retired)notes.push('误放了'+sideName[s.wrong]+'边，先收回。');
   if(s.admitted)notes.push('已接回'+sideName[s.admitted]+'边的'+r.unit+'。');
   if(s.retired)notes.push('改走船票上的旧班次。');
   return notes;
@@ -153,7 +156,8 @@ export function applySignal(f:FieldSpec,q:FieldState,a:FieldInput,region:string)
     if(prior)prior.again=a.serial;
     else s.heard.push(note);
     s.latest=note;
-    if(receivers(r,mode).includes('watcher'))s.echo=repeatHeard(r.copy,s.echo,tune.code);
+    const echo=echoAfter(r,s.echo,mode,tune.code);
+    if(echo)s.echo=echo;
     return say(rhythm(tune.code)+' 传给了'+audience(r,mode)+'。'+
       (canRead(r,s)?'去'+f.channels[1]+'看回拍。':'约定的三拍还没送到。'));
   }

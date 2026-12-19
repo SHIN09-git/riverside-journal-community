@@ -83,6 +83,7 @@ export async function signalTour({route,page,origin,press,button,closed,visit,ch
     assert.equal(await focused.getAttribute('data-act',{timeout:3000}),'dial:'+action);
     await page.keyboard.press('Enter');
   };
+  let cityStage=false;
   const play=async(mode,change=false)=>{
     if(mode==='pact')await choose(18,12,'sig-pact');
     else await choose(7,7,'sig-'+mode);
@@ -94,7 +95,11 @@ export async function signalTour({route,page,origin,press,button,closed,visit,ch
       assert.ok(await button('dial:commit').isDisabled(),'改拍后需要重试');
       await dialAction('try');
     }
-    await shot((change?'harbour-':'')+'dial-'+mode);
+    await shot((cityStage?'city-':change?'harbour-':'')+'dial-'+mode);
+    if(cityStage&&route==='care'&&mode==='open'){
+      assert.match(frames.at(-1).text,/只模仿最早的 短·短·长/);
+      assert.doesNotMatch(frames.at(-1).text,/同拍时|回拍相同/);
+    }
     assert.ok(await button('dial:commit').isEnabled());
     await dialAction('commit');await closed();
   };
@@ -159,13 +164,19 @@ export async function signalTour({route,page,origin,press,button,closed,visit,ch
 
   const fourth=await travel(4);
   const share=route==='care';
-  await play('pact',share);await play('open');await play('lure');
+  cityStage=true;
+  await play('pact',share);
+  if(share){await play('lure');await play('open');}
+  else {await play('open');await play('lure');}
   await step(19,7,'sig-reveal');await shot('cars');
   await step(7,7,'sig-probe');await step(19,7,'sig-probe');await shot('thermal');
   await visit(13,9);
   const proof=await text(),warm=proof.match(/([左右])边有稳定的体温/g);
   assert.equal(warm?.length,1,proof);
-  assert.match(proof,share?/左边 短·长·长\s+右边 短·长·长/:/左边 短·长·短\s+右边 短·长·短/);
+  if(share){
+    const real=warm[0][0],echo=real==='左'?'右':'左';
+    assert.ok(proof.includes(real+'边 短·长·长')&&proof.includes(echo+'边 短·短·长'),proof);
+  }else assert.match(proof,/左边 短·长·短\s+右边 短·长·短/);
   await shot('proof');await release(warm[0][0]==='左'?'left':'right');
   if(share){
     await page.keyboard.press('KeyJ');await press('book-group:upcoming');

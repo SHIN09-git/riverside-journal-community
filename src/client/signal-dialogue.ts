@@ -2,9 +2,9 @@ import type {FieldAt,FieldSpec} from '../contracts/field-activity';
 import type {Region} from '../../content/seed/regions';
 import type {World} from '../world/store';
 import {replayField,type FieldState,type sharedScore} from '../world/field';
-import {receivers} from '../contracts/signal';
-import {answers,audience,measure,readings,rhythm,signals,signalBrief,signalHint,signalNotes,
-  symbols,wasHeard,type Code,type Tune} from '../world/signal';
+import type {Channel,SignalSpec} from '../contracts/signal';
+import {answers,audience,echoAfter,measure,readings,rhythm,signals,signalBrief,signalHint,signalNotes,
+  symbols,wasHeard,type Code,type SignalState,type Tune} from '../world/signal';
 import {btn} from './panels';
 import type {Dialogue} from './dialogue';
 import {escapeHtml as esc} from './text';
@@ -23,6 +23,17 @@ export function startDial(cmd:string,mode:Tune,q:FieldState,score?:Score):Signal
 export function flipBeat(dial:SignalDial,index:number){
   dial.code=flip(dial.code,index);
   dial.preview=undefined;
+}
+
+function transmitHint(r:SignalSpec,s:SignalState,mode:Channel,code:Code){
+  if(mode==='lure'&&s.pact===code)return '这正是私约。换一拍再引开它。';
+  const echo=echoAfter(r,s.echo,mode,code);
+  if(!echo)return '只有'+audience(r,mode)+'会听到。';
+  const again=wasHeard(r,s,'watcher',code)?'以前听过这三拍。':'';
+  if(mode==='focus')return r.watcher+'这次听不到，仍会模仿 '+rhythm(echo)+'。';
+  if(r.copy==='first'&&echo!==code)return r.watcher+'听得见，但只模仿最早的 '+rhythm(echo)+'。';
+  if(echo===s.pact)return r.watcher+(again||'也会听到真暗号。')+'同拍时还能'+measure(r).action+'。';
+  return r.watcher+again+'会学'+(r.copy==='first'?'第一次':'最近一次')+'听到的 '+rhythm(echo)+'。';
 }
 
 export function signalTalk(talk:Dialogue,f:FieldSpec,at:FieldAt,q:FieldState,dial?:SignalDial){
@@ -47,12 +58,7 @@ export function signalTalk(talk:Dialogue,f:FieldSpec,at:FieldAt,q:FieldState,dia
   const listening=privatePact?r.contact+'和你，尚未发信':audience(r,mode);
   const warning=privatePact&&dial.score?.code===code?'这是交给'+dial.score.helper+'的三拍。可以换拍，约好后再传信。':
     privatePact?'试拍只在这里响。记住三拍，再去'+f.channels[0]+'传信。':
-    lure&&same?'这正是私约。换一拍再引开它。':
-    lure&&r.copy==='first'&&s.echo?r.watcher+'只学第一次听见的 '+rhythm(s.echo)+'，假拍已经骗不过它了。':
-    wasHeard(r,s,'watcher',code)?r.watcher+'以前听过这三拍。':
-    mode==='open'&&same?r.watcher+'也会听到真暗号。两边回拍相同，还能'+measure(r).action+'。':
-    receivers(r,mode).includes('watcher')?r.watcher+'会学'+(r.copy==='first'?'第一次':'最近一次')+'听到的三拍。':
-    '只有'+audience(r,mode)+'会听到。';
+    transmitHint(r,s,mode,code);
   talk.lines=['谁能听见　'+listening];
   talk.notes=[(privatePact?'试拍':('私约 '+rhythm(s.pact)+'　·　这次'))+'　'+rhythm(code),warning];
   talk.replies=[];talk.moreReplies=[];
