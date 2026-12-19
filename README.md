@@ -1,6 +1,6 @@
 # 无名旅人拒绝终章
 
-> 主线是 **v0.13.0-preview.1**。想先玩记忆城，可以[从源码启动本机样例](REVIEW-013.md)。下方的一句话指令在新目录里默认安装 [GitHub 最新正式版](https://github.com/SHIN09-git/riverside-journal-community/releases/latest)，已有安装会沿用原版本。
+> **v0.13.0 · 回潮码头**　[下载玩家包](https://github.com/SHIN09-git/riverside-journal-community/releases/tag/v0.13.0) · [运行本机样例](REVIEW-013.md) · [升级旧安装](PLAY.md#升级和继续旧档)
 
 一款边玩边续写的本地单人俯视角 RPG。你是路过木桥村的旅人。和引路人伊芙说说想去哪里，后台作者会准备第一站。你到场后做过的事，也会影响接下来发生什么。
 
@@ -14,7 +14,19 @@
 请按 https://github.com/SHIN09-git/riverside-journal-community/blob/main/PLAY.md 在我当前选中的项目文件夹启动或续玩《无名旅人拒绝终章》，由你用当前模型和思考档位接手续写，把本机游玩链接发给我。
 ~~~
 
-游戏免费下载、非商业发行。后台续写使用玩家自己配置的作者账号或 API 额度。
+游戏免费下载、非商业发行。后台续写使用玩家自己配置的作者账号或 API 额度。新目录会安装最新正式版。已有安装会继续用原版本，需要升级时请明确告诉 Agent。
+
+## 雾里的两条船
+
+两艘船同时回了你和乘客私下约好的三拍。远岸的灯，究竟学去了哪一段？
+
+从木桥村找伊芙，选「查一件奇怪的事」里的记忆城，随商队先行。在总闸旁读告示，约好下一站去行李房。取包时再约回潮码头。到码头后找乘客，或者照旧船票上的班次接船。
+
+| 回潮码头 · 试拍时先看谁能听见 | 霓虹高架城 · 两辆车回了同样的信号 |
+| --- | --- |
+| ![回潮码头的定向传信](docs/v0.13.0/pier.png) | ![高架城的巡航车和回波屏](docs/v0.13.0/skyline.png) |
+
+按 **J** 翻到「下一站」，可以写「去霓虹高架城，用暗号识别冒牌巡航车，不要战斗」。后续作者可以换掉模仿者学拍的顺序、能听见的帮手、查验手段和纠错地点。出发前，你仍然可以改道。
 
 ## 村里的第一天
 
@@ -86,7 +98,7 @@
 
 在项目目录运行 `npm ci --include=dev`，再按 [PLAY.md](PLAY.md) 带上当前作者参数运行 `npm run play`。启动器会在需要时构建客户端。运行 `npm run build` 和 `npm test` 可检查构建和游戏规则。纯本地模拟作者可用环境变量 `RIVERSIDE_AGENT=mock` 和 `npm start` 启动。专门重放 v0.1 原版界面的浏览器用例另需以 `RIVERSIDE_LEGACY_CLIENT` 指定该版历史构建。
 
-构建完成后，用 Python 3 运行 `python scripts/player-package.py`，分享包与 SHA-256 校验文件会写到 `output/`。Windows 可用 `Get-FileHash .\output\riverside-journal-v0.13.0-preview.1-player.zip -Algorithm SHA256` 与校验文件对照。
+构建完成后，用 Python 3 运行 `python scripts/player-package.py`，分享包与 SHA-256 校验文件会写到 `output/`。Windows 可用 `Get-FileHash .\output\riverside-journal-v0.13.0-player.zip -Algorithm SHA256` 与校验文件对照。
 
 ## 复核首站和后续旅程
 

@@ -459,6 +459,9 @@ function instructions(s:World,catalog:RegionCatalog,g:Goal,state:GoalState,step:
   const place=name ?? '约好的地方';
   switch(node?.on) {
     case 'choice': {
+      const field=region.episode?.field;
+      if(field&&node.id==='field-'+field.kind&&g.hint&&s.player.region===region.id)
+        return say(g.target?.endsWith('/witness')?'talk':'inspect',g.hint);
       const trial=fieldTrial(region.episode,node);
       if(trial){
         const memo=s.trialNotes?.[region.id];

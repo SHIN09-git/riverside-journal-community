@@ -2614,7 +2614,8 @@ async function validatePlayable(j,dir,draft,measurement,signal,valid,branch) {
       const fixtureCopy = !replan && selectFixtureCopyRepair(j,base,raw,issues);
       // Never edit the expanded nodes of a compact submission. Rebuild them
       // from the author fields, including after an exact reviewer correction.
-      const compact=registeredCoast(j.request) || (raw?.proposal?.kind==='episode' && raw.proposal.content?.playbook);
+      const compact=registeredCoast(j.request) || raw?.proposal?.kind==='field-v1' ||
+        (raw?.proposal?.kind==='episode' && raw.proposal.content?.playbook);
       const paths = !compact && languageRepairPaths(fields,issues);
       const errors = fixtureCopy?.errors ?? issues.map(issue=>{
         const nodeId = issue.nodeId ?? fields.find(field=>field.path===issue.path)?.nodeId;

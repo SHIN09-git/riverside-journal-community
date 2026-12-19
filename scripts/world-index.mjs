@@ -7,6 +7,7 @@ import {trialDrafts,lanternFoxDraft} from '../content/authoring/sample-playbooks
 import {fieldJobs,trialInputs} from '../src/contracts/field-trial.ts';
 import {hostCommand} from '../src/contracts/interaction.ts';
 import {verbs,capabilities} from '../src/world/next/contract.ts';
+import {signalPlaces,signalPresets} from '../src/contracts/signal.ts';
 const read=file=>readFile(new URL('../'+file,import.meta.url));
 const json=async file=>JSON.parse(await read(file));
 const hash=value=>createHash('sha256').update(Buffer.isBuffer(value)?value:JSON.stringify(value)).digest('hex');
@@ -84,6 +85,15 @@ for(const [role,traits] of Object.entries(capabilities))add('facility/'+role,'fa
   traits,px:[16,16],anchor:[8,15],blocks:role==='gate'?'closed only':'one tile',states:role==='gate'?['off','on','open']:['off','on'],
   style:['rail','relay','tower','kiosk','gate','clinic'].includes(role)?'metro':['sluice','boat','field','mill'].includes(role)?'delta':'coast',
   preview:role==='gate'?['1.....1','1.....1','1222221','1.....1','1.....1']:['..11..','.1111.','112211','112211','111111']});
+const signals=group('Riverside','MIT','src/contracts/signal.ts','三拍暗号 · 试听、传信、辨认回拍、查证与撤回');
+const styles={harbour:'港口 码头 水线 试绳',neon:'赛博 高架 霓虹 热源',aerie:'天空 云海 风铃 回响',orbit:'星际 太空 轨道 热源'};
+for(const [id,spec] of Object.entries(signalPresets)){
+  const place=signalPlaces[id];
+  add('activity/signal/'+id,'activity',signals,styles[id]+' '+spec.unit+' '+spec.watcher+' 暗号 真伪 三拍',{
+    proposal:'field-v1',kind:'signal',signal:id,spec,place,goal:'接回载人的'+spec.unit,recovery:place.reset,
+    feedback:'两边回拍、独立查验、按人收录见闻',input:'约定三拍后选择谁能听见'
+  },hash([spec,place]));
+}
 const index={version:1,credits,groups,rows};
 const output=JSON.stringify(index)+'\n',file='content/presentation/world-index-v1.json';
 if(process.argv.includes('--check')) {

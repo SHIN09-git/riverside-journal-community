@@ -1,6 +1,6 @@
 {
   "name": "riverside-journal",
-  "version": "0.13.0-preview.1",
+  "version": "0.13.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -73,8 +73,8 @@
     "sample": "node scripts/preview-013.mjs sample",
     "sample:player": "node scripts/play-sample.mjs",
     "verify:013": "node scripts/verify-013.mjs",
-    "test:013": "node --import tsx --test --test-concurrency=1 tests/preview-013.test.mjs tests/next-worlds.test.mjs",
-    "test:013:browser": "node tests/preview-013-browser.mjs"
+    "test:013": "node --import tsx --test --test-concurrency=1 tests/preview-013.test.mjs tests/next-worlds.test.mjs tests/signals.test.mjs",
+    "test:013:browser": "node tests/preview-013-browser.mjs --signals"
   },
   "dependencies": {
     "@jitl/quickjs-singlefile-cjs-release-sync": "0.32.0",

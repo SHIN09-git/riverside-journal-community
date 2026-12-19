@@ -11,7 +11,8 @@ export function hasOrder(s:World) {
 function card(i:Invitation,book:boolean,ended:boolean,local:boolean,follow:boolean) {
   const {lead,link,spot,speaker}=i;
   const trip=i.trip && shortTrips[i.trip];
-  const name=speaker.place.name, who=local&&!book ? name : name+'留下的路条';
+  const name=speaker.place.name,who=speaker.region.episode?.field&&speaker.place.id.endsWith('/desk')
+    ?name+'旁的路条':local&&!book?name:name+'留下的路条';
   const act=(key:string,title:string)=>'<button class="action" data-act="offer-'+key+':'+esc(link.triggerEventId)+'">'+esc(title)+'</button>';
   const first=trip?.single??(ended?'从这里出发':'好，下一站去这里');
   return '<section class="invitation" aria-label="途中邀约" data-offer="'+esc(link.triggerEventId)+'">'+

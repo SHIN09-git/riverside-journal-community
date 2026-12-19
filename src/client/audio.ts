@@ -293,6 +293,53 @@ export class GameAudio {
       osc.onended=()=>{osc.disconnect();env.disconnect();};
     }
   }
+  private beats=new Set<OscillatorNode>();
+  stopBeats(){
+    for(const osc of this.beats)osc.stop();
+    this.beats.clear();
+    if(this.beatMix){this.beatMix=false;this.level();}
+  }
+  private beatMix=false;
+  threeBeats(code:string){
+    this.playBeats([code]);
+  }
+  answerBeats(replies:{left:string|null;right:string|null}){
+    this.playBeats([replies.left,replies.right]);
+  }
+  private playBeats(parts:(string|null)[]){
+    this.stopBeats();
+    const ctx=this.context,bus=this.buses.get('effects');
+    if(!ctx||!bus||!this.effectsAudible()||!parts.some(Boolean))return;
+    this.beatMix=true;this.level();
+    const start=ctx.currentTime+.025;
+    parts.forEach((part,k)=>{
+      if(!part)return;
+      const pan=ctx.createStereoPanner();
+      pan.pan.value=parts.length===1?0:k===0?-.7:.7;
+      pan.connect(bus);
+      let voices=0;
+      [...part].forEach((beat,i)=>{
+        const t=start+1.42*k+i*.42,span=beat==='s'?.12:.34,hz=beat==='s'?587.33:392;
+        for(const [ratio,level] of [[1,.16],[2,.042],[3.01,.02]]){
+          const osc=ctx.createOscillator(),env=ctx.createGain();
+          osc.frequency.value=hz*ratio;
+          env.gain.setValueAtTime(0,t);
+          env.gain.linearRampToValueAtTime(level,t+.009);
+          env.gain.exponentialRampToValueAtTime(level*.6,t+span*.7);
+          env.gain.exponentialRampToValueAtTime(.0001,t+span);
+          osc.connect(env);env.connect(pan);osc.start(t);osc.stop(t+span+.01);
+          voices++;
+          this.beats.add(osc);
+          osc.onended=()=>{
+            osc.disconnect();env.disconnect();
+            voices--;
+            if(voices===0)pan.disconnect();
+            if(this.beats.delete(osc)&&!this.beats.size){this.beatMix=false;this.level();}
+          };
+        }
+      });
+    });
+  }
   note(pitch:number,root=67) {
     const ctx=this.context,bus=this.buses.get('effects');
     if(!ctx||!bus||this.settings.muted||document.hidden) return;
@@ -343,7 +390,10 @@ export class GameAudio {
     if(!this.context || !this.master) return;
     const now=this.context.currentTime;
     this.master.gain.setTargetAtTime(this.settings.muted || document.hidden || !document.hasFocus()?0:this.settings.volume/100,now,.014);
-    for(const [group,bus] of this.buses) bus.gain.setTargetAtTime(this.settings.groups[group]/100,now,.025);
+    for(const [group,bus] of this.buses){
+      const duck=this.beatMix&&(group==='music'||group==='ambience');
+      bus.gain.setTargetAtTime(this.settings.groups[group]/100*(duck?.38:1),now,duck?.025:.06);
+    }
   }
   private source(cue:SyntheticSound, output=this.buses.get('effects')) {
     const ctx=this.context;
@@ -376,6 +426,7 @@ export class GameAudio {
       this.settings.groups.effects>0 && !document.hidden && document.hasFocus();
   }
   private stopEffects() {
+    this.stopBeats();
     this.effectEpoch++;
     this.silenceSignal();
     for(const sources of this.activeSamples.values()) for(const source of sources) source.stop();

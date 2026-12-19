@@ -1,5 +1,7 @@
 import {z} from 'zod';
 import path from 'node:path';
+import {checkSignal,sampleSignal,signalBrief,signalIntent,signalShape} from './signal-author.mjs';
+import {signalPlaces} from '../contracts/signal.ts';
 import {white} from '../contracts/whitebriar.ts';
 import {roadName,roadGoals,wishes} from '../contracts/living-road.ts';
 import {coastStop,coastGoals} from '../contracts/coast.ts';
@@ -19,10 +21,11 @@ const supplied=req=>!!(req.activity?.world&&req.planningFacts&&['opening','chapt
 export function fieldRequest(req){
   if(!supplied(req)||coastStop(req.journey.goal))return;
   if(route(req))return 'story';
+  if(signalIntent(req)==='requested')return 'signal';
   const w=wishes(req.journey.goal),explicit=w.positives.some(a=>['power','rescue','boss','listening'].includes(a));
   return explicit&&/供电|送电|通电|电力|接线|转电|配电|试电|电路|电闸|发电|电源|井壁|水纹|回声|波纹|潮纹|守卫|旁听|静听|听完|安静听|静静听|听整|听一整|看完整|听全|不战斗.*演出|琴手|听奏|安静.*听|避开.*救|躲开.*救/.test(req.journey.goal)?'free':undefined;
 }
-export const fieldSchema=req=>fieldRequest(req)==='story'?storyShape:fieldShape;
+export const fieldSchema=req=>fieldRequest(req)==='story'?storyShape:fieldRequest(req)==='signal'?signalShape:fieldShape;
 const templates={
   relay:['记忆城 · 末班车','一列火车停在钟楼下。车头的汽笛只剩半口气。','我想把信寄出去。可要到哪一站，我快忘了。','诊所','列车'],
   luggage:['记忆城 · 行李房','寄存牌在风口打着转，一只旧旅行包还在等人。','这只包有很长时间没出来晒太阳了。','旧票','验孔灯'],
@@ -47,6 +50,7 @@ export function fieldResources(words){
 }
 export function fieldPrompt(req,feedback){
   const words=req.journey.goal,w=wishes(words);
+  if(fieldRequest(req)==='signal')return [signalBrief(req),'原话：'+words,feedback].filter(Boolean).join('\n');
   return ['根据原话写一处能亲手操作的新地点，返回 field-v1。'+(route(req)?
     '系统已有地点和物理规则。只写到站时眼前所见 arrival 与路人的闲话 voice，不虚构前史、承诺或结局。场景：'+templates[route(req)][0]:
     '写出地点、到站所见、旁人的闲话与左右两处设施。relay 只能给两路中的一路永久送电，quiet；recital 是完整的安静旁听，quiet；echo 是按水纹走位救人 adventure 或击败守卫 boss。每个 claim 的 quote 须逐字摘自肯定句的操作而不是地名，action 是 power、listening、rescue、boss 或 quiet。不得写玩家已作决定，不能假装拥有未登记玩法。'),
@@ -73,28 +77,34 @@ const choice=(label,outcome,next=null,at=null,kind='decision')=>({label,outcome,
 const option=(id,at,text,choices)=>({id,at:local(at),on:'choice',tile:null,text,choices});
 function pattern(req,raw,alternative){
   const routeId=route(req),t=templates[routeId],source=req.fieldSource;
+  if(!t&&!raw)raw=sampleSignal(req);
   if(!t&&!raw)throw Error('自写愿望需要作者先交一份现场短稿。');
   const [name,arrival,voice,left,right]=t??[raw.name,raw.arrival,raw.voice,...raw.channels];
   if(raw&&/你曾|上次|原来你|先前|已答应|你已经|收下|说好了|给你|同意|许诺|托付|密码|谜底|柜里|三角孔|七号|乙柜|[<>]/.test(raw.arrival+raw.voice+(raw.name??'')+(raw.channels?.join()??'')))
     throw Error('到站正文只能写当前场景，不能泄露答案、伪造往事或状态。');
-  if(!t)method(req.journey.goal,raw);
+  const signal=!t&&raw.kind==='signal'?checkSignal(req,signalShape.parse({proposal:{kind:'field-v1',content:raw}}).proposal.content):undefined;
+  if(!t&&!signal)method(req.journey.goal,raw);
   if(dependent[routeId]&&!source&&!req.upcoming)throw Error('先亲自在前一站做出选择，还没有可以沿用的结算凭据。');
   const basis=source?.result??alternative??dependent[routeId]?.[0];
   const kind=routeId==='luggage'?basis==='care'?'audit':'shunt':routeId==='storm'?'harbour':routeId==='boss'?'echo':routeId??raw.kind;
   const challenge=t?(routeId==='boss'?'boss':['storm','echo'].includes(routeId)?'adventure':'quiet'):raw.challenge;
   const channels=kind==='shunt'?['道岔','接货闸']:[left,right];
   const story=!t?'free':routeId==='echo'||routeId==='boss'||routeId==='recital'?'free':'last-train';
-  const law=({relay:'一路电只能点亮一处。两边都能试。回总闸再决定，落闸后不能撤回。',
+  const law=({signal:'和'+signal?.contact+'私下约三拍。向'+signal?.unit+'传信时，提防'+signal?.watcher+'模仿'+(signal?.copy==='first'?'第一组':'最近一组')+'听到的信号。',
+    relay:'一路电只能点亮一处。两边都能试。回总闸再决定，落闸后不能撤回。',
     audit:'两只柜子有同样的号码，两只柜子有同样的孔形。去听证词，再查右边的票孔，也可以反过来。',
     shunt:'只剩一路电。先问司机，再把行李车从道岔送到接货闸。卡住可以拉回来。',
     harbour:'先去左下角核对旧船票。左发、等一拍、右收，船能回到栈桥。'+(challenge==='adventure'?'浪里还有人要救。':''),
     echo:'先看两次示范。短音横走一步，长音原地等一拍再横走。四拍后回到亮圈旁'+(challenge==='boss'?'攻击守卫。':'接住落水的人。'),
     recital:'在台前坐下，听完八句。离席时不会偷偷替你听。'})[kind];
-  const goal=({relay:story==='free'?'在'+channels.join('与')+'之间分配唯一一路电。':'在诊所和列车之间分配最后一路电，找到未寄出的信。',
+  const goal=({signal:'辨认两边的回拍，让载人的'+signal?.unit+'安全通过。',
+    relay:story==='free'?'在'+channels.join('与')+'之间分配唯一一路电。':'在诊所和列车之间分配最后一路电，找到未寄出的信。',
     audit:'找两份凭据，替乘客取回她的旅行包。',shunt:'找到司机，把行李车送入接货闸。',harbour:'让末船进港，陪她走完最后一程。',
     echo:challenge==='boss'?'抓住水纹的破绽，亲手击败守卫。':'躲开水纹，接住呼救的人。',recital:'在台前听完这一场演出。'})[kind];
-  const field={version:1,kind,story,challenge,goal,law,channels,offset:0,...(raw?.claims&&{claims:raw.claims}),...(source&&{source})};
-  const picks=({relay:story==='free'?channels.map((c,i)=>choice('保留'+c,c+'亮到天明，另一侧的影子落回地上。',null,i?'right':'left')):
+  const field={version:1,kind,story,challenge,goal,law,channels,offset:0,...(signal&&{signal}),...(raw?.claims&&{claims:raw.claims}),...(source&&{source})};
+  const picks=({signal:[choice('只留给接头人',signal?.contact+'把三拍藏在心里，约好只在相逢时再用。',null,'witness'),
+      choice('交给'+signal?.helper,signal?.helper+'记下了暗号的用处。以后可以凭它接人。',null,'desk')],
+    relay:story==='free'?channels.map((c,i)=>choice('保留'+c,c+'亮到天明，另一侧的影子落回地上。',null,i?'right':'left')):
       [choice('保留诊所','诊所的灯稳住了。乘客还记得寄存牌上的号数，空车消失在夜色里。',null,'witness'),
        choice('保留列车','末班车留在站台，司机在尾厢等人。乘客再也认不清牌上的字了。',null,'right')],
     audit:[choice('核验取包','她抱着找回的包。夹层里露出半张去回潮码头的旧船票。',null,'witness')],
@@ -106,11 +116,20 @@ function pattern(req,raw,alternative){
 }
 export function fieldDraft(req,raw,alternative){
   const {field,picks,name,arrival,voice}=pattern(req,raw,alternative),{kind,goal,law,channels}=field;
-  const desk=({relay:'总闸',audit:'寄存柜',shunt:'行李车',harbour:'旧栈桥',echo:'井沿',recital:'台前座位'})[kind];
-  const who=({audit:'等包的乘客',shunt:'末班车司机',recital:'拨弦的乐手',harbour:'等船的乘客',relay:'等车的旅人',echo:'守井人'})[kind];
+  const place=field.signal&&signalPlaces[field.signal.stage];
+  const desk=({signal:place?.desk,relay:'总闸',audit:'寄存柜',shunt:'行李车',harbour:'旧栈桥',echo:'井沿',recital:'台前座位'})[kind];
+  const who=({signal:field.signal?.contact,audit:'等包的乘客',shunt:'末班车司机',recital:'拨弦的乐手',harbour:'等船的乘客',relay:'等车的旅人',echo:'守井人'})[kind];
   const people=[prop('desk',13,9,desk,law),prop('left',7,7,channels[0],'左侧有淡淡的光。'),prop('right',19,7,channels[1],'右侧传来一阵低响。'),
-    prop('ticket',7,12,kind==='harbour'?'旧船票':'沿路告示','夜路还长，回程的路口一直开着。'),prop('witness',18,12,who,voice,'worker'),
+    prop('ticket',7,12,place?.ticket??(kind==='harbour'?'旧船票':'沿路告示'),place?place.mask+'可以收窄传信范围。':'夜路还长，回程的路口一直开着。'),prop('witness',18,12,who,voice,'worker'),
     prop('dock',10,13,'下一班路牌','想走时再来。路书里可以提前选好下一站。')];
+  if(field.signal){
+    const {stage,unit}=field.signal;
+    const uniforms={harbour:['ferryman','海港引水员'],neon:['red-satchel','高架通讯员'],
+      aerie:['braid','风铃塔敲钟人'],orbit:['headcloth','轨道领航员']};
+    const [appearanceId,occupation]=uniforms[stage];
+    people.find(p=>p.id==='witness').persona={appearanceId,occupation,want:'把载人的'+unit+'接回来。',
+      knowledge:'传信会引来模仿者。',voice,relationships:[]};
+  }
   const anchor=req.journey.anchorId??white.gate,seed=req.upcoming?.selectedAtEventId??req.journey.intentEventId;
   const i=req.activity.clues.findIndex(c=>c.eventId===seed),basisIndex=i<0?req.activity.clues.length-1:i,refs=[req.activity.clues[basisIndex].eventId];
   const next=kind==='relay'&&field.story==='last-train'?roadGoals.luggage:kind==='audit'||kind==='shunt'?roadGoals.harbour:kind==='recital'?coastGoals.oven:roadGoals.recital;
@@ -118,6 +137,11 @@ export function fieldDraft(req,raw,alternative){
   const nodeId='field-'+kind,site={width:26,height:17,ground:'c',open:true,passage:'前往'+name,people,encounters:[],
     patches:[{x:0,y:0,w:26,h:4,tile:'w'},{x:6,y:6,w:15,h:3,tile:'p'},{x:12,y:8,w:3,h:9,tile:'p'},{x:6,y:11,w:15,h:3,tile:'s'}],
     props:[{kind:'lantern',x:4,y:7,variant:0},{kind:'lantern',x:22,y:7,variant:0},{kind:'bench',x:4,y:12,variant:0},{kind:'bench',x:22,y:12,variant:0}]};
+  if(place&&field.signal.stage!=='harbour'){
+    site.props=[];
+    site.ground=field.signal.stage==='aerie'?'s':'c';
+    // Preserve a blocked edge at the skyline; the stage paints over the water.
+  }
   const first=choice('环顾四周',goal,'inspect');delete first.action;
   const moments=[{id:'arrive',at:'site',on:'enter',tile:null,text:arrival,choices:[first]},option('inspect','desk',goal,[choice('读一读'+desk+'旁的告示',law,nodeId,null,'observe')]),option(nodeId,'desk',law,picks)];
   return {name,english:'The Last Lantern',arrival,possibility:goal,basisIndex,
@@ -130,13 +154,14 @@ export function fieldDraft(req,raw,alternative){
 }
 function artOf(req,draft){
   const f=draft.episode.field,voice=draft.episode.site.people.find(p=>p.id==='witness').text;
-  return route(req)?{arrival:draft.arrival,voice}:{name:draft.name,arrival:draft.arrival,voice,kind:f.kind,challenge:f.challenge,channels:f.channels,claims:f.claims};
+  return route(req)?{arrival:draft.arrival,voice}:{name:draft.name,arrival:draft.arrival,voice,kind:f.kind,challenge:f.challenge,channels:f.channels,...(f.signal&&{signal:f.signal}),claims:f.claims};
 }
 export function assertFieldEnvelope(req,draft){
   const f=draft.episode?.field;
   if(!f&&!fieldRequest(req))return;
-  if(!f||!fieldRequest(req))throw Error('需要与本次愿望对应的现场规则。');
-  const raw=fieldSchema(req).parse({proposal:{kind:'field-v1',content:artOf(req,draft)}}).proposal.content;
+  const optional=f?.kind==='signal'&&!fieldRequest(req)&&signalIntent(req)==='optional'&&!coastStop(req.journey.goal);
+  if(!f||!fieldRequest(req)&&!optional)throw Error('需要与本次愿望对应的现场规则。');
+  const raw=(optional?signalShape:fieldSchema(req)).parse({proposal:{kind:'field-v1',content:artOf(req,draft)}}).proposal.content;
   const expected=fieldDraft(req,raw,req.fieldVariant);
   if(hashJSON(f)!==hashJSON(expected.episode.field)||hashJSON(draft.episode.site)!==hashJSON(expected.episode.site)||
     hashJSON(draft.episode.moments)!==hashJSON(expected.episode.moments)||hashJSON(draft.episode.playContract)!==hashJSON(expected.episode.playContract))

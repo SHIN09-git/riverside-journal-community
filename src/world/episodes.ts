@@ -6,7 +6,8 @@ import {sceneAuthoringContract} from '../contracts/scene-authoring';
 import { episodeState, fixtureActionAt, fixtureTransitions, inArea, reachArea, type Choice, type Moment, type Signal, type WorldContext } from '../contracts/episode';
 import type { World } from './store';
 import type { PlayerEventV2 } from '../contracts/observation';
-import {fieldFinish} from './field';
+import {fieldFinish,fieldOpen,fieldSpot,replayField} from './field';
+import {signalHint,signals} from './signal';
 import { appendEvent, containsEvent, eventIdAt } from './events';
 import {enactPromises,promiseSettlementProblem} from './promises';
 import type { CandidateFacts, ExperienceRecord } from '../contracts/candidate';
@@ -682,6 +683,13 @@ export function episodeEntries(s: World, catalog: RegionCatalog) {
   return experiences(s, catalog).reverse().filter(e => e.node).map(e => {
     const n = e.node!;
     const {where,area}=momentLocation(catalog,e.region,n);
+    const f=e.episode.field&&fieldOpen(s,e.region);
+    if(f&&signals(f)){
+      const hint=signalHint(f,replayField(f,s.fields?.[e.region.contentHash!]));
+      const target=hint&&fieldSpot(e.region,hint.at);
+      if(hint&&target)return {id:e.region.id,area:e.region.id,target:target.id,title:e.region.name,
+        tag:'见闻',hint:hint.text,text:hint.text};
+    }
     const anchor = catalog.locate(e.episode.anchor)!;
     const roads=e.episode.route && Object.values(catalog.connections).filter(c=>c.id.startsWith(e.region.id+'/road-') && c.open);
     const entrances=roads?.flatMap(c=>c.ends.filter(p=>p.region!==e.region.id));
