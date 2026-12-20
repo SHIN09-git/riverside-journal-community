@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { acceptsTrial, previewTrial } from '../src/contracts/field-trial.ts';
 import { parseDestinationDraft } from '../src/server/journey-agent.mjs';
 import { fieldOptions, replayField } from '../src/world/field.ts';
 import { answers, signals, tied } from '../src/world/signal.ts';
 
 const take = JSON.parse(readFileSync(new URL('../docs/streaming/take.json', import.meta.url), 'utf8'));
 
-function compile({ goal, draft }, previous) {
+function parse({ goal, draft }, previous) {
   // A local envelope in place of the live chat and save. Only the previous result crosses this boundary.
   const request = {
     journey: { kind: 'chapter', goal, intentEventId: 'demo:1' },
@@ -21,7 +22,12 @@ function compile({ goal, draft }, previous) {
   if (previous) {
     request.fieldSource = { region: 'prior', hash: 'local-demo', eventId: 'demo:2', result: previous };
   }
-  return parseDestinationDraft(request, draft).episode.field;
+  if (draft.proposal.kind === 'episode') request.deliveryScope = 'complete_scene';
+  return parseDestinationDraft(request, draft).episode;
+}
+
+function compile(stop, previous) {
+  return parse(stop, previous).field;
 }
 
 function play(field, { region, actions }, length = actions.length) {
@@ -85,4 +91,35 @@ test('交稿不能替玩家写出左右答案', () => {
   const bad = structuredClone(take.at(-1));
   bad.draft.proposal.content.voice = '你去放行右边那辆车。';
   assert.throws(() => compile(bad), /答案/);
+});
+
+test('改道去小院，琴谱由游戏出题，邀请谁和说什么由本局交稿决定', t => {
+  const encore = JSON.parse(readFileSync(new URL('../docs/streaming/encore.json', import.meta.url), 'utf8'));
+  const { seed, keys, decisions, draft } = encore;
+  const { moments } = parse(encore);
+  const moment = id => moments.find(m => m.id === id);
+  const [start, play, invite, finish] = decisions;
+  const device = moment(moment('start').choices[start].next);
+  const { trial } = device;
+  assert.equal(trial, 'echo');
+  const moves = keys.map(k => k - 1);
+  assert.deepEqual(previewTrial(trial, seed, []).tune, moves);
+  assert.ok(acceptsTrial(trial, seed, moves));
+  assert.ok(!acceptsTrial(trial, seed, moves.slice(1)));
+  assert.ok(!acceptsTrial(trial, seed, [(moves[0] + 1) % 5, ...moves.slice(1)]));
+
+  const fork = moment(device.choices[play].next);
+  const written = draft.proposal.content;
+  const { call, quiet, visitor, greeting } = written.aftermath;
+  assert.equal(fork.text, written.aftermath.fork);
+  assert.deepEqual(fork.choices.map(c => c.label), [call, quiet]);
+  const invited = moment(fork.choices[invite].next).choices[finish];
+  const window = moment(fork.choices[1 - invite].next).choices[finish];
+  assert.equal(invited.visitor.name, visitor);
+  assert.equal(invited.visitor.text, greeting);
+  assert.equal(invited.witness.text, written.publicReply);
+  assert.ok(!window.visitor);
+  assert.equal(window.witness.text, written.privateReply);
+  t.diagnostic(keys.join(' ') + '  ' + call + ' → ' + visitor + '「' + greeting + '」');
+  t.diagnostic(quiet + ' → ' + window.witness.text);
 });

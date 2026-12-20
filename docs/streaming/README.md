@@ -1,20 +1,78 @@
-# 下一站，换你来写
+# 《玩到一半，再做下一关》录制手记
 
-[返回项目首页](../../README.md) · [横版实机短片 · 1:54](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-film-zh.mp4) · [竖版 · 1:00](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-short-zh.mp4) · 简体中文字幕 [横版](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-film-zh.srt) / [竖版](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-short-zh.srt)
+[返回项目首页](../../README.md) · [English](en.md) · [下载字幕](#字幕和旧版短片)
 
 > 我爸说，修好最后一盏灯就回家。你看，那盏灯都亮了。
 >
 > ——巡线员阿蓝，永夜高架
 
-**一座城什么时候算是做好了？** 收到这句台词时还早。玩家得能从旧栈桥问路、走进高架城，亲手分辨两辆夜班车，最后决定要不要把暗号留给别人。
+听见这句话，我们改了一次主意。游戏原本建议去听演出，我们想自己弹一曲，给她爸爸听。**写下愿望时，我们连他坐在哪辆车上都还没弄清。**
 
-下面会讲到解法。想先猜一次，可以看横版影片到 **1:32**，或在[本机样例](../../REVIEW-013.md)里试一试。
+| 下载视频 | 适合看什么 |
+| --- | --- |
+| [横版正片 · 3:53](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-story-zh.mp4) | 前 18 秒看懂流式开发，接着看三站旧稿复玩、码头的两条船，以及改道后的小院。想自己猜一次，播到 **2:32** 先暂停。 |
+| [竖版故事 · 1:15](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-courtyard-zh.mp4) | 只跟着阿蓝和修灯人，看一句临时起意怎样变成下一站。 |
+| [改道原速录屏 · 1:36](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-detour-uncut.mp4) | 同一段画面和游戏原声，保留界面。可以从建议、改写、确认，一直看到问路进小院和第一次领奏。 |
+| [五站全程原速录屏 · 5:58](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-five-stops-uncut.mp4) | 从木桥村一路到小院。2:28 翻手记，3:30 进小院，4:25 再听领奏，5:17 听修灯人怎么说。 |
+
+两段原速录像来自同一次 v0.13.0 录制，短的截自长的 **2:18 至 3:54**。游戏用键鼠脚本操作。播放器支持章节时可以直接跳转。全程版 3:55 左右，脚本读谱时遇到一个额外的符号，停了约半分钟才继续。那时已经到了第五站。
+
+## 先看第五站怎么来的
+
+![从听演出改成自己弹，继续找车，向阿蓝问路，再到小院回奏。](moments.gif)
+
+把下面的时间对着[改道原速录屏](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-detour-uncut.mp4)看。交稿和审读发生在后台，时间来自本次作者通道的记录。片中用时间标记把它们和玩家画面放在一起。
+
+| 录像位置 | 屏幕里和屏幕外 |
+| ---: | --- |
+| 0:02 | 磁轨闸门的路条建议「去露天乐台，安静听完一场演出，不要战斗」。 |
+| 0:10 | 翻开手记，改写成「下一站想去小院弹五弦琴，弹给阿蓝的爸爸。他修了一夜的灯。」 |
+| 0:16 | 按下「请先准备路引」。约半秒后，当前聊天领到这次写作任务。 |
+| 0:31 | 游戏收到[小院交稿](encore.json)。玩家还在高架上试暗号。 |
+| 0:44 | 聊天交回审读意见。夜班车还没放行。 |
+| 0:51 | 玩家选车，随后把暗号留给阿蓝。 |
+| 1:07 | 回去找阿蓝，出现「熄灯以后的小院小道」。 |
+| 1:12 | 进入小院。问过柳弦，走到五弦琴旁。 |
+
+**这次从确认改道到收到稿件约 15 秒，到实际走进小院约 56 秒。** 中间也有我们自己解题、走路和对话的时间。两个数都不能当成其他玩家的等待时间。
+
+在[这份交稿](encore.json)里，`playbook` 选了游戏原有的五弦回奏玩法。游戏生成曲子、判断按键对不对。作者写了柳弦怎么开口、演完后能做什么，以及选择会带来谁。玩家亲手按下 **5、4、1、3、1**，再决定今晚的演出怎么收场。
+
+<details>
+<summary>看看另一种选法，含片尾情节</summary>
+
+| 弹完以后 | 这次的结果 |
+| --- | --- |
+| 请他来前排坐 | 修灯人出现在长凳边。他说「我在梯子上唱了二十年。今天头一回，坐在底下听。」 |
+| 开窗轻轻弹 | 他留在巷子里。柳弦说「我把窗子留了条缝。你弹到最后，巷子里有人跟着哼呢。」 |
+
+实录选了第一条。第二条来自同一份交稿，由下方的本机实验核对。
+
+</details>
+
+## 片头三站是怎么拍的
+
+横版 **0:18 至 1:04** 用的是开发期「一只热面包」路线的复玩画面。下面是那次写下的原话。
+
+**退潮面包房**
+
+> 我想去潮水退尽才开炉的海边面包房，跟师傅学烤一只像故乡的面包。我想自己挑馅、看火，再送给那个总是不肯上岸的老水手。
+
+**珊瑚城的最后一盏灯**
+
+> 老柯不肯上岸，我想搭他的船，到退潮才露出来的珊瑚城。听说城里有一户还亮着灯，我想自己避开巡夜的巨蟹，敲开那扇门。
+
+**北雪湾海豹戏团**
+
+> 阿汐，我想给你带点新鲜的。听说北边的雪地里有个只演给海豹看的露天戏团，我想混进后台，跟海豹排一次双人滑冰。
+
+当时的 AI 根据这些愿望写了剧情和选择。配馅、看火、换边滑冰等动作由开发者后来补上。珊瑚城的原稿还遇到过石块样式和架桥前能否到达的问题，停下来修过两次。正片把这段经历剪在一起，展示的是玩法和人物怎样接续。
 
 ## 玩家在码头，作者在高架
 
-录制时，玩家翻开《河岸行记》，写下「去永夜霓虹高架，用暗号认出载着修灯人的夜班车，不要战斗」。确定下一站后，仍然可以去和乘客约暗号、跑到港灯下传信。
+横版 **1:10** 起，玩家翻开《河岸行记》，写下「去永夜霓虹高架，用暗号认出载着修灯人的夜班车，不要战斗」。确定下一站后，仍然可以去和乘客约暗号、跑到港灯下传信。
 
-下表以这次**原始录屏中按下「请先准备路引」**的时刻为零点。影片做过剪辑，播放时间与表中时间不同。
+这是较早的另一次 v0.13.0 录制。前三站沿用旧稿，第四站《末班灯》在这次游玩中续写。下表从玩家按下「请先准备路引」算起。上面那段五站全程录像则复用了这份第四站交稿，在高架上才开始写第五站。
 
 | 过了多久 | 当时发生的事 |
 | ---: | --- |
@@ -36,11 +94,11 @@
 
 **游戏**提供像素场景、物件、动作、判定和存档。它检查交稿有没有引用玩家原话，拒绝在台词里泄露左右答案，并根据实际发信顺序计算谁听到了什么。新地图接上后，玩家仍然可以留在原地。
 
-影片里「这一关」指本局的《末班灯》。高架、车和三拍规则都随 v0.13.0 提供。用现成部件，作者可以把码头的难题改成另一道能亲手验证的题。新画风或新操作仍需要有人扩展游戏。
+《末班灯》里的高架、车和三拍规则都随 v0.13.0 提供。用现成部件，作者可以把码头的难题改成另一道能亲手验证的题。新画风或新操作仍需要有人扩展游戏。
 
 ## 把同一局再玩一次
 
-在仓库根目录用 Node.js 22.12 或更高版本执行下面两行。已安装开发依赖时可跳过第一行。回放不启动服务、不读玩家存档，也不调用模型。
+想自己操作游戏，可以跟着[本机样例](../../REVIEW-013.md)走。想直接看不同选择怎样改变结果，可以在仓库根目录用 Node.js 22.12 或更高版本执行下面两行。已安装开发依赖时可跳过第一行。回放不启动服务、不读玩家存档，也不调用模型。
 
 ~~~sh
 npm ci --include=dev
@@ -48,6 +106,8 @@ node --import tsx --test --test-reporter=spec tests/streaming-demo.test.mjs
 ~~~
 
 [回放测试](../../tests/streaming-demo.test.mjs)用[这次的四份交稿和动作顺序](take.json)，调用游戏自己的交稿解析和玩法判定。演示用简化的本地请求和固定地区标识，把上一站的结果传给下一站。它检查四次结算、总闸的另一条路、广告牌的两种记忆规则，以及故意泄露答案的交稿会不会被拒绝。
+
+另一个测试把[第五站交稿、地图种子和按键](encore.json)交给游戏的解析器和[五弦琴判定](../../src/contracts/field-trial.ts)，验证弹错、少弹和弹对的结果，再检查两种选择各自带来的角色和回应。它检查的是关卡数据，不会代替玩家走到长凳边。
 
 | 地点 | 玩家做了什么 | 游戏记下的结果 |
 | --- | --- | --- |
@@ -80,9 +140,23 @@ node --import tsx --test --test-reporter=spec tests/streaming-demo.test.mjs
 | 规定作者能改哪些字段，检查规则与愿望是否相符 | [信号约束](../../src/contracts/signal.ts) · [交稿解析](../../src/server/signal-author.mjs) |
 | 根据已经发生的结果接入后续玩法 | [场景与分支](../../src/server/field-author.mjs) · [动作重放](../../src/world/field.ts) |
 | 让逻辑、线索画面和声音使用同一份状态 | [判定](../../src/world/signal.ts) · [画面](../../src/client/signal-art.ts) · [声音](../../src/client/audio.ts) |
+| 让同一种操作承接玩家临时写下的新心愿 | [五弦琴等玩法与后续选择](../../src/server/playbooks.mjs) · [输入与判定](../../src/contracts/field-trial.ts) |
+
+## 字幕和旧版短片
+
+新版横竖片都带简体中文字幕。两段原速录屏可以另加旁注，看玩家操作和后台交稿怎样交错。打开下方的字幕文件，点 GitHub 文件栏的下载按钮，再把文件拖进播放器。支持 ASS 的播放器会把旁注放在画面上方，用金色标出后台记录。
+
+| 版本 | 中文 | English |
+| --- | --- | --- |
+| 横版正片 | [简体中文 SRT](subtitles/feature.zh-Hans.srt) | [SRT](subtitles/feature.en.srt) · [ASS](subtitles/feature.en.ass) |
+| 竖版故事 | [简体中文 SRT](subtitles/portrait.zh-Hans.srt) | [SRT](subtitles/portrait.en.srt) · [ASS](subtitles/portrait.en.ass) |
+| 改道原速录屏 | [时间旁注 ASS](subtitles/direct.zh-Hans.ass) · [SRT](subtitles/direct.zh-Hans.srt) | — |
+| 五站全程原速录屏 | [时间旁注 ASS](subtitles/entire.zh-Hans.ass) · [SRT](subtitles/entire.zh-Hans.srt) | — |
+
+只想玩声音谜题，可以看旧版《下一站，换你来写》。[横版 1:54](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-film-zh.mp4) · [竖版 1:00](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-short-zh.mp4) · [横版中文 SRT](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-film-zh.srt) · [竖版中文 SRT](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-short-zh.srt)
 
 ## 录制与署名
 
-横竖版均用 [v0.13.0](https://github.com/SHIN09-git/riverside-journal-community/releases/tag/v0.13.0) 浏览器实机素材剪辑。前三站沿用已有交稿。第四站由这次录制时的 Codex 聊天收到愿望后写作，经游戏的作者通道交回。多个镜头来自补录，片尾的浮空城和轨道站取自另一次试玩。回放文件只保留交稿、玩法动作和结算结果，不含聊天编号或存档。
+两次 [v0.13.0](https://github.com/SHIN09-git/riverside-journal-community/releases/tag/v0.13.0) 试玩都在独立的本机环境运行。录制时由当前 Codex 聊天接取写稿、审读任务，再通过游戏的作者通道交回。第四站交稿见 [take.json](take.json)，第五站见 [encore.json](encore.json)。离线材料用演示标识替代了会话和存档信息。正片和竖版包含剪辑、调速、局部放大和字幕说明。片头分屏展示的是下一站完成后的画面。两段原速录屏保留了游戏界面和原声，做了音量调整并加上章节。
 
-片中的分屏、场景拼装、强调标记与长短拍图示用于讲解。三拍音效按游戏的音高、时长和左右声道重制。阿蓝的台词来自本局，旁白和角色声音由 Gemini Studio TTS 合成，宣传插画由 OpenAI 图像模型生成。影片配乐《末班灯》为本片编写，使用 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) 和 [VCSL](https://github.com/sgossner/VCSL) 的 CC0 采样。书页等音效来自 Chequered Ink。片中文字使用思源宋体、Noto Sans SC 等字体。游戏美术、音效和字体详见[素材署名与使用条件](../玩家包素材署名.txt)。
+三拍图示与音效按游戏的长短拍和左右声道制作。小院的五个音取自实机录音。角色台词来自交稿，旁白、阿蓝和她父亲的声音由 Gemini Studio TTS 为影片合成。宣传插画由 OpenAI 图像模型生成。影片配乐《末班灯》及五音变奏为本片编写，使用 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) 和 [VCSL](https://github.com/sgossner/VCSL) 的 CC0 采样。书页等音效来自 [Chequered Ink](https://ci.itch.io/400-sounds-pack)。片中文字使用思源宋体、Noto Sans SC 等字体。游戏美术、音效和字体详见[素材署名与使用条件](../玩家包素材署名.txt)。

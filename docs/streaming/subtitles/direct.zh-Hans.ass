@@ -1,0 +1,33 @@
+﻿[Script Info]
+Title: 录屏旁注 · 无名旅人拒绝终章
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+YCbCr Matrix: TV.709
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Tape,Microsoft YaHei,46,&H00F3F9FF,&H00FFFFFF,&H221B0C10,&H380A0606,-1,0,0,0,100,100,1,0,3,10,0,8,60,60,54,1
+Style: Staff,Microsoft YaHei,46,&H008EDFFF,&H00FFFFFF,&H201F0B18,&H380A0606,-1,0,0,0,100,100,1,0,3,10,0,8,60,60,54,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.05,0:00:04.58,Tape,,0,0,0,,磁轨闸门的路条建议去听一场演出
+Dialogue: 0,0:00:05.44,0:00:09.84,Tape,,0,0,0,,阿蓝在等她爸爸，一个修了一夜路灯的人
+Dialogue: 0,0:00:10.66,0:00:16.31,Tape,,0,0,0,,翻开手记，改成去小院亲手弹给他听
+Dialogue: 0,0:00:16.98,0:00:21.13,Staff,,0,0,0,,后台记录　确认改道约半秒后，AI 领到任务
+Dialogue: 0,0:00:21.56,0:00:25.16,Tape,,0,0,0,,我和阿蓝约好　短、长、长
+Dialogue: 0,0:00:27.61,0:00:31.14,Tape,,0,0,0,,先给广告牌试一遍假暗号
+Dialogue: 0,0:00:31.22,0:00:35.29,Staff,,0,0,0,,后台记录　游戏收到《熄灯以后的小院》的交稿
+Dialogue: 0,0:00:35.57,0:00:40.33,Tape,,0,0,0,,发出真的暗号，广告牌只会学第一遍
+Dialogue: 0,0:00:41.19,0:00:44.24,Tape,,0,0,0,,同时看两辆车的回答
+Dialogue: 0,0:00:44.36,0:00:48.36,Staff,,0,0,0,,后台记录　聊天交回审读意见
+Dialogue: 0,0:00:50.04,0:00:54.58,Tape,,0,0,0,,右边答对了。放行，让修灯人回家
+Dialogue: 0,0:00:59.62,0:01:04.42,Tape,,0,0,0,,把暗号留给阿蓝，高架的任务完成
+Dialogue: 0,0:01:07.13,0:01:11.43,Tape,,0,0,0,,再问阿蓝，出现了通往小院的新选项
+Dialogue: 0,0:01:12.13,0:01:16.42,Tape,,0,0,0,,第五站　熄灯以后的小院
+Dialogue: 0,0:01:18.14,0:01:23.23,Tape,,0,0,0,,柳弦说，修灯人爬梯子时爱哼五个音
+Dialogue: 0,0:01:26.46,0:01:30.67,Tape,,0,0,0,,回奏要用的五弦琴是已有的玩法
+Dialogue: 0,0:01:31.69,0:01:35.89,Tape,,0,0,0,,听第一遍　羽、徵、宫、角、宫

@@ -1,0 +1,106 @@
+﻿[Script Info]
+Title: Making the next level as you play - English subtitles
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+YCbCr Matrix: TV.709
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: English,Arial,49,&H009DE0FF,&H00FFFFFF,&H001D0912,&H70070203,-1,0,0,0,100,100,0,0,1,3,1,2,30,30,13,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.26,0:00:02.41,English,,0,0,0,,You can be halfway through a level
+Dialogue: 0,0:00:02.44,0:00:04.50,English,,0,0,0,,before we start making the next.
+Dialogue: 0,0:00:04.71,0:00:06.68,English,,0,0,0,,Where to? What do you want to do?
+Dialogue: 0,0:00:06.74,0:00:08.21,English,,0,0,0,,Write it in your journal.
+Dialogue: 0,0:00:08.51,0:00:09.48,English,,0,0,0,,Keep playing.
+Dialogue: 0,0:00:09.63,0:00:12.20,English,,0,0,0,,Your AI writes a story and picks how to play.
+Dialogue: 0,0:00:12.30,0:00:15.24,English,,0,0,0,,When it’s ready, ask the way and head out.
+Dialogue: 0,0:00:15.49,0:00:17.75,English,,0,0,0,,We call it streaming game development.
+Dialogue: 0,0:00:18.15,0:00:20.29,English,,0,0,0,,Here’s a trip from an earlier test.
+Dialogue: 0,0:00:20.66,0:00:22.55,English,,0,0,0,,I just wanted to bake a loaf
+Dialogue: 0,0:00:22.80,0:00:25.11,English,,0,0,0,,for a sailor who wouldn’t come ashore.
+Dialogue: 0,0:00:25.31,0:00:26.95,English,,0,0,0,,I chose apple filling.
+Dialogue: 0,0:00:27.22,0:00:29.75,English,,0,0,0,,I ended up on his boat.
+Dialogue: 0,0:00:30.07,0:00:31.34,English,,0,0,0,,In Coral City,
+Dialogue: 0,0:00:31.47,0:00:33.76,English,,0,0,0,,I slipped past a giant crab on patrol
+Dialogue: 0,0:00:33.90,0:00:35.68,English,,0,0,0,,and knocked on A-Xi’s door.
+Dialogue: 0,0:00:36.31,0:00:39.97,English,,0,0,0,,I thought I’d bring her a surprise next time.
+Dialogue: 0,0:00:40.28,0:00:41.72,English,,0,0,0,,Guess what I wrote.
+Dialogue: 0,0:00:41.87,0:00:44.56,English,,0,0,0,,“Let me skate a duet with a seal.”
+Dialogue: 0,0:00:44.91,0:00:48.06,English,,0,0,0,,[On the ice with Doupi the seal]
+Dialogue: 0,0:00:48.35,0:00:49.60,English,,0,0,0,,Back in Coral City,
+Dialogue: 0,0:00:49.69,0:00:53.34,English,,0,0,0,,I traced our routine on her palm with two fingers.
+Dialogue: 0,0:00:53.79,0:00:58.90,English,,0,0,0,,The AI wrote the story and choices as we went.
+Dialogue: 0,0:00:59.41,0:01:02.28,English,,0,0,0,,Filling the loaf, stoking the fire, skating…
+Dialogue: 0,0:01:02.32,0:01:04.54,English,,0,0,0,,We built those controls later.
+Dialogue: 0,0:01:05.00,0:01:08.17,English,,0,0,0,,How much can the AI build as we play today?
+Dialogue: 0,0:01:08.29,0:01:09.34,English,,0,0,0,,Watch this run.
+Dialogue: 0,0:01:09.77,0:01:12.39,English,,0,0,0,,I was waiting for a boat at the pier.
+Dialogue: 0,0:01:12.53,0:01:14.42,English,,0,0,0,,I wrote in my journal,
+Dialogue: 0,0:01:14.43,0:01:15.85,English,,0,0,0,,“A neon highway at night.
+Dialogue: 0,0:01:15.89,0:01:18.79,English,,0,0,0,,Use a code to spot the lamplighter’s night cab.
+Dialogue: 0,0:01:18.98,0:01:20.24,English,,0,0,0,,No fighting.”
+Dialogue: 0,0:01:20.54,0:01:22.28,English,,0,0,0,,I kept playing at the pier.
+Dialogue: 0,0:01:22.32,0:01:25.30,English,,0,0,0,,My AI started building the next level.
+Dialogue: 0,0:01:27.50,0:01:30.89,English,,0,0,0,,It picked from the game’s art and rules
+Dialogue: 0,0:01:31.02,0:01:34.00,English,,0,0,0,,and set a trap for me on the night run.
+Dialogue: 0,0:01:34.22,0:01:35.75,English,,0,0,0,,Wait. Here come the boats.
+Dialogue: 0,0:01:35.76,0:01:37.47,English,,0,0,0,,We’d agreed on a signal.
+Dialogue: 0,0:01:37.58,0:01:39.51,English,,0,0,0,,One short, two long.
+Dialogue: 0,0:01:39.62,0:01:40.91,English,,0,0,0,,[Left] short, long, long
+Dialogue: 0,0:01:41.04,0:01:42.33,English,,0,0,0,,[Right] short, long, long
+Dialogue: 0,0:01:42.53,0:01:45.80,English,,0,0,0,,Hang on. How did BOTH boats get it right?
+Dialogue: 0,0:01:46.02,0:01:47.50,English,,0,0,0,,Back in Memory City,
+Dialogue: 0,0:01:47.55,0:01:49.51,English,,0,0,0,,I kept the last train running.
+Dialogue: 0,0:01:49.56,0:01:50.87,English,,0,0,0,,The driver’s here.
+Dialogue: 0,0:01:50.96,0:01:52.63,English,,0,0,0,,He gives the ropes a tug…
+Dialogue: 0,0:01:52.81,0:01:55.35,English,,0,0,0,,The taut rope? That boat has a passenger.
+Dialogue: 0,0:01:55.60,0:01:56.75,English,,0,0,0,,I light the pier.
+Dialogue: 0,0:01:56.80,0:01:58.84,English,,0,0,0,,Now she can see her family again.
+Dialogue: 0,0:01:59.20,0:02:00.43,English,,0,0,0,,I ask for directions.
+Dialogue: 0,0:02:00.50,0:02:02.16,English,,0,0,0,,The city I just wrote about?
+Dialogue: 0,0:02:02.21,0:02:03.50,English,,0,0,0,,I can go there now.
+Dialogue: 0,0:02:04.65,0:02:07.83,English,,0,0,0,,Dad said he’d come home after one last lamp.
+Dialogue: 0,0:02:08.57,0:02:10.76,English,,0,0,0,,Look. Even that one’s on.
+Dialogue: 0,0:02:11.24,0:02:12.43,English,,0,0,0,,That’s A-Lan.
+Dialogue: 0,0:02:12.53,0:02:15.49,English,,0,0,0,,A billboard’s been recording our signals.
+Dialogue: 0,0:02:15.60,0:02:18.10,English,,0,0,0,,It only copies the first one it hears.
+Dialogue: 0,0:02:18.31,0:02:20.77,English,,0,0,0,,So I feed it a fake one first.
+Dialogue: 0,0:02:21.08,0:02:22.37,English,,0,0,0,,[Sent] short, short, long
+Dialogue: 0,0:02:22.68,0:02:24.48,English,,0,0,0,,Then the real one to the cabs.
+Dialogue: 0,0:02:24.67,0:02:25.96,English,,0,0,0,,[Sent] short, long, long
+Dialogue: 0,0:02:26.08,0:02:26.99,English,,0,0,0,,Listen.
+Dialogue: 0,0:02:27.08,0:02:28.61,English,,0,0,0,,Which one do you let in?
+Dialogue: 0,0:02:28.70,0:02:29.99,English,,0,0,0,,[Left] short, short, long
+Dialogue: 0,0:02:30.12,0:02:31.41,English,,0,0,0,,[Right] short, long, long
+Dialogue: 0,0:02:32.70,0:02:34.09,English,,0,0,0,,The one on the right.
+Dialogue: 0,0:02:34.25,0:02:35.37,English,,0,0,0,,The left one…
+Dialogue: 0,0:02:35.44,0:02:38.23,English,,0,0,0,,It copied the mistake I made on purpose.
+Dialogue: 0,0:02:38.62,0:02:39.63,English,,0,0,0,,Lights on.
+Dialogue: 0,0:02:39.70,0:02:41.57,English,,0,0,0,,Time to come home.
+Dialogue: 0,0:02:41.74,0:02:44.72,English,,0,0,0,,There’s one thing I didn’t show you.
+Dialogue: 0,0:02:44.84,0:02:48.26,English,,0,0,0,,The game suggested I go to a concert.
+Dialogue: 0,0:02:48.52,0:02:51.05,English,,0,0,0,,What if I played instead?
+Dialogue: 0,0:02:51.14,0:02:53.91,English,,0,0,0,,For A-Lan’s dad, after a night fixing lamps.
+Dialogue: 0,0:02:54.36,0:02:58.01,English,,0,0,0,,While I looked for his cab, the AI planned the concert.
+Dialogue: 0,0:03:00.97,0:03:03.34,English,,0,0,0,,I asked A-Lan. The courtyard was open.
+Dialogue: 0,0:03:04.83,0:03:07.40,English,,0,0,0,,The instrument came with the game.
+Dialogue: 0,0:03:07.61,0:03:11.07,English,,0,0,0,,[Melody] E D G B G
+Dialogue: 0,0:03:11.27,0:03:14.94,English,,0,0,0,,[I play it back] E D G B G
+Dialogue: 0,0:03:15.08,0:03:17.98,English,,0,0,0,,Once I’d played, should I open the window
+Dialogue: 0,0:03:18.11,0:03:19.76,English,,0,0,0,,or offer him a front seat?
+Dialogue: 0,0:03:20.01,0:03:23.74,English,,0,0,0,,The AI just wrote that choice for this run.
+Dialogue: 0,0:03:24.27,0:03:25.50,English,,0,0,0,,Let’s invite him.
+Dialogue: 0,0:03:28.23,0:03:31.53,English,,0,0,0,,Twenty years of singing up on that ladder.
+Dialogue: 0,0:03:32.16,0:03:35.49,English,,0,0,0,,First time I’ve sat down here to listen.
+Dialogue: 0,0:03:36.35,0:03:38.74,English,,0,0,0,,I found his cab. The quest was over.
+Dialogue: 0,0:03:38.99,0:03:41.44,English,,0,0,0,,I just wanted more time with them.
+Dialogue: 0,0:03:41.59,0:03:43.52,English,,0,0,0,,That became the next level.
+Dialogue: 0,0:03:44.06,0:03:46.46,English,,0,0,0,,The Nameless Traveler Refuses the Final Chapter
+Dialogue: 0,0:03:46.48,0:03:49.32,English,,0,0,0,,Send your AI the prompt on GitHub.
+Dialogue: 0,0:03:49.37,0:03:51.35,English,,0,0,0,,You write the next stop.

@@ -1,0 +1,129 @@
+1
+00:00:00,260 --> 00:00:02,410
+You can be halfway
+through a level
+
+2
+00:00:02,440 --> 00:00:04,500
+before we start
+making the next.
+
+3
+00:00:04,710 --> 00:00:06,680
+Where to? What do
+you want to do?
+
+4
+00:00:06,740 --> 00:00:08,210
+Write it in your journal.
+
+5
+00:00:08,510 --> 00:00:09,480
+Keep playing.
+
+6
+00:00:09,630 --> 00:00:12,200
+Your AI writes a story
+and picks how to play.
+
+7
+00:00:12,300 --> 00:00:15,240
+When it’s ready, ask
+the way and head out.
+
+8
+00:00:15,490 --> 00:00:17,750
+We call it streaming
+game development.
+
+9
+00:00:18,250 --> 00:00:21,450
+Dad said he’d come home
+after one last lamp.
+
+10
+00:00:22,060 --> 00:00:24,340
+Look. Even that one’s on.
+
+11
+00:00:24,600 --> 00:00:25,810
+That’s A-Lan.
+
+12
+00:00:26,060 --> 00:00:29,350
+The game suggested
+I go to a concert.
+
+13
+00:00:29,600 --> 00:00:32,130
+What if I played instead?
+
+14
+00:00:32,220 --> 00:00:34,990
+For A-Lan’s dad, after
+a night fixing lamps.
+
+15
+00:00:35,260 --> 00:00:38,910
+While I looked for his cab,
+the AI planned the concert.
+
+16
+00:00:39,370 --> 00:00:41,740
+I asked A-Lan. The
+courtyard was open.
+
+17
+00:00:42,470 --> 00:00:45,040
+The instrument came
+with the game.
+
+18
+00:00:45,180 --> 00:00:48,920
+[I play it back] E D G B G
+
+19
+00:00:49,090 --> 00:00:50,230
+Front row or window?
+
+20
+00:00:50,270 --> 00:00:51,500
+Let’s invite him.
+
+21
+00:00:52,880 --> 00:00:56,180
+Twenty years of singing
+up on that ladder.
+
+22
+00:00:56,810 --> 00:01:00,140
+First time I’ve sat
+down here to listen.
+
+23
+00:01:00,390 --> 00:01:02,780
+I found his cab.
+The quest was over.
+
+24
+00:01:03,030 --> 00:01:05,480
+I just wanted more
+time with them.
+
+25
+00:01:05,630 --> 00:01:07,560
+That became the next level.
+
+26
+00:01:07,610 --> 00:01:10,010
+The Nameless Traveler
+Refuses the Final Chapter
+
+27
+00:01:10,030 --> 00:01:12,870
+Send your AI the
+prompt on GitHub.
+
+28
+00:01:12,920 --> 00:01:14,900
+You write the next stop.

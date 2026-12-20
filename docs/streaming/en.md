@@ -1,14 +1,31 @@
 # Building the next level while you play
 
-[简体中文](../../README.md) · [Download the film · 1:54](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-film-zh.mp4) · [Vertical cut · 1:00](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-short-zh.mp4) · [Play locally](../../REVIEW-013.md)
+[简体中文](../../README.md) · [Play locally](../../REVIEW-013.md) · [Recording notes](README.md)
 
-In *The Nameless Traveler Refuses the Final Chapter* (《无名旅人拒绝终章》), the player is still on a foggy pier, working out which of two boats is carrying a passenger. They open their journal and leave a wish for the next stop.
+**You can be halfway through one level when work begins on the next.** In *The Nameless Traveler Refuses the Final Chapter* (《无名旅人拒绝终章》), you tell your journal where you want to go and what you want to do there. While you keep playing, your AI assistant uses the game’s existing art and mechanics to write a playable encounter. When it’s ready, ask someone in the game for directions.
 
-> Take me to a neon overpass where the sun never rises. Let me use a secret signal to find the night cab carrying the lamplighter. No fighting.
+| Download the video | What to look for | English subtitles |
+| --- | --- | --- |
+| [Main film · 3:53](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-story-zh.mp4) | Three stops from an earlier playtest, a puzzle you can solve by ear, and a detour to play music. Pause at **2:32** to make your guess. | [SRT](subtitles/feature.en.srt) · [ASS](subtitles/feature.en.ass) |
+| [Vertical cut · 1:15](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-courtyard-zh.mp4) | A-Lan, her father and a change of plans. | [SRT](subtitles/portrait.en.srt) · [ASS](subtitles/portrait.en.ass) |
+| [Uncut detour · 1:36](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-detour-uncut.mp4) | From changing the destination to the first five notes. | Game audio |
+| [Full recording · 5:58](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-five-stops-uncut.mp4) | All five stops, from the village to the courtyard. | Game audio |
 
-While the player tests the ropes on the pier, an AI assistant writes the next encounter. At the overpass, a technician is waiting for her father to come home. Something is listening to their private signals.
+The two edits have Chinese captions. Choose **Download raw file** on a subtitle file, then open it with your video. The ASS track puts English below the Chinese text in compatible players.
 
-**Streaming game development** is the idea of overlapping play and authorship. Ask for intent while there is still something to do. Prepare a draft in the background. Wait for the current chapter’s outcome before connecting the next one. Check that the player has not changed their mind in the meantime.
+## What was written during play?
+
+At the pier we asked for a neon highway, a lamplighter and a secret signal. While we were working out which of two boats had a passenger, the AI wrote an encounter in which a roadside billboard copies the first signal it hears. You can exploit that rule by feeding it a decoy.
+
+In a second take, we used the same four drafts. The game suggested attending a concert. As we searched for the right night cab, we wrote a different wish.
+
+> I want to play the five-string instrument in a courtyard for A-Lan’s dad. He’s been fixing streetlights all night.
+
+![An edited gameplay sequence showing the wish, the cab, the new passage and the five-note reply.](moments.gif)
+
+In the **96-second recording**, the player confirms the change at 0:16. The courtyard draft arrives at 0:31 and the review at 0:44. Those events come from the author channel log. At 1:07 the player asks A-Lan for directions. At 1:12 we are in the courtyard. The instrument already existed. This time the AI wrote a choice between inviting the lamplighter to the front row and opening a window to play softly for him.
+
+The recording uses scripted keyboard and mouse input. The same Codex chat wrote and reviewed each new draft. The first four stops in the full recording replay earlier drafts, with the fifth written during that run. The shorter recording is an excerpt from 2:18 to 3:54. A pause at 3:55 in the full recording comes from the input script reading a music cue after arrival. These timings describe two specific takes. The baking and skating scenes in the main film show later controls added to stories and choices from earlier playtests.
 
 This repository contains the playable, Chinese-language browser RPG and the code that makes this possible. The game runs on your computer. The author uses your own agent account or API allowance. A chat-based author needs an assistant that can keep working after it returns a local URL. Timing and results depend on the author and the task.
 
@@ -21,7 +38,7 @@ npm ci --include=dev
 node --import tsx --test --test-reporter=spec tests/streaming-demo.test.mjs
 ~~~
 
-The [test](../../tests/streaming-demo.test.mjs) uses the [four recorded drafts and action sequences](take.json) with the game’s parser and state transitions. It supplies a minimal local request and fixed region labels in place of a live session. For the browser sample, run `npm run build` and then `npm run sample`. Follow the [sample route](../../REVIEW-013.md). For live generation, send the [launch instruction](../../README.md#把这句话发给你的-agent) to an agent that can run local commands.
+The [tests](../../tests/streaming-demo.test.mjs) use the [first four drafts and actions](take.json) with the game’s own parser and state transitions. A separate check loads the [courtyard draft, seed and keys](encore.json), verifies the tune and checks both outcomes. The tests supply minimal local requests and fixed region labels in place of a live session. For the browser sample, run `npm run build` and then `npm run sample`. Follow the [sample route](../../REVIEW-013.md). For live generation, send the [launch instruction](../../README.md#把这句话发给你的-agent) to an agent that can run local commands.
 
 <details>
 <summary>What changes when the same player takes the same actions? Puzzle spoilers</summary>
@@ -42,7 +59,8 @@ Another test changes the power switch two stops before the pier. That choice cha
 - [Intent and revisions](../../src/server/upcoming-plans.mjs) and [job orchestration](../../src/server/journeys.mjs) keep a draft tied to the player’s current choice.
 - [The author contract](../../src/server/signal-author.mjs) lets the model pick a setting, cast, text and rules. The game rejects text that gives away which side is correct.
 - [The simulation](../../src/world/signal.ts), [renderer](../../src/client/signal-art.ts) and [tests](../../tests/signals.test.mjs) decide what can be observed, attempted and recovered.
+- [Reusable encounters](../../src/server/playbooks.mjs) connect a written scene to [playable controls](../../src/contracts/field-trial.ts) and let the author supply the consequences.
 
-The neon skyline and signal mechanics ship with v0.13.0. During recording, the author composed this particular encounter using those parts. The film combines edited game footage with explanatory graphics. New controls and art styles still need developer support. See the [recording notes and credits](README.md#录制与署名).
+The neon skyline and signal mechanics ship with v0.13.0. During recording, the author composed this particular encounter using those parts. The film combines edited gameplay with explanatory graphics, synthetic narration and character voices. New controls and art styles still need developer support. See the [recording notes and credits](README.md#录制与署名).
 
 The game is distributed free of charge for non-commercial play. Original code is [MIT licensed](../../LICENSE). [Third-party art and audio](../玩家包素材署名.txt) have separate terms.

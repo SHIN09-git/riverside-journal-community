@@ -1,0 +1,363 @@
+1
+00:00:00,260 --> 00:00:02,410
+You can be halfway through a level
+
+2
+00:00:02,440 --> 00:00:04,500
+before we start making the next.
+
+3
+00:00:04,710 --> 00:00:06,680
+Where to? What do you want to do?
+
+4
+00:00:06,740 --> 00:00:08,210
+Write it in your journal.
+
+5
+00:00:08,510 --> 00:00:09,480
+Keep playing.
+
+6
+00:00:09,630 --> 00:00:12,200
+Your AI writes a story and picks how to play.
+
+7
+00:00:12,300 --> 00:00:15,240
+When it’s ready, ask the way and head out.
+
+8
+00:00:15,490 --> 00:00:17,750
+We call it streaming game development.
+
+9
+00:00:18,150 --> 00:00:20,290
+Here’s a trip from an earlier test.
+
+10
+00:00:20,660 --> 00:00:22,550
+I just wanted to bake a loaf
+
+11
+00:00:22,800 --> 00:00:25,110
+for a sailor who wouldn’t come ashore.
+
+12
+00:00:25,310 --> 00:00:26,950
+I chose apple filling.
+
+13
+00:00:27,220 --> 00:00:29,750
+I ended up on his boat.
+
+14
+00:00:30,070 --> 00:00:31,340
+In Coral City,
+
+15
+00:00:31,470 --> 00:00:33,760
+I slipped past a giant crab on patrol
+
+16
+00:00:33,900 --> 00:00:35,680
+and knocked on A-Xi’s door.
+
+17
+00:00:36,310 --> 00:00:39,970
+I thought I’d bring her a surprise next time.
+
+18
+00:00:40,280 --> 00:00:41,720
+Guess what I wrote.
+
+19
+00:00:41,870 --> 00:00:44,560
+“Let me skate a duet with a seal.”
+
+20
+00:00:44,910 --> 00:00:48,060
+[On the ice with Doupi the seal]
+
+21
+00:00:48,350 --> 00:00:49,600
+Back in Coral City,
+
+22
+00:00:49,690 --> 00:00:53,340
+I traced our routine on her palm with two fingers.
+
+23
+00:00:53,790 --> 00:00:58,900
+The AI wrote the story and choices as we went.
+
+24
+00:00:59,410 --> 00:01:02,280
+Filling the loaf, stoking the fire, skating…
+
+25
+00:01:02,320 --> 00:01:04,540
+We built those controls later.
+
+26
+00:01:05,000 --> 00:01:08,170
+How much can the AI build as we play today?
+
+27
+00:01:08,290 --> 00:01:09,340
+Watch this run.
+
+28
+00:01:09,770 --> 00:01:12,390
+I was waiting for a boat at the pier.
+
+29
+00:01:12,530 --> 00:01:14,420
+I wrote in my journal,
+
+30
+00:01:14,430 --> 00:01:15,850
+“A neon highway at night.
+
+31
+00:01:15,890 --> 00:01:18,790
+Use a code to spot the lamplighter’s night cab.
+
+32
+00:01:18,980 --> 00:01:20,240
+No fighting.”
+
+33
+00:01:20,540 --> 00:01:22,280
+I kept playing at the pier.
+
+34
+00:01:22,320 --> 00:01:25,300
+My AI started building the next level.
+
+35
+00:01:27,500 --> 00:01:30,890
+It picked from the game’s art and rules
+
+36
+00:01:31,020 --> 00:01:34,000
+and set a trap for me on the night run.
+
+37
+00:01:34,220 --> 00:01:35,750
+Wait. Here come the boats.
+
+38
+00:01:35,760 --> 00:01:37,470
+We’d agreed on a signal.
+
+39
+00:01:37,580 --> 00:01:39,510
+One short, two long.
+
+40
+00:01:39,620 --> 00:01:40,910
+[Left] short, long, long
+
+41
+00:01:41,040 --> 00:01:42,330
+[Right] short, long, long
+
+42
+00:01:42,530 --> 00:01:45,800
+Hang on. How did BOTH boats get it right?
+
+43
+00:01:46,020 --> 00:01:47,500
+Back in Memory City,
+
+44
+00:01:47,550 --> 00:01:49,510
+I kept the last train running.
+
+45
+00:01:49,560 --> 00:01:50,870
+The driver’s here.
+
+46
+00:01:50,960 --> 00:01:52,630
+He gives the ropes a tug…
+
+47
+00:01:52,810 --> 00:01:55,350
+The taut rope? That boat has a passenger.
+
+48
+00:01:55,600 --> 00:01:56,750
+I light the pier.
+
+49
+00:01:56,800 --> 00:01:58,840
+Now she can see her family again.
+
+50
+00:01:59,200 --> 00:02:00,430
+I ask for directions.
+
+51
+00:02:00,500 --> 00:02:02,160
+The city I just wrote about?
+
+52
+00:02:02,210 --> 00:02:03,500
+I can go there now.
+
+53
+00:02:04,650 --> 00:02:07,830
+Dad said he’d come home after one last lamp.
+
+54
+00:02:08,570 --> 00:02:10,760
+Look. Even that one’s on.
+
+55
+00:02:11,240 --> 00:02:12,430
+That’s A-Lan.
+
+56
+00:02:12,530 --> 00:02:15,490
+A billboard’s been recording our signals.
+
+57
+00:02:15,600 --> 00:02:18,100
+It only copies the first one it hears.
+
+58
+00:02:18,310 --> 00:02:20,770
+So I feed it a fake one first.
+
+59
+00:02:21,080 --> 00:02:22,370
+[Sent] short, short, long
+
+60
+00:02:22,680 --> 00:02:24,480
+Then the real one to the cabs.
+
+61
+00:02:24,670 --> 00:02:25,960
+[Sent] short, long, long
+
+62
+00:02:26,080 --> 00:02:26,990
+Listen.
+
+63
+00:02:27,080 --> 00:02:28,610
+Which one do you let in?
+
+64
+00:02:28,700 --> 00:02:29,990
+[Left] short, short, long
+
+65
+00:02:30,120 --> 00:02:31,410
+[Right] short, long, long
+
+66
+00:02:32,700 --> 00:02:34,090
+The one on the right.
+
+67
+00:02:34,250 --> 00:02:35,370
+The left one…
+
+68
+00:02:35,440 --> 00:02:38,230
+It copied the mistake I made on purpose.
+
+69
+00:02:38,620 --> 00:02:39,630
+Lights on.
+
+70
+00:02:39,700 --> 00:02:41,570
+Time to come home.
+
+71
+00:02:41,740 --> 00:02:44,720
+There’s one thing I didn’t show you.
+
+72
+00:02:44,840 --> 00:02:48,260
+The game suggested I go to a concert.
+
+73
+00:02:48,520 --> 00:02:51,050
+What if I played instead?
+
+74
+00:02:51,140 --> 00:02:53,910
+For A-Lan’s dad, after a night fixing lamps.
+
+75
+00:02:54,360 --> 00:02:58,010
+While I looked for his cab, the AI planned the concert.
+
+76
+00:03:00,970 --> 00:03:03,340
+I asked A-Lan. The courtyard was open.
+
+77
+00:03:04,830 --> 00:03:07,400
+The instrument came with the game.
+
+78
+00:03:07,610 --> 00:03:11,070
+[Melody] E D G B G
+
+79
+00:03:11,270 --> 00:03:14,940
+[I play it back] E D G B G
+
+80
+00:03:15,080 --> 00:03:17,980
+Once I’d played, should I open the window
+
+81
+00:03:18,110 --> 00:03:19,760
+or offer him a front seat?
+
+82
+00:03:20,010 --> 00:03:23,740
+The AI just wrote that choice for this run.
+
+83
+00:03:24,270 --> 00:03:25,500
+Let’s invite him.
+
+84
+00:03:28,230 --> 00:03:31,530
+Twenty years of singing up on that ladder.
+
+85
+00:03:32,160 --> 00:03:35,490
+First time I’ve sat down here to listen.
+
+86
+00:03:36,350 --> 00:03:38,740
+I found his cab. The quest was over.
+
+87
+00:03:38,990 --> 00:03:41,440
+I just wanted more time with them.
+
+88
+00:03:41,590 --> 00:03:43,520
+That became the next level.
+
+89
+00:03:44,060 --> 00:03:46,460
+The Nameless Traveler Refuses the Final Chapter
+
+90
+00:03:46,480 --> 00:03:49,320
+Send your AI the prompt on GitHub.
+
+91
+00:03:49,370 --> 00:03:51,350
+You write the next stop.
