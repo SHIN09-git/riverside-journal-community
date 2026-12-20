@@ -1,0 +1,109 @@
+[
+  {
+    "region": "记忆城",
+    "goal": "去记忆城看末班车，弄清那封没寄出的信",
+    "draft": {
+      "proposal": {
+        "kind": "field-v1",
+        "content": {
+          "arrival": "末班车停在一盏将熄的灯下。信封上，收信人的名字被雨洇成了一朵花。",
+          "voice": "我认得这朵花。外婆绣在我的旅行包上，针脚总往一边歪。"
+        }
+      }
+    },
+    "actions": [
+      ["right", "right"],
+      ["desk", "lock"]
+    ],
+    "result": "rail"
+  },
+  {
+    "region": "行李房",
+    "goal": "去记忆城行李房，替乘客找回同一只包",
+    "draft": {
+      "proposal": {
+        "kind": "field-v1",
+        "content": {
+          "arrival": "窗缝里飘进一股咸味。铜牌撞在一起，像有谁在楼下摇一串船铃。",
+          "voice": "绣花的那只包？有根蓝线垂在外面，风一吹就像活的。"
+        }
+      }
+    },
+    "actions": [
+      ["witness", "consult"],
+      ["left", "switch"],
+      ["desk", "roll"],
+      ["right", "gate"],
+      ["desk", "freight"]
+    ],
+    "result": "transferred"
+  },
+  {
+    "region": "回潮码头",
+    "goal": "去回潮码头，查旧船信号，陪乘客走完最后一程",
+    "draft": {
+      "proposal": {
+        "kind": "field-v1",
+        "content": {
+          "arrival": "蓝线绕在乘客的指间。雾把一声汽笛分成两声，两盏船灯一齐转向栈桥。",
+          "voice": "外婆眼神不好。她爱在门口摇一摇铃，让我知道该往哪儿走。"
+        }
+      }
+    },
+    "actions": [
+      ["witness", "sig-pact.sll"],
+      ["left", "sig-open.sll"],
+      ["right", "sig-reveal"],
+      ["witness", "sig-ask"],
+      ["desk", "sig-admit-left"],
+      ["desk", "lamp"]
+    ],
+    "result": "kin"
+  },
+  {
+    "region": "永夜高架",
+    "goal": "去永夜霓虹高架，用暗号认出载着修灯人的夜班车，不要战斗",
+    "draft": {
+      "proposal": {
+        "kind": "field-v1",
+        "content": {
+          "kind": "signal",
+          "challenge": "quiet",
+          "name": "永夜高架 · 末班灯",
+          "arrival": "高架尽头的街灯一盏盏亮了。两辆夜班车，从同一片霓虹里浮了出来。",
+          "voice": "我爸说，修好最后一盏灯就回家。你看，那盏灯都亮了。",
+          "channels": [
+            "检修波段",
+            "应答屏"
+          ],
+          "claims": [
+            {
+              "quote": "用暗号认出载着修灯人的夜班车",
+              "action": "signal"
+            }
+          ],
+          "signal": {
+            "stage": "neon",
+            "copy": "first",
+            "test": "thermal",
+            "contact": "巡线员阿蓝",
+            "unit": "夜班车",
+            "watcher": "录音广告牌",
+            "helper": "隧道值夜人",
+            "helperLine": "far",
+            "recovery": "transmitter"
+          }
+        }
+      }
+    },
+    "actions": [
+      ["witness", "sig-pact.sll"],
+      ["left", "sig-lure.ssl"],
+      ["left", "sig-open.sll"],
+      ["right", "sig-reveal"],
+      ["desk", "sig-admit-right"],
+      ["desk", "sig-private"]
+    ],
+    "result": "private-call"
+  }
+]
