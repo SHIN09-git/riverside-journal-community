@@ -1,12 +1,16 @@
 # 流式游戏开发
 
+**《无名旅人拒绝终章》**　[开始游玩](#把这句话发给你的-agent) · [设计思路](docs/streaming/design.md) · [技术实现](docs/streaming/implementation.md) · [两次实测](docs/streaming/measurements.md) · [English](docs/streaming/en.md)
+
 [![你在玩这一关，AI 在做下一关。点击下载《玩到一半，再做下一关》横版实机影片，3 分 53 秒](docs/streaming/watch.webp)](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-story-zh.mp4)
 
-**[下载正片 · 3:53](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-story-zh.mp4)**　[竖版故事 · 1:15](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-courtyard-zh.mp4)　[原速改道 · 1:36](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-detour-uncut.mp4)　[五站全程 · 5:58](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-five-stops-uncut.mp4)　[English](docs/streaming/en.md)
+**[下载正片 · 3:53](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-story-zh.mp4)**　[竖版故事 · 1:15](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-courtyard-zh.mp4)　[原速改道 · 1:36](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-detour-uncut.mp4)　[五站全程 · 5:58](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-five-stops-uncut.mp4)　[两次改道对照 · 1:15](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-two-detours-zh.mp4)
 
 **下一关可以等你玩到一半再开始做。** 在手记里写下想去哪儿、想亲手做什么，合上它，接着玩。你的 AI 助手一边读这段旅程，一边用游戏已有的场景和玩法写下一关。准备好以后，再向身边的人问路。
 
-这就是我们说的**流式游戏开发**。仓库里有一个可以直接玩的例子，单人像素 RPG **《无名旅人拒绝终章》**。有一回，我们正在高架上找一辆夜班车，忽然想改道。
+我们把**下一关的制作放进了游戏运行的过程**。AI 可以提前写新场景，玩家仍然可以改道。等这一关有了结果，游戏再核对新内容和这局经历能不能接上。这就是我们说的**流式游戏开发**。
+
+仓库里的单人像素 RPG《无名旅人拒绝终章》是一个可以直接玩的例子。有一回，我们正在高架上找一辆夜班车，忽然想改道。
 
 > 下一站想去小院弹五弦琴，弹给阿蓝的爸爸。他修了一夜的灯。
 
@@ -45,12 +49,21 @@
 
 [离线对照实验](docs/streaming/README.md#把同一局再玩一次)只改广告牌的一条规则，就能看到同一串动作如何产生两种结果。也可以直接看[四份交稿和操作](docs/streaming/take.json)、[小院交稿和琴谱](docs/streaming/encore.json)或[回放代码](tests/streaming-demo.test.mjs)。
 
-## 如果你也在做游戏
+## 玩家还没落闸，下一关能先做吗？
 
-1. **尽早问一句。** 在对话或手记里收下下一站的打算，记录它属于哪一局、哪次选择。[下一站的选择](src/server/upcoming-plans.mjs)
-2. **把能提前做的部分交给作者。** 当前关卡照常运行。作者可以挑规则、写人物和场景。哪辆车坐着人，由游戏决定。[作者通道](src/server/host-author.mjs) · [三拍交稿规则](src/server/signal-author.mjs)
-3. **等玩家真正做出选择。** 通过检查的草稿可以先备好。当前章有了结果，再确定接入哪条路。玩家改了主意，旧稿不能挤掉新选择。[旅程调度](src/server/journeys.mjs) · [场景接入](src/server/field-author.mjs)
-4. **让规则决定后果。** 谁听见了什么、能否放行、走错后怎样挽回，都由游戏根据玩家的实际操作计算。[信号规则](src/world/signal.ts) · [像素场景](src/client/signal-art.ts) · [回归测试](tests/signals.test.mjs)
+记忆城只剩一路电。玩家答应去行李房找包，却还没决定把电留给诊所还是末班车。等他落闸再动笔，可能来不及。现在就写死列车开走，又可能和他最后的选择冲突。
+
+我们的做法是**提前制作，等事实发生再决定用哪一种玩法**。同一份行李房交稿，游戏先检查验票和推车两条路。等总闸落下，根据这一局的实际结果接入其中一条。再往后走一站，连码头上能帮忙的人也会变。
+
+[![手记里确认一次去向，当前章结算和新关卡准备并行。两边就绪，游戏核对事实、登记、接入。](docs/streaming/handoff.svg)](docs/streaming/implementation.md)
+
+| 想研究什么 | 从这里开始 |
+| --- | --- |
+| 怎么让下一站值得玩第二次？ | [设计思路](docs/streaming/design.md) · 用一只旅行包、两辆夜班车和一张留给听众的座位，讲清玩家、作者与游戏的分工。 |
+| 稿件迟到、玩家改道、断线重开怎么办？ | [架构与开发方法](docs/streaming/implementation.md) · 跟一份交稿走到存档，逐步查看源码、失败用例和新玩法的开发顺序。 |
+| 作者要写多久，玩家就要等多久吗？ | [两次实测](docs/streaming/measurements.md) · 两次录制中，操作脚本选通道时，路已分别通了 5.91 秒、10.30 秒。可复算时间线和请求大小。 |
+
+**[在本机复现实验](docs/streaming/implementation.md#先跑一次实验)**，无需模型账号。可以换一次总闸方向，看下一站怎样改变，再拿另一版地图的凭据试一次，看游戏为什么拒绝接入。
 
 v0.13.0 的三拍玩法有海港、高架、云海和轨道站四套场景。作者可以重组规则、人物和故事。新的美术体系或全新操作仍需要开发者扩展。准备时间取决于作者、任务和返工情况，未完成时可以继续探索，按 **Esc → 新地图进度** 查看状态。
 

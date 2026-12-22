@@ -1,6 +1,6 @@
 # 《玩到一半，再做下一关》录制手记
 
-[返回项目首页](../../README.md) · [English](en.md) · [下载字幕](#字幕和旧版短片)
+[项目首页](../../README.md) · [设计思路](design.md) · [实现与扩展](implementation.md) · [两次实测](measurements.md) · [English](en.md) · [下载字幕](#字幕和旧版短片)
 
 > 我爸说，修好最后一盏灯就回家。你看，那盏灯都亮了。
 >
@@ -14,6 +14,7 @@
 | [竖版故事 · 1:15](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-courtyard-zh.mp4) | 只跟着阿蓝和修灯人，看一句临时起意怎样变成下一站。 |
 | [改道原速录屏 · 1:36](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-detour-uncut.mp4) | 同一段画面和游戏原声，保留界面。可以从建议、改写、确认，一直看到问路进小院和第一次领奏。 |
 | [五站全程原速录屏 · 5:58](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-five-stops-uncut.mp4) | 从木桥村一路到小院。2:28 翻手记，3:30 进小院，4:25 再听领奏，5:17 听修灯人怎么说。 |
+| [两次改道并排看 · 1:15](https://github.com/SHIN09-git/riverside-journal-community/releases/download/v0.13.0/riverside-streaming-two-detours-zh.mp4) | 把两局确认去向的时刻对齐，看左边从码头去高架、右边从高架去小院。[游戏事件和等待时间](measurements.md)可单独复算。 |
 
 两段原速录像来自同一次 v0.13.0 录制，短的截自长的 **2:18 至 3:54**。游戏用键鼠脚本操作。播放器支持章节时可以直接跳转。全程版 3:55 左右，脚本读谱时遇到一个额外的符号，停了约半分钟才继续。那时已经到了第五站。
 
@@ -86,6 +87,8 @@
 
 这些数值只说明这一次问路时已经有路可走。收稿、审读、通过游戏检查和真正进入新地图是四件事。写稿和审读由同一个聊天接手，不能据此估算其他模型的耗时、成本或独立审稿质量。准备较慢时，玩家可以查看进度、继续探索，或者另选去处。
 
+[技术计时](measurements.md)从游戏记下意图算到地图可达、实际进入。这里按录制时的按键、回包和到站画面标记，画面比内部的进入事件稍晚。
+
 ## 谁决定了什么
 
 **玩家**定方向和底线，也亲自决定做什么。片里的三拍「短、长、长」由玩家约定，试拍不会把暗号传出去。
@@ -102,7 +105,7 @@
 
 ~~~sh
 npm ci --include=dev
-node --import tsx --test --test-reporter=spec tests/streaming-demo.test.mjs
+node --import tsx --test --test-reporter=spec tests/streaming-demo.test.mjs tests/streaming-binding.test.mjs tests/streaming-timing.test.mjs
 ~~~
 
 [回放测试](../../tests/streaming-demo.test.mjs)用[这次的四份交稿和动作顺序](take.json)，调用游戏自己的交稿解析和玩法判定。演示用简化的本地请求和固定地区标识，把上一站的结果传给下一站。它检查四次结算、总闸的另一条路、广告牌的两种记忆规则，以及故意泄露答案的交稿会不会被拒绝。
@@ -132,6 +135,8 @@ node --import tsx --test --test-reporter=spec tests/streaming-demo.test.mjs
 换一局时，载人的车可能在另一边。下次可以用同一个办法，先弄清谁能听见哪一拍，再想怎样让模仿者露馅。
 
 ## 复用这套做法
+
+[设计篇](design.md)解释为什么要让玩家在落闸前决定下一站。[实现篇](implementation.md)追踪同一份行李房交稿如何接上两种结算。上面的命令也会运行[两路预检与接入](../../tests/streaming-binding.test.mjs)和[通路计时对照](../../tests/streaming-timing.test.mjs)。
 
 | 设计问题 | 本项目的实现 |
 | --- | --- |

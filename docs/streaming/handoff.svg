@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 402" width="1040" height="402" role="img" aria-labelledby="title desc">
+  <title id="title">提前预约的两条并行路径</title>
+  <desc id="desc">确认去向后，玩家继续玩到结算，作者与游戏准备、预检下一站。两者都满足条件，再核对并登记。游戏接入后另行确认通路。</desc>
+  <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, WenQuanYi Micro Hei, sans-serif">
+    <rect x="0" y="0" width="1040" height="402" fill="#12122e"/>
+    <path d="M42 36l10 10 -10 10 -10 -10Z" fill="#ffcf73"/>
+    <path d="M42 42l4 4 -4 4 -4 -4Z" fill="#12122e"/>
+    <text x="70" y="56" font-size="29" fill="#fff4da" font-weight="700" text-anchor="start">一份预约，两件事可以同时做</text>
+    <text x="1002" y="53" font-size="19" fill="#c8c7df" font-weight="500" text-anchor="end">提前预约下一站    /    v0.13.0</text>
+    <path d="M35 83 L1005 83" fill="none" stroke="#393858" stroke-width="1"/>
+    <rect x="254" y="109" width="320" height="113" fill="#222242" stroke="#4e4e72" stroke-width="1.25"/>
+    <rect x="254" y="256" width="320" height="113" fill="#21223e" stroke="#464967" stroke-width="1.25"/>
+    <rect x="254" y="109" width="5" height="113" fill="#ffcf73"/>
+    <text x="276" y="147" font-size="19" fill="#ffcf73" font-weight="550" text-anchor="start">当前章  /  玩家</text>
+    <text x="276" y="192" font-size="24" fill="#fff4da" font-weight="650" text-anchor="start">继续游玩</text>
+    <path d="M390 182 L429 182" fill="none" stroke="#ffcf73" stroke-width="2"/>
+    <path d="M422 175l7 7 -7 7" fill="none" stroke="#ffcf73" stroke-width="2.5"/>
+    <text x="448" y="192" font-size="24" fill="#fff4da" font-weight="650" text-anchor="start">结算生效</text>
+    <path d="M212 239V165H241" fill="none" stroke="#ffcf73" stroke-width="2"/>
+    <path d="M234 158l7 7 -7 7" fill="none" stroke="#ffcf73" stroke-width="2.5"/>
+    <path d="M574 165H602V239H635" fill="none" stroke="#ffcf73" stroke-width="2"/>
+    <rect x="254" y="256" width="5" height="113" fill="#84cfff"/>
+    <text x="276" y="294" font-size="19" fill="#84cfff" font-weight="550" text-anchor="start">下一站  /  作者与游戏</text>
+    <text x="276" y="339" font-size="24" fill="#fff4da" font-weight="650" text-anchor="start">写稿预检</text>
+    <path d="M390 329 L429 329" fill="none" stroke="#84cfff" stroke-width="2"/>
+    <path d="M422 322l7 7 -7 7" fill="none" stroke="#84cfff" stroke-width="2.5"/>
+    <text x="448" y="339" font-size="24" fill="#fff4da" font-weight="650" text-anchor="start">私稿就绪</text>
+    <path d="M212 239V312H241" fill="none" stroke="#84cfff" stroke-width="2"/>
+    <path d="M234 305l7 7 -7 7" fill="none" stroke="#84cfff" stroke-width="2.5"/>
+    <path d="M574 312H602V239H635" fill="none" stroke="#84cfff" stroke-width="2"/>
+    <path d="M183 239 L212 239" fill="none" stroke="#c8c7df" stroke-width="2"/>
+    <path d="M212 233l6 6 -6 6 -6 -6Z" fill="#fff4da"/>
+    <path d="M602 233l6 6 -6 6 -6 -6Z" fill="#fff4da"/>
+    <path d="M628 232l7 7 -7 7" fill="none" stroke="#fff4da" stroke-width="2.5"/>
+    <text x="101" y="230" font-size="25" fill="#fff4da" font-weight="700" text-anchor="middle">确认去向</text>
+    <text x="101" y="264" font-size="18" fill="#c8c7df" font-weight="500" text-anchor="middle">记录选择和版本</text>
+    <rect x="650" y="185" width="152" height="108" fill="#352d3d" stroke="#987147" stroke-width="1.25"/>
+    <text x="726" y="231" font-size="24" fill="#ffcf73" font-weight="700" text-anchor="middle">核对并登记</text>
+    <text x="726" y="265" font-size="18" fill="#fff4da" font-weight="500" text-anchor="middle">检查最新事实</text>
+    <path d="M802 239 L846 239" fill="none" stroke="#ffcf73" stroke-width="2"/>
+    <path d="M839 232l7 7 -7 7" fill="none" stroke="#ffcf73" stroke-width="2.5"/>
+    <text x="934" y="230" font-size="25" fill="#fff4da" font-weight="700" text-anchor="middle">游戏接入</text>
+    <text x="934" y="264" font-size="18" fill="#c8c7df" font-weight="500" text-anchor="middle">确认有路可走</text>
+  </g>
+</svg>

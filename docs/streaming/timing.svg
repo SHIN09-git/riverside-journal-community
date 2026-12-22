@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 493" width="1040" height="493" role="img" aria-labelledby="title desc">
+  <title id="title">从确认去向到首次要求出发的实测时间</title>
+  <desc id="desc">两次录制使用同一时间比例。码头到高架，提前 5.91 秒通路。高架到小院，提前 10.30 秒通路。两次都在本章结束前备好私稿。</desc>
+  <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, WenQuanYi Micro Hei, sans-serif">
+    <rect x="0" y="0" width="1040" height="493" fill="#12122e"/>
+    <path d="M42 34l10 10 -10 10 -10 -10Z" fill="#ffcf73"/>
+    <path d="M42 40l4 4 -4 4 -4 -4Z" fill="#12122e"/>
+    <text x="69" y="54" font-size="28" fill="#fff4da" font-weight="700" text-anchor="start">选通道时，路已经通了多久？</text>
+    <text x="1000" y="51" font-size="19" fill="#c8c7df" font-weight="500" text-anchor="end">从确认去向开始计时    /    秒</text>
+    <path d="M35 80 L1005 80" fill="none" stroke="#393858" stroke-width="1"/>
+    <path d="M174 128 L174 400" fill="none" stroke="#393858" stroke-width="1.2" stroke-dasharray="3 6"/>
+    <text x="174" y="115" font-size="19" fill="#c8c7df" font-weight="500" text-anchor="middle">0</text>
+    <path d="M307.3 128 L307.3 400" fill="none" stroke="#393858" stroke-width="1.2" stroke-dasharray="3 6"/>
+    <text x="307.3" y="115" font-size="19" fill="#c8c7df" font-weight="500" text-anchor="middle">10</text>
+    <path d="M440.7 128 L440.7 400" fill="none" stroke="#393858" stroke-width="1.2" stroke-dasharray="3 6"/>
+    <text x="440.7" y="115" font-size="19" fill="#c8c7df" font-weight="500" text-anchor="middle">20</text>
+    <path d="M574 128 L574 400" fill="none" stroke="#393858" stroke-width="1.2" stroke-dasharray="3 6"/>
+    <text x="574" y="115" font-size="19" fill="#c8c7df" font-weight="500" text-anchor="middle">30</text>
+    <path d="M707.3 128 L707.3 400" fill="none" stroke="#393858" stroke-width="1.2" stroke-dasharray="3 6"/>
+    <text x="707.3" y="115" font-size="19" fill="#c8c7df" font-weight="500" text-anchor="middle">40</text>
+    <path d="M840.7 128 L840.7 400" fill="none" stroke="#393858" stroke-width="1.2" stroke-dasharray="3 6"/>
+    <text x="840.7" y="115" font-size="19" fill="#c8c7df" font-weight="500" text-anchor="middle">50</text>
+    <path d="M974 128 L974 400" fill="none" stroke="#393858" stroke-width="1.2" stroke-dasharray="3 6"/>
+    <text x="974" y="115" font-size="19" fill="#c8c7df" font-weight="500" text-anchor="middle">60</text>
+    <text x="34" y="193" font-size="20" fill="#fff4da" font-weight="650" text-anchor="start">码头 → 高架</text>
+    <text x="34" y="223" font-size="18" fill="#ffcf73" font-weight="600" text-anchor="start">提前 5.91 秒</text>
+    <rect x="174" y="175" width="263.8" height="14" fill="#84cfff"/>
+    <rect x="174" y="199" width="669.2" height="14" fill="#c1acf8"/>
+    <rect x="843.2" y="199" width="19.6" height="14" fill="#e6dded"/>
+    <rect x="862.8" y="175" width="78.8" height="38" fill="#504135"/>
+    <path d="M862.8 194 L941.6 194" fill="none" stroke="#ffcf73" stroke-width="3"/>
+    <path d="M862.8 168 L862.8 219" fill="none" stroke="#ffcf73" stroke-width="3"/>
+    <path d="M862.8 186l8 8 -8 8 -8 -8Z" fill="#ffcf73"/>
+    <path d="M941.6 172 L941.6 218" fill="none" stroke="#fff4da" stroke-width="2.4"/>
+    <text x="449.8" y="187" font-size="18" fill="#84cfff" font-weight="600" text-anchor="start">私稿备好 19.8</text>
+    <text x="837.2" y="241" font-size="18" fill="#c1acf8" font-weight="600" text-anchor="end">本章结算 50.2</text>
+    <text x="867.8" y="157" font-size="19" fill="#ffcf73" font-weight="650" text-anchor="end">通路 51.7</text>
+    <text x="950.6" y="241" font-size="18" fill="#fff4da" font-weight="600" text-anchor="end">出发 57.6</text>
+    <text x="34" y="341" font-size="20" fill="#fff4da" font-weight="650" text-anchor="start">高架 → 小院</text>
+    <text x="34" y="371" font-size="18" fill="#ffcf73" font-weight="600" text-anchor="start">提前 10.30 秒</text>
+    <rect x="174" y="323" width="372.2" height="14" fill="#84cfff"/>
+    <rect x="174" y="347" width="574.4" height="14" fill="#c1acf8"/>
+    <rect x="748.4" y="347" width="21.9" height="14" fill="#e6dded"/>
+    <rect x="770.3" y="323" width="137.3" height="38" fill="#504135"/>
+    <path d="M770.3 342 L907.6 342" fill="none" stroke="#ffcf73" stroke-width="3"/>
+    <path d="M770.3 316 L770.3 367" fill="none" stroke="#ffcf73" stroke-width="3"/>
+    <path d="M770.3 334l8 8 -8 8 -8 -8Z" fill="#ffcf73"/>
+    <path d="M907.6 320 L907.6 366" fill="none" stroke="#fff4da" stroke-width="2.4"/>
+    <text x="558.2" y="335" font-size="18" fill="#84cfff" font-weight="600" text-anchor="start">私稿备好 27.9</text>
+    <text x="742.4" y="389" font-size="18" fill="#c1acf8" font-weight="600" text-anchor="end">本章结算 43.1</text>
+    <text x="775.3" y="305" font-size="19" fill="#ffcf73" font-weight="650" text-anchor="end">通路 44.7</text>
+    <text x="916.6" y="389" font-size="18" fill="#fff4da" font-weight="600" text-anchor="end">出发 55.0</text>
+    <path d="M35 419 L1005 419" fill="none" stroke="#393858" stroke-width="1.5"/>
+    <rect x="38" y="449" width="25" height="10" fill="#84cfff"/>
+    <text x="73" y="461" font-size="18" fill="#c8c7df" font-weight="500" text-anchor="start">作者写稿与游戏预检</text>
+    <rect x="280" y="449" width="25" height="10" fill="#c1acf8"/>
+    <text x="315" y="461" font-size="18" fill="#c8c7df" font-weight="500" text-anchor="start">当前章继续游玩</text>
+    <rect x="497" y="449" width="25" height="10" fill="#e6dded"/>
+    <text x="532" y="461" font-size="18" fill="#c8c7df" font-weight="500" text-anchor="start">核对至通路</text>
+    <rect x="680" y="449" width="25" height="10" fill="#ffcf73"/>
+    <text x="715" y="461" font-size="18" fill="#c8c7df" font-weight="500" text-anchor="start">通路到第一次明确要求出发</text>
+  </g>
+</svg>

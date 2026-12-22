@@ -1,8 +1,8 @@
 # 运行与验证
 
-[流式游戏开发](../README.md) · [离线重放四站](streaming/README.md#把同一局再玩一次) · [本机可玩样例](../REVIEW-013.md)
+[流式游戏开发](../README.md) · [设计思路](streaming/design.md) · [架构与扩展](streaming/implementation.md) · [离线重放五站](streaming/README.md#把同一局再玩一次) · [通路计时](streaming/measurements.md) · [本机可玩样例](../REVIEW-013.md)
 
-使用 Node.js 22.12 或更高版本。第一次读代码，建议先看[影片里的作者交稿](streaming/take.json)，再跑不接模型的四站实验。想看穿过码头以后玩家碰到的具体问题，可以直接运行本机样例。
+使用 Node.js 22.12 或更高版本。第一次读代码，建议先看[前四站的交稿](streaming/take.json)和[第五站的琴谱与交稿](streaming/encore.json)，再跑[不调用模型的实验](streaming/implementation.md#先跑一次实验)。实验覆盖玩法重放、同一份行李房稿件如何接入两种结算，以及怎样从录制记录中计算是否等路。想亲手解谜，可以直接运行本机样例。
 
 ## 从源码运行
 

@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "until": 143065,
+  "errors": [], "plans": [], "cutoffs": [],
+  "jobs": [
+    {"worldId":"viaduct","branchId":"main","order":"choice-viaduct","jobId":"write-viaduct","hash":"map-viaduct","stage":"published","opening":false,"planId":"plan-viaduct","revision":1,"attempts":[{"number":1}],
+     "events": [
+       {"kind":"accepted","at":35,"tick":0,"origin":34.634,"processRunId":"server-viaduct"},
+       {"kind":"authoring","at":66,"tick":30.674,"origin":34.634,"processRunId":"server-viaduct"},
+       {"kind":"draft_saved","at":10144,"tick":10109.4325,"origin":34.634,"processRunId":"server-viaduct"},
+       {"kind":"validating","at":10167,"tick":10131.8597,"origin":34.634,"processRunId":"server-viaduct"},
+       {"kind":"checking_package","at":10191,"tick":10156.3013,"origin":34.634,"processRunId":"server-viaduct"},
+       {"kind":"reading_story","at":10213,"tick":10178.3002,"origin":34.634,"processRunId":"server-viaduct"},
+       {"kind":"validation_result","at":19753,"tick":19718.4974,"origin":34.634,"processRunId":"server-viaduct"},
+       {"kind":"upcoming_prepared","at":19783,"tick":19748.1198,"origin":34.634,"processRunId":"server-viaduct","preparedArtifactHash":"draft-viaduct"},
+       {"kind":"upcoming_binding","at":50237,"tick":50203.1517,"origin":34.634,"processRunId":"server-viaduct","preparedArtifactHash":"draft-viaduct"},
+       {"kind":"upcoming_binding_checked","at":50266,"tick":50231.5572,"origin":34.634,"processRunId":"server-viaduct","hash":"map-viaduct","preparedArtifactHash":"draft-viaduct","contentHash":"map-viaduct"},
+       {"kind":"staged","at":50279,"tick":50245.2996,"origin":34.634,"processRunId":"server-viaduct","hash":"map-viaduct","contentHash":"map-viaduct"}
+     ]},
+    {"worldId":"courtyard","branchId":"main","order":"choice-courtyard","jobId":"write-courtyard","hash":"map-courtyard","stage":"published","opening":false,"planId":"plan-courtyard","revision":1,"attempts":[{"number":1}],
+     "events": [
+       {"kind":"accepted","at":41,"tick":0,"origin":41.75,"processRunId":"server-courtyard"},
+       {"kind":"authoring","at":103,"tick":61.9548,"origin":41.75,"processRunId":"server-courtyard"},
+       {"kind":"draft_saved","at":14725,"tick":14683.7291,"origin":41.75,"processRunId":"server-courtyard"},
+       {"kind":"validating","at":14758,"tick":14716.4094,"origin":41.75,"processRunId":"server-courtyard"},
+       {"kind":"checking_package","at":14795,"tick":14753.9991,"origin":41.75,"processRunId":"server-courtyard"},
+       {"kind":"reading_story","at":14817,"tick":14775.9057,"origin":41.75,"processRunId":"server-courtyard"},
+       {"kind":"validation_result","at":27872,"tick":27830.9887,"origin":41.75,"processRunId":"server-courtyard"},
+       {"kind":"upcoming_prepared","at":27916,"tick":27874.9157,"origin":41.75,"processRunId":"server-courtyard","preparedArtifactHash":"draft-courtyard"},
+       {"kind":"upcoming_binding","at":43128,"tick":43087.1586,"origin":41.75,"processRunId":"server-courtyard","preparedArtifactHash":"draft-courtyard"},
+       {"kind":"upcoming_binding_checked","at":43156,"tick":43115.2961,"origin":41.75,"processRunId":"server-courtyard","hash":"map-courtyard","preparedArtifactHash":"draft-courtyard","contentHash":"map-courtyard"},
+       {"kind":"staged","at":43171,"tick":43130.3676,"origin":41.75,"processRunId":"server-courtyard","hash":"map-courtyard","contentHash":"map-courtyard"}
+     ]}
+  ],
+  "marks": [
+    {"worldId":"viaduct","branchId":"main","order":"choice-viaduct","seq":43,"kind":"intentExpressed","at":0,"tick":0,"origin":0.3,"run":"browser-viaduct"},
+    {"worldId":"viaduct","branchId":"main","order":"choice-viaduct","seq":46,"kind":"parentResult","at":50193,"tick":50193.3,"origin":0.3,"run":"browser-viaduct"},
+    {"worldId":"viaduct","branchId":"main","order":"choice-viaduct","seq":47,"kind":"bindingReady","at":50193,"tick":50193.3,"origin":0.3,"run":"browser-viaduct"},
+    {"worldId":"viaduct","branchId":"main","seq":48,"kind":"packageLoaded","at":51653,"tick":51653.5,"origin":0.3,"run":"browser-viaduct","hash":"map-viaduct"},
+    {"worldId":"viaduct","branchId":"main","seq":49,"kind":"safeToActivate","at":51654,"tick":51654.1,"origin":0.3,"run":"browser-viaduct","hash":"map-viaduct"},
+    {"worldId":"viaduct","branchId":"main","order":"choice-viaduct","seq":50,"kind":"activated","at":51659,"tick":51659.3,"origin":0.3,"run":"browser-viaduct","hash":"map-viaduct"},
+    {"worldId":"viaduct","branchId":"main","order":"choice-viaduct","seq":51,"kind":"playable","at":51659,"tick":51659.4,"origin":0.3,"run":"browser-viaduct","hash":"map-viaduct"},
+    {"worldId":"viaduct","branchId":"main","order":"choice-viaduct","seq":53,"kind":"departureDemand","at":57571,"tick":57570.9,"origin":0.3,"run":"browser-viaduct","hash":"map-viaduct","reason":"passage"},
+    {"worldId":"viaduct","branchId":"main","order":"choice-viaduct","seq":54,"kind":"entered","at":57695,"tick":57695.5,"origin":0.3,"run":"browser-viaduct","hash":"map-viaduct"},
+    {"worldId":"viaduct","branchId":"main","order":"choice-viaduct","seq":55,"kind":"controllable","at":57696,"tick":57696.5,"origin":0.3,"run":"browser-viaduct","hash":"map-viaduct"},
+    {"worldId":"viaduct","branchId":"main","order":"choice-viaduct","seq":56,"kind":"firstAction","at":68099,"tick":68099.5,"origin":0.3,"run":"browser-viaduct","hash":"map-viaduct"},
+    {"worldId":"viaduct","branchId":"main","order":"choice-viaduct","seq":60,"kind":"resolved","at":116443,"tick":116443.3,"origin":0.3,"run":"browser-viaduct"},
+    {"worldId":"courtyard","branchId":"main","order":"choice-courtyard","seq":59,"kind":"intentExpressed","at":0,"tick":0,"origin":0.9,"run":"browser-courtyard"},
+    {"worldId":"courtyard","branchId":"main","order":"choice-courtyard","seq":62,"kind":"parentResult","at":43077,"tick":43076.9,"origin":0.9,"run":"browser-courtyard"},
+    {"worldId":"courtyard","branchId":"main","order":"choice-courtyard","seq":63,"kind":"bindingReady","at":43077,"tick":43076.9,"origin":0.9,"run":"browser-courtyard"},
+    {"worldId":"courtyard","branchId":"main","seq":64,"kind":"packageLoaded","at":44708,"tick":44707.4,"origin":0.9,"run":"browser-courtyard","hash":"map-courtyard"},
+    {"worldId":"courtyard","branchId":"main","seq":65,"kind":"safeToActivate","at":44710,"tick":44709.6,"origin":0.9,"run":"browser-courtyard","hash":"map-courtyard"},
+    {"worldId":"courtyard","branchId":"main","order":"choice-courtyard","seq":66,"kind":"activated","at":44725,"tick":44724.7,"origin":0.9,"run":"browser-courtyard","hash":"map-courtyard"},
+    {"worldId":"courtyard","branchId":"main","order":"choice-courtyard","seq":67,"kind":"playable","at":44725,"tick":44724.9,"origin":0.9,"run":"browser-courtyard","hash":"map-courtyard"},
+    {"worldId":"courtyard","branchId":"main","order":"choice-courtyard","seq":69,"kind":"departureDemand","at":55021,"tick":55020.8,"origin":0.9,"run":"browser-courtyard","hash":"map-courtyard","reason":"passage"},
+    {"worldId":"courtyard","branchId":"main","order":"choice-courtyard","seq":70,"kind":"entered","at":55140,"tick":55139.5,"origin":0.9,"run":"browser-courtyard","hash":"map-courtyard"},
+    {"worldId":"courtyard","branchId":"main","order":"choice-courtyard","seq":71,"kind":"controllable","at":55142,"tick":55141.5,"origin":0.9,"run":"browser-courtyard","hash":"map-courtyard"},
+    {"worldId":"courtyard","branchId":"main","order":"choice-courtyard","seq":72,"kind":"firstAction","at":65113,"tick":65112.1,"origin":0.9,"run":"browser-courtyard","hash":"map-courtyard"},
+    {"worldId":"courtyard","branchId":"main","order":"choice-courtyard","seq":78,"kind":"resolved","at":143065,"tick":143064.8,"origin":0.9,"run":"browser-courtyard"}
+  ],
+  "calls": [
+    {"worldId":"viaduct","branchId":"main","jobId":"write-viaduct","id":"author-viaduct","purpose":"author","stage":"completed","started":80,"ended":10161,"promptBytes":2880,"usage":{},"excerpt":{"schemaLineBytes":1910,"contextLineBytes":0,"remainingBytes":970,"replyBytes":635,"claimedMs":580,"repliedMs":10180}},
+    {"worldId":"viaduct","branchId":"main","jobId":"write-viaduct","id":"review-viaduct","purpose":"review","stage":"completed","started":10235,"ended":19746,"promptBytes":48165,"usage":{},"excerpt":{"schemaLineBytes":1183,"contextLineBytes":44531,"remainingBytes":2451,"replyBytes":13,"claimedMs":10350,"repliedMs":19780}},
+    {"worldId":"courtyard","branchId":"main","jobId":"write-courtyard","id":"author-courtyard","purpose":"author","stage":"completed","started":129,"ended":14750,"promptBytes":123728,"usage":{},"excerpt":{"schemaLineBytes":44774,"contextLineBytes":52411,"remainingBytes":26543,"replyBytes":1087,"claimedMs":520,"repliedMs":14760}},
+    {"worldId":"courtyard","branchId":"main","jobId":"write-courtyard","id":"review-courtyard","purpose":"review","stage":"completed","started":14835,"ended":27862,"promptBytes":60053,"usage":{},"excerpt":{"schemaLineBytes":1183,"contextLineBytes":56625,"remainingBytes":2245,"replyBytes":13,"claimedMs":14940,"repliedMs":27900}}
+  ]
+}
